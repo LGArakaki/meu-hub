@@ -490,8 +490,11 @@
               <input type="number" id="comp-ot-pct" min="0" step="1" value="25" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Extra após (h/dia)</label>
-              <input type="number" id="comp-ot-after" min="1" max="24" step="0.5" value="8" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <label class="block text-xs font-medium text-slate-600 mb-1">Jornada normal (h / min)</label>
+              <div class="grid grid-cols-2 gap-1.5">
+                <input type="number" id="comp-normal-hours" min="1" max="24" step="1" value="7" title="Horas normais" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
+                <input type="number" id="comp-normal-mins" min="0" max="59" step="5" value="50" title="Minutos normais" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-sm" />
+              </div>
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Adicional noturno (%)</label>
@@ -547,15 +550,23 @@
 
         <!-- Section: Intervalos Padrão -->
         <div class="bg-slate-50 rounded-2xl p-4 space-y-3 border border-slate-200/80">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600">Desconto de Intervalo Padrão (minutos)</h4>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600">Intervalos Padrão (minutos)</h4>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Turno do Dia (min)</label>
-              <input type="number" id="comp-break-day" min="0" step="5" value="60" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <label class="block text-xs font-medium text-slate-600 mb-1">Dia · Horário comum</label>
+              <input type="number" id="comp-break-day" min="0" step="5" value="70" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Turno da Noite (min)</label>
-              <input type="number" id="comp-break-night" min="0" step="5" value="60" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <label class="block text-xs font-medium text-slate-600 mb-1">Dia · Na hora extra</label>
+              <input type="number" id="comp-break-day-extra" min="0" step="5" value="30" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Noite · Horário comum</label>
+              <input type="number" id="comp-break-night" min="0" step="5" value="70" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Noite · Na hora extra</label>
+              <input type="number" id="comp-break-night-extra" min="0" step="5" value="30" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             </div>
           </div>
         </div>
@@ -601,10 +612,17 @@
             <input type="datetime-local" id="rec-end" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
           </div>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Intervalo descontado (minutos)</label>
-          <input type="number" id="rec-break" min="0" step="5" value="60" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Intervalo comum (min)</label>
+            <input type="number" id="rec-break-normal" min="0" step="5" value="70" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Intervalo hora extra (min)</label>
+            <input type="number" id="rec-break-extra" min="0" step="5" value="0" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
         </div>
+        <div id="rec-live-preview" class="text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2 hidden"></div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Observação</label>
           <input type="text" id="rec-note" placeholder="Ex.: Hora extra autorizada" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
@@ -748,7 +766,8 @@
               closingDay: 'last',
               goalHours: 160,
               overtimePct: 25,
-              overtimeAfter: 8,
+              normalHours: 7,
+              normalMins: 50,
               nightPct: 25,
               nightStart: '22:00',
               nightEnd: '05:00',
@@ -759,8 +778,10 @@
               bonusFuel: 5000,
               bonusAttendance: 10000,
               bonusOther: 0,
-              breakDayMin: 60,
-              breakNightMin: 60
+              breakDayMin: 70,
+              breakDayExtraMin: 30,
+              breakNightMin: 70,
+              breakNightExtraMin: 30
             },
             {
               id: 'comp_2',
@@ -771,7 +792,8 @@
               closingDay: 'last',
               goalHours: 80,
               overtimePct: 25,
-              overtimeAfter: 8,
+              normalHours: 8,
+              normalMins: 0,
               nightPct: 25,
               nightStart: '22:00',
               nightEnd: '05:00',
@@ -782,14 +804,16 @@
               bonusFuel: 3000,
               bonusAttendance: 5000,
               bonusOther: 0,
-              breakDayMin: 45,
-              breakNightMin: 60
+              breakDayMin: 60,
+              breakDayExtraMin: 0,
+              breakNightMin: 60,
+              breakNightExtraMin: 0
             }
           ],
           records: [
-            { id: 'r_1', companyId: 'comp_1', shift: 'day', start: `${y}-${m}-01T08:00`, end: `${y}-${m}-01T17:30`, breakMin: 60, note: 'Turno regular' },
-            { id: 'r_2', companyId: 'comp_1', shift: 'day', start: `${y}-${m}-02T08:00`, end: `${y}-${m}-02T18:00`, breakMin: 60, note: '1h extra' },
-            { id: 'r_3', companyId: 'comp_2', shift: 'night', start: `${y}-${m}-03T20:00`, end: `${y}-${m}-04T05:00`, breakMin: 60, note: 'Turno noturno' }
+            { id: 'r_1', companyId: 'comp_1', shift: 'day', start: `${y}-${m}-01T08:00`, end: `${y}-${m}-01T17:00`, breakNormalMin: 70, breakExtraMin: 0, note: 'Horário normal (7h50)' },
+            { id: 'r_2', companyId: 'comp_1', shift: 'day', start: `${y}-${m}-02T08:00`, end: `${y}-${m}-02T21:00`, breakNormalMin: 70, breakExtraMin: 30, note: 'Normal 7h50 + Extra 3h30' },
+            { id: 'r_3', companyId: 'comp_2', shift: 'night', start: `${y}-${m}-03T20:00`, end: `${y}-${m}-04T05:00`, breakNormalMin: 60, breakExtraMin: 0, note: 'Turno noturno' }
           ],
           payments: [
             { id: 'p_1', companyId: 'comp_1', date: `${y}-${m}-05`, amount: 15000, note: 'Adiantamento' }
@@ -878,17 +902,36 @@
         return minOfDay >= startMin || minOfDay < endMin;
       }
 
+      function getNormalLimitMinutes(comp) {
+        if (comp && comp.normalHours !== undefined) {
+          return (Number(comp.normalHours) || 0) * 60 + (Number(comp.normalMins) || 0);
+        }
+        return Math.round((Number(comp && comp.overtimeAfter) || 8) * 60);
+      }
+
       function calculateRecordMetrics(rec, comp) {
-        if (!rec.start || !rec.end) return { netMin: 0, gross: 0, overtimeMin: 0, nightMin: 0 };
+        if (!rec.start || !rec.end) return { netMin: 0, normalMin: 0, overtimeMin: 0, nightMin: 0, totalBreakMin: 0, gross: 0 };
         const start = new Date(rec.start);
         const end = new Date(rec.end);
         const totalMin = Math.max(0, Math.round((end - start) / 60000));
-        const breakMin = Math.min(totalMin, Number(rec.breakMin) || 0);
-        const netMin = Math.max(0, totalMin - breakMin);
 
-        if (netMin === 0) return { netMin: 0, gross: 0, overtimeMin: 0, nightMin: 0 };
+        const breakNormal = rec.breakNormalMin !== undefined ? (Number(rec.breakNormalMin) || 0) : (Number(rec.breakMin) || 0);
+        const breakExtra = rec.breakExtraMin !== undefined ? (Number(rec.breakExtraMin) || 0) : 0;
+        const normalLimitMin = getNormalLimitMinutes(comp);
+        const normalSpanMin = normalLimitMin + breakNormal;
 
-        // Estimate night minutes proportionally by sampling each minute of the shift
+        const normalRaw = Math.min(totalMin, normalSpanMin);
+        const normalMin = Math.max(0, normalRaw - breakNormal);
+
+        const extraRaw = Math.max(0, totalMin - normalSpanMin);
+        const appliedBreakExtra = extraRaw > 0 ? Math.min(extraRaw, breakExtra) : 0;
+        const overtimeMin = Math.max(0, extraRaw - appliedBreakExtra);
+
+        const netMin = normalMin + overtimeMin;
+        const totalBreakMin = Math.min(totalMin, breakNormal) + appliedBreakExtra;
+
+        if (netMin === 0) return { netMin: 0, normalMin: 0, overtimeMin: 0, nightMin: 0, totalBreakMin, gross: 0 };
+
         const nightStartMin = parseTimeToMin(comp.nightStart || '22:00');
         const nightEndMin = parseTimeToMin(comp.nightEnd || '05:00');
         let rawNightMin = 0;
@@ -900,10 +943,7 @@
         const nightRatio = totalMin > 0 ? rawNightMin / totalMin : 0;
         const nightMin = Math.round(netMin * nightRatio);
 
-        const otThresholdMin = (Number(comp.overtimeAfter) || 8) * 60;
-        const overtimeMin = Math.max(0, netMin - otThresholdMin);
-        const dayOfWeek = start.getDay(); // 0 Sun, 6 Sat
-
+        const dayOfWeek = start.getDay();
         const baseRate = (Number(comp.hourlyRate) || 0) + (Number(comp.bonusPerHour) || 0);
         const dayMult = dayOfWeek === 0 ? (Number(comp.sunPct) || 0) / 100 : dayOfWeek === 6 ? (Number(comp.satPct) || 0) / 100 : 0;
 
@@ -911,7 +951,7 @@
         gross += (overtimeMin / 60) * (Number(comp.hourlyRate) || 0) * ((Number(comp.overtimePct) || 0) / 100);
         gross += (nightMin / 60) * (Number(comp.hourlyRate) || 0) * ((Number(comp.nightPct) || 0) / 100);
 
-        return { netMin, gross, overtimeMin, nightMin };
+        return { netMin, normalMin, overtimeMin, nightMin, totalBreakMin, gross };
       }
 
       function getMonthlyBonuses(comp, completedRecordsCount) {
@@ -1127,8 +1167,9 @@
                 </div>
                 <p class="text-xs text-slate-500 mt-1">
                   ${s.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} → ${e ? e.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '...'}
-                  ${r.breakMin ? `· Int. ${r.breakMin}m` : ''}
+                  ${e && calc.totalBreakMin ? ` · Int. ${calc.totalBreakMin}m` : ''}
                 </p>
+                ${e && calc.overtimeMin > 0 ? `<p class="text-[11px] text-amber-600 font-medium mt-0.5">Comum ${formatHours(calc.normalMin)} · Extra ${formatHours(calc.overtimeMin)}</p>` : ''}
                 ${r.note ? `<p class="text-[11px] text-slate-400 truncate mt-0.5">${r.note}</p>` : ''}
               </button>
               <div class="flex items-center gap-2 shrink-0">
@@ -1396,7 +1437,7 @@
               r.shift === 'night' ? 'Noite' : 'Dia',
               r.start.slice(11, 16),
               r.end.slice(11, 16),
-              r.breakMin || 0,
+              c.totalBreakMin || 0,
               c.netMin,
               c.gross.toFixed(2),
               comp.currency,
@@ -1420,7 +1461,8 @@
         document.getElementById('comp-closing-day').value = comp ? comp.closingDay : 'last';
         document.getElementById('comp-goal-hours').value = comp ? comp.goalHours : 160;
         document.getElementById('comp-ot-pct').value = comp ? comp.overtimePct : 25;
-        document.getElementById('comp-ot-after').value = comp ? comp.overtimeAfter : 8;
+        document.getElementById('comp-normal-hours').value = comp ? (comp.normalHours !== undefined ? comp.normalHours : Math.floor(comp.overtimeAfter || 8)) : 7;
+        document.getElementById('comp-normal-mins').value = comp ? (comp.normalMins !== undefined ? comp.normalMins : 0) : 50;
         document.getElementById('comp-night-pct').value = comp ? comp.nightPct : 25;
         document.getElementById('comp-bonus-hour').value = comp ? (comp.bonusPerHour || 0) : 0;
         document.getElementById('comp-bonus-rent').value = comp ? (comp.bonusRent || 0) : 0;
@@ -1431,8 +1473,10 @@
         document.getElementById('comp-sun-pct').value = comp ? comp.sunPct : 35;
         document.getElementById('comp-night-start').value = comp ? comp.nightStart : '22:00';
         document.getElementById('comp-night-end').value = comp ? comp.nightEnd : '05:00';
-        document.getElementById('comp-break-day').value = comp ? comp.breakDayMin : 60;
-        document.getElementById('comp-break-night').value = comp ? comp.breakNightMin : 60;
+        document.getElementById('comp-break-day').value = comp ? (comp.breakDayMin !== undefined ? comp.breakDayMin : 70) : 70;
+        document.getElementById('comp-break-day-extra').value = comp ? (comp.breakDayExtraMin !== undefined ? comp.breakDayExtraMin : 30) : 30;
+        document.getElementById('comp-break-night').value = comp ? (comp.breakNightMin !== undefined ? comp.breakNightMin : 70) : 70;
+        document.getElementById('comp-break-night-extra').value = comp ? (comp.breakNightExtraMin !== undefined ? comp.breakNightExtraMin : 30) : 30;
 
         tempCompanyImage = comp ? (comp.image || '') : '';
         updateCompanyImagePreview();
@@ -1456,6 +1500,28 @@
       }
 
       // ==================== RECORD MODAL ====================
+      function updateRecordLivePreview() {
+        const comp = state.companies.find(c => c.id === activeCompanyId);
+        const box = document.getElementById('rec-live-preview');
+        const startVal = document.getElementById('rec-start').value;
+        const endVal = document.getElementById('rec-end').value;
+        if (!comp || !startVal || !endVal) { box.classList.add('hidden'); return; }
+        const fakeRec = {
+          start: startVal,
+          end: endVal,
+          shift: document.getElementById('rec-shift').value,
+          breakNormalMin: Number(document.getElementById('rec-break-normal').value) || 0,
+          breakExtraMin: Number(document.getElementById('rec-break-extra').value) || 0
+        };
+        const c = calculateRecordMetrics(fakeRec, comp);
+        box.textContent = `Comum: ${formatHours(c.normalMin)} · Extra: ${formatHours(c.overtimeMin)} · Total: ${formatHours(c.netMin)} (Int. ${c.totalBreakMin}m)`;
+        box.classList.remove('hidden');
+      }
+
+      ['rec-start', 'rec-end', 'rec-break-normal', 'rec-break-extra', 'rec-shift'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateRecordLivePreview);
+      });
+
       function openRecordModal(recordId = null) {
         const comp = state.companies.find(c => c.id === activeCompanyId);
         if (!comp) return;
@@ -1466,8 +1532,11 @@
         document.getElementById('rec-shift').value = rec ? rec.shift : selectedShift;
         document.getElementById('rec-start').value = rec ? rec.start : toLocalInputValue(new Date());
         document.getElementById('rec-end').value = rec && rec.end ? rec.end : '';
-        document.getElementById('rec-break').value = rec ? rec.breakMin : (selectedShift === 'night' ? comp.breakNightMin : comp.breakDayMin);
+        const defNormal = selectedShift === 'night' ? (comp.breakNightMin ?? 70) : (comp.breakDayMin ?? 70);
+        document.getElementById('rec-break-normal').value = rec ? (rec.breakNormalMin !== undefined ? rec.breakNormalMin : (rec.breakMin ?? defNormal)) : defNormal;
+        document.getElementById('rec-break-extra').value = rec ? (rec.breakExtraMin ?? 0) : 0;
         document.getElementById('rec-note').value = rec ? (rec.note || '') : '';
+        updateRecordLivePreview();
         document.getElementById('btn-delete-record').classList.toggle('hidden', !isEdit);
         document.getElementById('btn-duplicate-modal-record').classList.toggle('hidden', !(isEdit && rec && rec.end));
         document.getElementById('modal-record').classList.remove('hidden');
@@ -1486,7 +1555,8 @@
           shift: orig.shift,
           start: toLocalInputValue(nextStart),
           end: toLocalInputValue(nextEnd),
-          breakMin: orig.breakMin,
+          breakNormalMin: orig.breakNormalMin !== undefined ? orig.breakNormalMin : (orig.breakMin || 0),
+          breakExtraMin: orig.breakExtraMin || 0,
           note: orig.note || ''
         });
         saveState();
@@ -1679,7 +1749,8 @@
           closingDay: document.getElementById('comp-closing-day').value,
           goalHours: Number(document.getElementById('comp-goal-hours').value) || 0,
           overtimePct: Number(document.getElementById('comp-ot-pct').value) || 0,
-          overtimeAfter: Number(document.getElementById('comp-ot-after').value) || 8,
+          normalHours: Number(document.getElementById('comp-normal-hours').value) || 0,
+          normalMins: Number(document.getElementById('comp-normal-mins').value) || 0,
           nightPct: Number(document.getElementById('comp-night-pct').value) || 0,
           bonusPerHour: Number(document.getElementById('comp-bonus-hour').value) || 0,
           bonusRent: Number(document.getElementById('comp-bonus-rent').value) || 0,
@@ -1691,7 +1762,9 @@
           nightStart: document.getElementById('comp-night-start').value || '22:00',
           nightEnd: document.getElementById('comp-night-end').value || '05:00',
           breakDayMin: Number(document.getElementById('comp-break-day').value) || 0,
-          breakNightMin: Number(document.getElementById('comp-break-night').value) || 0
+          breakDayExtraMin: Number(document.getElementById('comp-break-day-extra').value) || 0,
+          breakNightMin: Number(document.getElementById('comp-break-night').value) || 0,
+          breakNightExtraMin: Number(document.getElementById('comp-break-night-extra').value) || 0
         };
 
         if (id) {
@@ -1756,7 +1829,8 @@
             shift: selectedShift,
             start: nowStr,
             end: '',
-            breakMin: selectedShift === 'night' ? comp.breakNightMin : comp.breakDayMin,
+            breakNormalMin: selectedShift === 'night' ? (comp.breakNightMin ?? 70) : (comp.breakDayMin ?? 70),
+            breakExtraMin: 0,
             note: ''
           });
           saveState();
@@ -1765,6 +1839,13 @@
         } else {
           openConfirm('Registrar saída', `Deseja encerrar o ponto em aberto na empresa ${comp.name}?`, () => {
             activeRec.end = nowStr;
+            const totalMin = Math.max(0, Math.round((new Date(nowStr) - new Date(activeRec.start)) / 60000));
+            const bNorm = activeRec.breakNormalMin !== undefined ? activeRec.breakNormalMin : (activeRec.breakMin || 0);
+            const normalSpan = getNormalLimitMinutes(comp) + bNorm;
+            const defExtraBreak = activeRec.shift === 'night' ? (comp.breakNightExtraMin ?? 0) : (comp.breakDayExtraMin ?? 0);
+            if (totalMin - normalSpan > defExtraBreak && defExtraBreak > 0) {
+              activeRec.breakExtraMin = defExtraBreak;
+            }
             saveState();
             renderCompanyView();
             showToast('Saída registrada!', 'success');
@@ -1809,7 +1890,8 @@
           shift: document.getElementById('rec-shift').value,
           start: startVal,
           end: endVal,
-          breakMin: Number(document.getElementById('rec-break').value) || 0,
+          breakNormalMin: Number(document.getElementById('rec-break-normal').value) || 0,
+          breakExtraMin: Number(document.getElementById('rec-break-extra').value) || 0,
           note: document.getElementById('rec-note').value.trim()
         };
         if (id) {
