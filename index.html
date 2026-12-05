@@ -12,6 +12,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
@@ -38,6 +39,8 @@
     html.dark-theme #modal-record > div,
     html.dark-theme #modal-payment > div,
     html.dark-theme #modal-general-settings > div,
+    html.dark-theme #modal-finance > div,
+    html.dark-theme #modal-payslip-preview > div,
     html.dark-theme #modal-confirm > div { background-color: #111827 !important; color: #f1f5f9 !important; border-color: #1f2937 !important; }
     html.dark-theme header.bg-white,
     html.dark-theme .bg-white { background-color: #1e293b !important; color: #f1f5f9 !important; }
@@ -124,9 +127,14 @@
             <p id="company-header-meta" class="text-xs text-slate-500 truncate">Configuração individual</p>
           </div>
         </div>
-        <button id="btn-edit-current-company" type="button" title="Configurar empresa" aria-label="Configurar empresa" class="p-2.5 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition shrink-0">
-          <i data-lucide="settings-2" class="w-4 h-4"></i>
-        </button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-open-history" type="button" title="Histórico de alterações" aria-label="Histórico de alterações" class="p-2.5 text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+            <i data-lucide="history" class="w-4 h-4"></i>
+          </button>
+          <button id="btn-edit-current-company" type="button" title="Configurar empresa" aria-label="Configurar empresa" class="p-2.5 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition">
+            <i data-lucide="settings-2" class="w-4 h-4"></i>
+          </button>
+        </div>
       </header>
 
       <!-- Sub-navigation Tabs (Icon-driven) -->
@@ -211,6 +219,32 @@
               <div id="company-goal-bar" class="h-full bg-indigo-600 rounded-full transition-all" style="width: 0%"></div>
             </div>
           </div>
+
+          <!-- Salary Projection until closing -->
+          <div id="company-projection-box" class="mt-2.5 bg-emerald-50/80 border border-emerald-200 rounded-2xl p-3 flex items-center justify-between gap-2 text-xs">
+            <div>
+              <p class="font-semibold text-emerald-800">Projeção até o fechamento</p>
+              <p id="company-projection-sub" class="text-[11px] text-emerald-700/80 mt-0.5">Calculando...</p>
+            </div>
+            <p id="company-projection-val" class="text-base font-extrabold text-emerald-700 tabular-nums shrink-0">¥0</p>
+          </div>
+        </div>
+
+        <!-- Monthly Visual Calendar -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-2.5">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Calendário do mês</h4>
+            <div class="flex items-center gap-2 text-[10px] text-slate-500 flex-wrap justify-end">
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Normal</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Extra</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-400"></span>Folga</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Falta</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-400 mb-1">
+            <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+          </div>
+          <div id="company-calendar-grid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
         </div>
 
         <!-- Records List -->
@@ -235,7 +269,14 @@
             <h3 class="font-bold text-slate-900">Relatório Individual</h3>
             <p id="indiv-report-period" class="text-xs text-slate-500">Período selecionado</p>
           </div>
-          <div class="flex gap-2">
+          <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+            <button type="button" id="indiv-mode-monthly" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-xs transition">Mensal</button>
+            <button type="button" id="indiv-mode-annual" class="px-3 py-1.5 rounded-lg text-slate-600 transition">Anual</button>
+          </div>
+          <div class="flex gap-1.5">
+            <button type="button" id="btn-export-company-xlsx" title="Exportar Excel (.xlsx)" aria-label="Exportar Excel" class="p-2.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-xl border border-indigo-200 transition">
+              <i data-lucide="table" class="w-4 h-4"></i>
+            </button>
             <button type="button" id="btn-export-company-csv" title="Exportar CSV" aria-label="Exportar CSV" class="p-2.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl border border-emerald-200 transition">
               <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
             </button>
@@ -247,7 +288,7 @@
 
         <div id="indiv-report-breakdown" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
 
-        <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <div id="indiv-monthly-wrap" class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
@@ -261,6 +302,29 @@
               </thead>
               <tbody id="indiv-report-tbody" class="divide-y divide-slate-100"></tbody>
             </table>
+          </div>
+        </div>
+
+        <div id="indiv-annual-wrap" class="hidden space-y-4">
+          <div class="bg-white border border-slate-200 rounded-2xl p-4">
+            <div class="relative h-64 w-full">
+              <canvas id="indiv-annual-chart"></canvas>
+            </div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th class="px-3 py-2.5 font-semibold">Mês</th>
+                    <th class="px-3 py-2.5 font-semibold">Dias</th>
+                    <th class="px-3 py-2.5 font-semibold">Horas</th>
+                    <th class="px-3 py-2.5 font-semibold text-right">Estimativa</th>
+                  </tr>
+                </thead>
+                <tbody id="indiv-annual-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -291,7 +355,24 @@
         </div>
 
         <div id="payments-summary-cards" class="grid grid-cols-3 gap-2.5"></div>
+        <div id="payments-reconciliation" class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2 text-xs"></div>
         <div id="payments-list" class="space-y-2.5"></div>
+
+        <!-- Attached Payslips (Holerites via IndexedDB) -->
+        <div class="pt-3 border-t border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h4 class="font-bold text-slate-900 text-sm">Holerites Anexados</h4>
+              <p class="text-[11px] text-slate-500">Salvos com segurança no aparelho (fotos ou PDF)</p>
+            </div>
+            <label for="input-attach-payslip" title="Anexar holerite" class="p-2.5 bg-slate-100 hover:bg-indigo-100 text-indigo-700 rounded-xl cursor-pointer transition inline-flex items-center gap-1.5 text-xs font-semibold">
+              <i data-lucide="paperclip" class="w-4 h-4"></i>
+              <span>Anexar</span>
+            </label>
+            <input type="file" id="input-attach-payslip" accept="image/*,application/pdf" class="hidden" />
+          </div>
+          <div id="payslips-list" class="space-y-2"></div>
+        </div>
       </section>
     </div>
 
@@ -308,6 +389,9 @@
           </div>
         </div>
         <div class="flex gap-1.5">
+          <button type="button" id="btn-export-general-xlsx" title="Exportar Excel (.xlsx)" aria-label="Exportar Excel" class="p-2.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-xl border border-indigo-200 transition">
+            <i data-lucide="table" class="w-4 h-4"></i>
+          </button>
           <button type="button" id="btn-export-general-csv" title="Exportar CSV" aria-label="Exportar CSV" class="p-2.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl border border-emerald-200 transition">
             <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
           </button>
@@ -329,9 +413,15 @@
               <i data-lucide="chevron-right" class="w-4 h-4"></i>
             </button>
           </div>
-          <select id="gen-company-filter" class="text-xs font-semibold bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-700">
-            <option value="all">Todas as empresas</option>
-          </select>
+          <div class="flex items-center gap-2">
+            <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+              <button type="button" id="gen-mode-monthly" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-900 shadow-xs transition">Mensal</button>
+              <button type="button" id="gen-mode-annual" class="px-2.5 py-1.5 rounded-lg text-slate-600 transition">Anual</button>
+            </div>
+            <select id="gen-company-filter" class="text-xs font-semibold bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-700">
+              <option value="all">Todas as empresas</option>
+            </select>
+          </div>
         </div>
 
         <!-- Totals -->
@@ -399,6 +489,15 @@
         <button type="button" id="drawer-csv" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-slate-100 transition text-left">
           <i data-lucide="download" class="w-4 h-4 text-slate-500"></i>
           <span>Exportar CSV</span>
+        </button>
+        <button type="button" id="drawer-xlsx" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-slate-100 transition text-left">
+          <i data-lucide="table" class="w-4 h-4 text-slate-500"></i>
+          <span>Exportar Excel (.xlsx)</span>
+        </button>
+        <div class="my-2 border-t border-slate-100"></div>
+        <button type="button" id="drawer-finance" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-indigo-50 hover:text-indigo-700 transition text-left">
+          <i data-lucide="users" class="w-4 h-4 text-indigo-600"></i>
+          <span>Dependentes e Despesas</span>
         </button>
         <div class="my-2 border-t border-slate-100"></div>
         <button type="button" id="drawer-ajustes" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-slate-100 transition text-left">
@@ -556,6 +655,13 @@
               <input type="time" id="comp-night-end" value="05:00" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             </div>
           </div>
+          <div class="pt-1">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Regra de acúmulo dos percentuais</label>
+            <select id="comp-stack-rule" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm">
+              <option value="highest">Não sobrepor (aplicar apenas o maior %)</option>
+              <option value="sum">Sobrepor (somar os percentuais aplicáveis)</option>
+            </select>
+          </div>
         </div>
 
         <!-- Section: Bônus e Ajudas de Custo (Mensais) -->
@@ -628,31 +734,43 @@
       </div>
       <form id="form-record" class="p-5 space-y-4 text-sm">
         <input type="hidden" id="rec-id" />
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Turno</label>
-          <select id="rec-shift" class="w-full border border-slate-300 rounded-xl px-3 py-2">
-            <option value="day">Turno Dia</option>
-            <option value="night">Turno Noite</option>
-          </select>
-        </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Entrada *</label>
-            <input type="datetime-local" id="rec-start" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo do dia</label>
+            <select id="rec-day-type" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+              <option value="worked">Trabalhado</option>
+              <option value="off">Folga</option>
+              <option value="absence">Falta</option>
+            </select>
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Saída</label>
-            <input type="datetime-local" id="rec-end" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+          <div id="rec-shift-wrap">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Turno</label>
+            <select id="rec-shift" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+              <option value="day">Turno Dia</option>
+              <option value="night">Turno Noite</option>
+            </select>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Intervalo comum (min)</label>
-            <input type="number" id="rec-break-normal" min="0" step="5" value="70" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        <div id="rec-work-fields" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Entrada *</label>
+              <input type="datetime-local" id="rec-start" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Saída</label>
+              <input type="datetime-local" id="rec-end" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            </div>
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Intervalo hora extra (min)</label>
-            <input type="number" id="rec-break-extra" min="0" step="5" value="0" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Intervalo comum (min)</label>
+              <input type="number" id="rec-break-normal" min="0" step="5" value="70" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Intervalo hora extra (min)</label>
+              <input type="number" id="rec-break-extra" min="0" step="5" value="0" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+            </div>
           </div>
         </div>
         <div id="rec-live-preview" class="text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2 hidden"></div>
@@ -764,6 +882,90 @@
     </div>
   </div>
 
+  <!-- Modal: Payslip Preview -->
+  <div id="modal-payslip-preview" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="payslip-preview-title" class="font-bold text-slate-900 text-sm truncate">Holerite</h3>
+        <button type="button" data-close-modal="modal-payslip-preview" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="payslip-preview-body" class="flex-1 overflow-auto p-4 flex items-center justify-center bg-slate-50"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Dependentes e Despesas -->
+  <div id="modal-finance" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Dependentes e Despesas</h3>
+          <p class="text-[11px] text-slate-500">Base financeira para planejamento e descontos futuros</p>
+        </div>
+        <button type="button" data-close-modal="modal-finance" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-5 space-y-5 text-sm">
+        <!-- Balance Summary -->
+        <div id="finance-summary-banner" class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5 grid grid-cols-2 gap-2 text-xs"></div>
+
+        <!-- Dependentes -->
+        <div class="space-y-2.5">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600">Dependentes</h4>
+          <form id="form-add-dependent" class="flex gap-2">
+            <input type="text" id="dep-name" required placeholder="Nome do dependente" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            <select id="dep-relation" class="border border-slate-300 rounded-xl px-2.5 py-2 text-xs bg-white">
+              <option value="Filho(a)">Filho(a)</option>
+              <option value="Cônjuge">Cônjuge</option>
+              <option value="Outro">Outro</option>
+            </select>
+            <button type="submit" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+          </form>
+          <div id="dependents-list" class="space-y-1.5"></div>
+        </div>
+
+        <!-- Despesas Fixas Mensais -->
+        <div class="space-y-2.5 pt-2 border-t border-slate-200">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600">Despesas Fixas Mensais</h4>
+          <form id="form-add-expense" class="grid grid-cols-12 gap-2">
+            <input type="text" id="exp-name" required placeholder="Ex.: Aluguel, Luz" class="col-span-5 border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            <select id="exp-category" class="col-span-3 border border-slate-300 rounded-xl px-2 py-2 text-xs bg-white">
+              <option value="Moradia">Moradia</option>
+              <option value="Transporte">Transporte</option>
+              <option value="Saúde">Saúde</option>
+              <option value="Outros">Outros</option>
+            </select>
+            <input type="number" id="exp-amount" required min="0" step="any" placeholder="Valor" class="col-span-2 border border-slate-300 rounded-xl px-2 py-2 text-xs" />
+            <button type="submit" class="col-span-2 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+          </form>
+          <div id="expenses-list" class="space-y-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Change History (Audit Log) -->
+  <div id="modal-history" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Histórico de Alterações</h3>
+          <p class="text-[11px] text-slate-500">Últimas ações nesta empresa (com restauração)</p>
+        </div>
+        <button type="button" data-close-modal="modal-history" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="history-list" class="flex-1 overflow-y-auto p-4 space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
   <!-- Modal: Custom Confirmation (Replaces native confirm()) -->
   <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
@@ -799,6 +1001,7 @@
               closingDay: 'last',
               goalHours: 160,
               overtimePct: 25,
+              stackRule: 'highest',
               normalHours: 7,
               normalMins: 50,
               nightPct: 25,
@@ -825,6 +1028,7 @@
               closingDay: 'last',
               goalHours: 80,
               overtimePct: 25,
+              stackRule: 'highest',
               normalHours: 8,
               normalMins: 0,
               nightPct: 25,
@@ -848,6 +1052,9 @@
             { id: 'r_2', companyId: 'comp_1', shift: 'day', start: `${y}-${m}-02T08:00`, end: `${y}-${m}-02T21:00`, breakNormalMin: 70, breakExtraMin: 30, note: 'Normal 7h50 + Extra 3h30' },
             { id: 'r_3', companyId: 'comp_2', shift: 'night', start: `${y}-${m}-03T20:00`, end: `${y}-${m}-04T05:00`, breakNormalMin: 60, breakExtraMin: 0, note: 'Turno noturno' }
           ],
+          history: [],
+          dependents: [],
+          expenses: [],
           payments: [
             { id: 'p_1', companyId: 'comp_1', date: `${y}-${m}-05`, amount: 15000, note: 'Adiantamento' }
           ]
@@ -863,6 +1070,9 @@
       let tempCompanyImage = '';
       let companyDailyChartInstance = null;
       let generalChartInstance = null;
+      let indivAnnualChartInstance = null;
+      let indivReportMode = 'monthly';
+      let genReportMode = 'monthly';
       let confirmCallback = null;
 
       function loadState() {
@@ -870,7 +1080,7 @@
           const raw = localStorage.getItem(STORAGE_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.companies)) return parsed;
+            if (parsed && Array.isArray(parsed.companies)) { if (!Array.isArray(parsed.history)) parsed.history = []; if (!Array.isArray(parsed.dependents)) parsed.dependents = []; if (!Array.isArray(parsed.expenses)) parsed.expenses = []; return parsed; }
           }
         } catch (e) {}
         return getDefaultState();
@@ -880,6 +1090,20 @@
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {}
+      }
+
+      function logHistory(companyId, action, summary, snapshotBefore = null, recordId = null) {
+        if (!Array.isArray(state.history)) state.history = [];
+        state.history.unshift({
+          id: `h_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          companyId,
+          at: new Date().toISOString(),
+          action,
+          summary,
+          recordId,
+          snapshotBefore: snapshotBefore ? JSON.parse(JSON.stringify(snapshotBefore)) : null
+        });
+        if (state.history.length > 100) state.history = state.history.slice(0, 100);
       }
 
       function showToast(msg, type = 'info') {
@@ -943,7 +1167,10 @@
       }
 
       function calculateRecordMetrics(rec, comp) {
-        if (!rec.start || !rec.end) return { netMin: 0, normalMin: 0, overtimeMin: 0, nightMin: 0, totalBreakMin: 0, gross: 0 };
+        if (rec.dayType === 'off' || rec.dayType === 'absence') {
+          return { netMin: 0, normalMin: 0, overtimeMin: 0, nightMin: 0, totalBreakMin: 0, basePay: 0, otExtraPay: 0, nightExtraPay: 0, weekendExtraPay: 0, gross: 0 };
+        }
+        if (!rec.start || !rec.end) return { netMin: 0, normalMin: 0, overtimeMin: 0, nightMin: 0, totalBreakMin: 0, basePay: 0, otExtraPay: 0, nightExtraPay: 0, weekendExtraPay: 0, gross: 0 };
         const start = new Date(rec.start);
         const end = new Date(rec.end);
         const totalMin = Math.max(0, Math.round((end - start) / 60000));
@@ -968,30 +1195,71 @@
         const nightStartMin = parseTimeToMin(comp.nightStart || '22:00');
         const nightEndMin = parseTimeToMin(comp.nightEnd || '05:00');
         let rawNightMin = 0;
+        let rawNightInNormal = 0;
+        let rawNightInExtra = 0;
         for (let i = 0; i < totalMin; i++) {
           const cur = new Date(start.getTime() + i * 60000);
           const minOfDay = cur.getHours() * 60 + cur.getMinutes();
-          if (isMinuteInNightWindow(minOfDay, nightStartMin, nightEndMin)) rawNightMin++;
+          if (isMinuteInNightWindow(minOfDay, nightStartMin, nightEndMin)) {
+            rawNightMin++;
+            if (i < normalSpanMin) rawNightInNormal++; else rawNightInExtra++;
+          }
         }
-        const nightRatio = totalMin > 0 ? rawNightMin / totalMin : 0;
-        const nightMin = Math.round(netMin * nightRatio);
+        const nightInNormal = normalRaw > 0 ? Math.round(normalMin * (rawNightInNormal / normalRaw)) : 0;
+        const nightInExtra = extraRaw > 0 ? Math.round(overtimeMin * (rawNightInExtra / extraRaw)) : 0;
+        const nightMin = nightInNormal + nightInExtra;
 
         const dayOfWeek = start.getDay();
-        const baseRate = (Number(comp.hourlyRate) || 0) + (Number(comp.bonusPerHour) || 0);
-        const dayMult = dayOfWeek === 0 ? (Number(comp.sunPct) || 0) / 100 : dayOfWeek === 6 ? (Number(comp.satPct) || 0) / 100 : 0;
+        const hourly = Number(comp.hourlyRate) || 0;
+        const bonusHr = Number(comp.bonusPerHour) || 0;
+        const dayPct = dayOfWeek === 0 ? (Number(comp.sunPct) || 0) : dayOfWeek === 6 ? (Number(comp.satPct) || 0) : 0;
+        const otPct = Number(comp.overtimePct) || 0;
+        const nightPct = Number(comp.nightPct) || 0;
+        const stackRule = comp.stackRule || 'highest';
 
-        let gross = (netMin / 60) * baseRate * (1 + dayMult);
-        gross += (overtimeMin / 60) * (Number(comp.hourlyRate) || 0) * ((Number(comp.overtimePct) || 0) / 100);
-        gross += (nightMin / 60) * (Number(comp.hourlyRate) || 0) * ((Number(comp.nightPct) || 0) / 100);
+        const basePay = (netMin / 60) * (hourly + bonusHr);
 
-        return { netMin, normalMin, overtimeMin, nightMin, totalBreakMin, gross };
+        let otExtraPay = 0;
+        let nightExtraPay = 0;
+        let weekendExtraPay = 0;
+
+        if (stackRule === 'sum') {
+          weekendExtraPay = (netMin / 60) * hourly * (dayPct / 100);
+          otExtraPay = (overtimeMin / 60) * hourly * (otPct / 100);
+          nightExtraPay = (nightMin / 60) * hourly * (nightPct / 100);
+        } else {
+          // Non-overlapping: apply only the single highest % per minute segment
+          const normDayMin = Math.max(0, normalMin - nightInNormal);
+          const normNightMin = nightInNormal;
+          const extDayMin = Math.max(0, overtimeMin - nightInExtra);
+          const extNightMin = nightInExtra;
+
+          weekendExtraPay += (normDayMin / 60) * hourly * (dayPct / 100);
+
+          const pNormNight = Math.max(dayPct, nightPct);
+          if (pNormNight === dayPct && dayPct > 0) weekendExtraPay += (normNightMin / 60) * hourly * (pNormNight / 100);
+          else nightExtraPay += (normNightMin / 60) * hourly * (pNormNight / 100);
+
+          const pExtDay = Math.max(dayPct, otPct);
+          if (pExtDay === otPct && otPct > 0) otExtraPay += (extDayMin / 60) * hourly * (pExtDay / 100);
+          else weekendExtraPay += (extDayMin / 60) * hourly * (pExtDay / 100);
+
+          const pExtNight = Math.max(dayPct, otPct, nightPct);
+          if (pExtNight === otPct && otPct > 0) otExtraPay += (extNightMin / 60) * hourly * (pExtNight / 100);
+          else if (pExtNight === nightPct && nightPct > 0) nightExtraPay += (extNightMin / 60) * hourly * (pExtNight / 100);
+          else weekendExtraPay += (extNightMin / 60) * hourly * (pExtNight / 100);
+        }
+
+        const gross = basePay + otExtraPay + nightExtraPay + weekendExtraPay;
+        return { netMin, normalMin, overtimeMin, nightMin, totalBreakMin, basePay, otExtraPay, nightExtraPay, weekendExtraPay, gross };
       }
 
-      function getMonthlyBonuses(comp, completedRecordsCount) {
-        if (!comp || completedRecordsCount === 0) return 0;
+      function getMonthlyBonuses(comp, completedWorkedCount, hasAbsence = false) {
+        if (!comp || completedWorkedCount === 0) return 0;
+        const attendance = hasAbsence ? 0 : (Number(comp.bonusAttendance) || 0);
         return (Number(comp.bonusRent) || 0) +
                (Number(comp.bonusFuel) || 0) +
-               (Number(comp.bonusAttendance) || 0) +
+               attendance +
                (Number(comp.bonusOther) || 0);
       }
 
@@ -1045,13 +1313,16 @@
           let totalMin = 0;
           let totalGross = 0;
           let completedCount = 0;
+          let hasAbsence = false;
           monthRecs.forEach(r => {
+            if (r.dayType === 'absence') { hasAbsence = true; return; }
+            if (r.dayType === 'off') return;
             const calc = calculateRecordMetrics(r, comp);
             totalMin += calc.netMin;
             totalGross += calc.gross;
             if (r.end) completedCount++;
           });
-          totalGross += getMonthlyBonuses(comp, completedCount);
+          totalGross += getMonthlyBonuses(comp, completedCount, hasAbsence);
 
           const card = document.createElement('div');
           card.className = 'bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs hover:shadow-md transition flex flex-col justify-between gap-3 relative';
@@ -1083,6 +1354,7 @@
         });
 
         lucide.createIcons();
+        renderPayslipsList();
       }
 
       // ==================== RENDER COMPANY VIEW ====================
@@ -1151,16 +1423,46 @@
         const uniqueDays = new Set();
 
         let completedCount = 0;
+        let hasAbsence = false;
+        let workedOnlyGross = 0;
+        const recordedDates = new Set();
         recs.forEach(r => {
+          recordedDates.add(r.start.slice(0, 10));
+          if (r.dayType === 'absence') { hasAbsence = true; return; }
+          if (r.dayType === 'off') return;
           const calc = calculateRecordMetrics(r, comp);
           totalMin += calc.netMin;
           totalGross += calc.gross;
+          workedOnlyGross += calc.gross;
           if (r.end) {
             uniqueDays.add(r.start.slice(0, 10));
             completedCount++;
           }
         });
-        totalGross += getMonthlyBonuses(comp, completedCount);
+        totalGross += getMonthlyBonuses(comp, completedCount, hasAbsence);
+
+        // Salary Projection until closing day
+        const { end: periodEnd } = getPeriodRange(viewDate, comp.closingDay);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        let remainingWeekdays = 0;
+        if (periodEnd >= today) {
+          const cursor = new Date(today.getTime() + 86400000);
+          while (cursor <= periodEnd) {
+            const dow = cursor.getDay();
+            const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+            if (dow !== 0 && dow !== 6 && !recordedDates.has(iso)) remainingWeekdays++;
+            cursor.setDate(cursor.getDate() + 1);
+          }
+        }
+        const avgDayPay = uniqueDays.size > 0
+          ? (workedOnlyGross / uniqueDays.size)
+          : ((getNormalLimitMinutes(comp) / 60) * ((Number(comp.hourlyRate) || 0) + (Number(comp.bonusPerHour) || 0)));
+        const projectedTotal = totalGross + (remainingWeekdays * avgDayPay) + (completedCount === 0 ? getMonthlyBonuses(comp, 1, hasAbsence) : 0);
+        document.getElementById('company-projection-val').textContent = formatCurrency(projectedTotal, comp.currency);
+        document.getElementById('company-projection-sub').textContent = remainingWeekdays > 0
+          ? `Baseado na média atual (+${remainingWeekdays} dias úteis restantes)`
+          : 'Período encerrado ou sem dias úteis restantes';
 
         document.getElementById('stat-month-hours').textContent = formatHours(totalMin);
         document.getElementById('stat-month-days').textContent = uniqueDays.size;
@@ -1177,6 +1479,32 @@
           goalBox.classList.add('hidden');
         }
 
+        // Render Monthly Calendar Grid
+        const calGrid = document.getElementById('company-calendar-grid');
+        if (calGrid) {
+          const y = viewDate.getFullYear();
+          const m = viewDate.getMonth();
+          const firstDow = new Date(y, m, 1).getDay();
+          const daysInM = new Date(y, m + 1, 0).getDate();
+          const cells = [];
+          for (let i = 0; i < firstDow; i++) cells.push('<div></div>');
+          for (let d = 1; d <= daysInM; d++) {
+            const isoPrefix = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const dayRecs = recs.filter(r => r.start.startsWith(isoPrefix));
+            const hasAbsenceDay = dayRecs.some(r => r.dayType === 'absence');
+            const hasOffDay = dayRecs.some(r => r.dayType === 'off');
+            const workedRecs = dayRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
+            let hasOt = false;
+            workedRecs.forEach(r => { if (calculateRecordMetrics(r, comp).overtimeMin > 0) hasOt = true; });
+            let cls = 'text-slate-500 hover:bg-slate-100';
+            if (hasAbsenceDay) cls = 'bg-rose-100 text-rose-700 font-bold border border-rose-300';
+            else if (hasOffDay && workedRecs.length === 0) cls = 'bg-slate-200 text-slate-700 font-semibold border border-slate-300';
+            else if (workedRecs.length > 0) cls = hasOt ? 'bg-amber-100 text-amber-800 font-bold border border-amber-300' : 'bg-indigo-100 text-indigo-800 font-bold border border-indigo-200';
+            cells.push(`<button type="button" data-cal-day="${isoPrefix}" class="py-1.5 rounded-lg transition ${cls}">${d}</button>`);
+          }
+          calGrid.innerHTML = cells.join('');
+        }
+
         // Records list
         document.getElementById('records-count-label').textContent = `${recs.length} ${recs.length === 1 ? 'registro' : 'registros'}`;
         const list = document.getElementById('company-records-list');
@@ -1191,26 +1519,33 @@
             const calc = calculateRecordMetrics(r, comp);
             const item = document.createElement('div');
             item.className = 'w-full bg-white border border-slate-200 hover:border-indigo-300 rounded-2xl p-3.5 transition flex items-center justify-between gap-2';
+            const isOff = r.dayType === 'off';
+            const isAbsence = r.dayType === 'absence';
+            const badge = isAbsence
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">Falta</span>'
+              : isOff
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-700">Folga</span>'
+                : `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${r.shift === 'night' ? 'bg-slate-800 text-white' : 'bg-amber-100 text-amber-800'}">${r.shift === 'night' ? 'Noite' : 'Dia'}</span>`;
+
             item.innerHTML = `
               <button type="button" data-edit-record="${r.id}" class="flex-1 text-left min-w-0">
                 <div class="flex items-center gap-2">
                   <span class="font-bold text-slate-900 text-xs">${s.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}</span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${r.shift === 'night' ? 'bg-slate-800 text-white' : 'bg-amber-100 text-amber-800'}">${r.shift === 'night' ? 'Noite' : 'Dia'}</span>
-                  ${!e ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700">em andamento</span>' : ''}
+                  ${badge}
+                  ${!isOff && !isAbsence && !e ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700">em andamento</span>' : ''}
                 </div>
-                <p class="text-xs text-slate-500 mt-1">
-                  ${s.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} → ${e ? e.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '...'}
-                  ${e && calc.totalBreakMin ? ` · Int. ${calc.totalBreakMin}m` : ''}
-                </p>
-                ${e && calc.overtimeMin > 0 ? `<p class="text-[11px] text-amber-600 font-medium mt-0.5">Comum ${formatHours(calc.normalMin)} · Extra ${formatHours(calc.overtimeMin)}</p>` : ''}
+                ${isOff || isAbsence
+                  ? `<p class="text-xs text-slate-500 mt-1">${isAbsence ? 'Ausência registrada (desconta bônus de assiduidade)' : 'Dia de folga'}</p>`
+                  : `<p class="text-xs text-slate-500 mt-1">${s.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} → ${e ? e.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '...'}${e && calc.totalBreakMin ? ` · Int. ${calc.totalBreakMin}m` : ''}</p>`}
+                ${!isOff && !isAbsence && e && calc.overtimeMin > 0 ? `<p class="text-[11px] text-amber-600 font-medium mt-0.5">Comum ${formatHours(calc.normalMin)} · Extra ${formatHours(calc.overtimeMin)}</p>` : ''}
                 ${r.note ? `<p class="text-[11px] text-slate-400 truncate mt-0.5">${r.note}</p>` : ''}
               </button>
               <div class="flex items-center gap-2 shrink-0">
                 <div class="text-right">
-                  <p class="font-bold text-slate-900 text-sm tabular-nums">${e ? formatHours(calc.netMin) : '--'}</p>
-                  <p class="text-xs font-semibold text-indigo-600 tabular-nums">${e ? formatCurrency(calc.gross, comp.currency) : '--'}</p>
+                  <p class="font-bold text-slate-900 text-sm tabular-nums">${isOff || isAbsence ? '--' : (e ? formatHours(calc.netMin) : '--')}</p>
+                  <p class="text-xs font-semibold text-indigo-600 tabular-nums">${isOff || isAbsence ? '--' : (e ? formatCurrency(calc.gross, comp.currency) : '--')}</p>
                 </div>
-                ${e ? `<button type="button" data-duplicate-record="${r.id}" title="Duplicar para o dia seguinte" aria-label="Duplicar para o dia seguinte" class="p-2 rounded-xl bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 transition">
+                ${!isOff && !isAbsence && e ? `<button type="button" data-duplicate-record="${r.id}" title="Duplicar para o dia seguinte" aria-label="Duplicar para o dia seguinte" class="p-2 rounded-xl bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 transition">
                   <i data-lucide="copy" class="w-4 h-4"></i>
                 </button>` : ''}
               </div>
@@ -1228,7 +1563,62 @@
       function renderIndividualReport() {
         const comp = state.companies.find(c => c.id === activeCompanyId);
         if (!comp) return;
-        const recs = getCompanyRecordsForPeriod(comp.id, viewDate).filter(r => r.end);
+        const isAnnual = indivReportMode === 'annual';
+        document.getElementById('indiv-monthly-wrap').classList.toggle('hidden', isAnnual);
+        document.getElementById('indiv-annual-wrap').classList.toggle('hidden', !isAnnual);
+
+        if (isAnnual) {
+          const year = viewDate.getFullYear();
+          document.getElementById('indiv-report-period').textContent = `${comp.name} · Ano ${year}`;
+          const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+          let yNet = 0, yOt = 0, yBonus = 0, yGross = 0;
+          const mHours = [], mGross = [], rows = [];
+
+          for (let m = 0; m < 12; m++) {
+            const mRecs = getCompanyRecordsForPeriod(comp.id, new Date(year, m, 1));
+            const workedRecs = mRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
+            const hasAbs = mRecs.some(r => r.dayType === 'absence');
+            let mMin = 0, mOt = 0, mG = 0;
+            const dSet = new Set();
+            workedRecs.forEach(r => {
+              const c = calculateRecordMetrics(r, comp);
+              mMin += c.netMin; mOt += c.overtimeMin; mG += c.gross;
+              dSet.add(r.start.slice(0, 10));
+            });
+            const mBon = getMonthlyBonuses(comp, workedRecs.length, hasAbs);
+            mG += mBon;
+            yNet += mMin; yOt += mOt; yBonus += mBon; yGross += mG;
+            mHours.push(Number((mMin / 60).toFixed(1)));
+            mGross.push(Math.round(mG));
+            rows.push(`<tr>
+              <td class="px-3 py-2 font-semibold">${monthNames[m]}</td>
+              <td class="px-3 py-2">${dSet.size}</td>
+              <td class="px-3 py-2 tabular-nums">${formatHours(mMin)}</td>
+              <td class="px-3 py-2 text-right font-semibold text-indigo-600 tabular-nums">${formatCurrency(mG, comp.currency)}</td>
+            </tr>`);
+          }
+
+          document.getElementById('indiv-report-breakdown').innerHTML = `
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><p class="text-[11px] text-slate-500">Horas no Ano</p><p class="font-bold text-slate-900 text-sm mt-0.5">${formatHours(yNet)}</p></div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><p class="text-[11px] text-slate-500">Extras no Ano</p><p class="font-bold text-amber-600 text-sm mt-0.5">${formatHours(yOt)}</p></div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><p class="text-[11px] text-slate-500">Bônus no Ano</p><p class="font-bold text-emerald-600 text-sm mt-0.5">${formatCurrency(yBonus, comp.currency)}</p></div>
+            <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3"><p class="text-[11px] text-indigo-700">Total Anual</p><p class="font-bold text-indigo-700 text-sm mt-0.5">${formatCurrency(yGross, comp.currency)}</p></div>
+          `;
+          document.getElementById('indiv-annual-tbody').innerHTML = rows.join('');
+
+          const ctx = document.getElementById('indiv-annual-chart').getContext('2d');
+          if (indivAnnualChartInstance) indivAnnualChartInstance.destroy();
+          indivAnnualChartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: { labels: monthNames, datasets: [{ label: `Estimativa (${comp.currency})`, data: mGross, backgroundColor: '#4f46e5', borderRadius: 6 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+          });
+          return;
+        }
+
+        const allPeriodRecs = getCompanyRecordsForPeriod(comp.id, viewDate);
+        const hasAbsence = allPeriodRecs.some(r => r.dayType === 'absence');
+        const recs = allPeriodRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
         document.getElementById('indiv-report-period').textContent = `${comp.name} · ${viewDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}`;
 
         let netMin = 0, otMin = 0, nightMin = 0, gross = 0;
@@ -1239,7 +1629,7 @@
           nightMin += c.nightMin;
           gross += c.gross;
         });
-        const monthlyBonus = getMonthlyBonuses(comp, recs.length);
+        const monthlyBonus = getMonthlyBonuses(comp, recs.length, hasAbsence);
         gross += monthlyBonus;
 
         document.getElementById('indiv-report-breakdown').innerHTML = `
@@ -1308,16 +1698,39 @@
       function renderPaymentsTab() {
         const comp = state.companies.find(c => c.id === activeCompanyId);
         if (!comp) return;
-        const recs = getCompanyRecordsForPeriod(comp.id, viewDate).filter(r => r.end);
-        let gross = 0;
-        recs.forEach(r => { gross += calculateRecordMetrics(r, comp).gross; });
-        gross += getMonthlyBonuses(comp, recs.length);
+        const allPeriodRecs = getCompanyRecordsForPeriod(comp.id, viewDate);
+        const hasAbsence = allPeriodRecs.some(r => r.dayType === 'absence');
+        const recs = allPeriodRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
+        let baseSum = 0, otSum = 0, nightSum = 0, wkndSum = 0, gross = 0;
+        recs.forEach(r => {
+          const c = calculateRecordMetrics(r, comp);
+          baseSum += c.basePay || 0;
+          otSum += c.otExtraPay || 0;
+          nightSum += c.nightExtraPay || 0;
+          wkndSum += c.weekendExtraPay || 0;
+          gross += c.gross;
+        });
+        const bonusSum = getMonthlyBonuses(comp, recs.length, hasAbsence);
+        gross += bonusSum;
 
         const pays = state.payments
           .filter(p => p.companyId === comp.id)
           .sort((a, b) => b.date.localeCompare(a.date));
         const totalPaid = pays.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
         const diff = totalPaid - gross;
+
+        document.getElementById('payments-reconciliation').innerHTML = `
+          <div class="flex items-center justify-between font-bold text-slate-700 pb-1.5 border-b border-slate-100">
+            <span>Conferência da Estimativa</span>
+            <span class="text-[11px] font-medium text-slate-400">${comp.stackRule === 'sum' ? 'Percentuais somados' : 'Maior percentual (sem sobrepor)'}</span>
+          </div>
+          <div class="flex justify-between"><span>Horas trabalhadas + bônus/h</span><span class="font-semibold tabular-nums">${formatCurrency(baseSum, comp.currency)}</span></div>
+          <div class="flex justify-between"><span>Adicional hora extra</span><span class="font-semibold tabular-nums">${formatCurrency(otSum, comp.currency)}</span></div>
+          <div class="flex justify-between"><span>Adicional noturno</span><span class="font-semibold tabular-nums">${formatCurrency(nightSum, comp.currency)}</span></div>
+          <div class="flex justify-between"><span>Adicional sábado / domingo</span><span class="font-semibold tabular-nums">${formatCurrency(wkndSum, comp.currency)}</span></div>
+          <div class="flex justify-between"><span>Bônus e ajudas mensais ${hasAbsence ? "(assiduidade zerada)" : ""}</span><span class="font-semibold text-emerald-600 tabular-nums">${formatCurrency(bonusSum, comp.currency)}</span></div>
+          <div class="flex justify-between pt-1.5 border-t border-slate-100 font-bold text-indigo-700"><span>Estimativa Bruta Total</span><span class="tabular-nums">${formatCurrency(gross, comp.currency)}</span></div>
+        `;
 
         document.getElementById('payments-summary-cards').innerHTML = `
           <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3"><p class="text-[11px] text-slate-500">Estimativa Mês</p><p class="font-bold text-slate-900 text-sm mt-0.5">${formatCurrency(gross, comp.currency)}</p></div>
@@ -1359,7 +1772,11 @@
       }
 
       function renderGeneralReport() {
-        document.getElementById('gen-month-label').textContent = genViewDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+        const isAnnual = genReportMode === 'annual';
+        const year = genViewDate.getFullYear();
+        document.getElementById('gen-month-label').textContent = isAnnual
+          ? `Ano ${year}`
+          : genViewDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
         const filterId = document.getElementById('gen-company-filter').value;
         const targetCompanies = filterId === 'all' ? state.companies : state.companies.filter(c => c.id === filterId);
 
@@ -1369,8 +1786,33 @@
         const hoursData = [];
         const rowsHtml = [];
 
+        if (isAnnual) {
+          const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+          for (let m = 0; m < 12; m++) {
+            let mMin = 0, mDays = 0;
+            targetCompanies.forEach(comp => {
+              const recs = getCompanyRecordsForPeriod(comp.id, new Date(year, m, 1))
+                .filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
+              const dSet = new Set();
+              recs.forEach(r => {
+                mMin += calculateRecordMetrics(r, comp).netMin;
+                dSet.add(r.start.slice(0, 10));
+              });
+              mDays += dSet.size;
+            });
+            grandMin += mMin; grandDays += mDays;
+            labels.push(monthNames[m]);
+            hoursData.push(Number((mMin / 60).toFixed(1)));
+            rowsHtml.push(`<div class="p-3.5 flex items-center justify-between gap-3">
+              <p class="font-bold text-slate-900 text-xs">${monthNames[m]} / ${year}</p>
+              <p class="text-xs text-slate-500">${mDays} dias · <strong class="text-indigo-600">${formatHours(mMin)}</strong></p>
+            </div>`);
+          }
+        } else {
         targetCompanies.forEach(comp => {
-          const recs = getCompanyRecordsForPeriod(comp.id, genViewDate).filter(r => r.end);
+          const allRecs = getCompanyRecordsForPeriod(comp.id, genViewDate);
+          const hasAbs = allRecs.some(r => r.dayType === 'absence');
+          const recs = allRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
           let compMin = 0;
           let compGross = 0;
           const days = new Set();
@@ -1380,7 +1822,7 @@
             compGross += calc.gross;
             days.add(r.start.slice(0, 10));
           });
-          compGross += getMonthlyBonuses(comp, recs.length);
+          compGross += getMonthlyBonuses(comp, recs.length, hasAbs);
           grandMin += compMin;
           grandDays += days.size;
           labels.push(comp.name);
@@ -1399,6 +1841,7 @@
             </div>
           `);
         });
+        }
 
         document.getElementById('gen-totals-grid').innerHTML = `
           <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3"><p class="text-[11px] text-slate-500">Empresas</p><p class="text-lg font-extrabold text-slate-900 mt-0.5">${targetCompanies.length}</p></div>
@@ -1506,6 +1949,7 @@
         document.getElementById('comp-sun-pct').value = comp ? comp.sunPct : 35;
         document.getElementById('comp-night-start').value = comp ? comp.nightStart : '22:00';
         document.getElementById('comp-night-end').value = comp ? comp.nightEnd : '05:00';
+        document.getElementById('comp-stack-rule').value = comp ? (comp.stackRule || 'highest') : 'highest';
         document.getElementById('comp-break-day').value = comp ? (comp.breakDayMin !== undefined ? comp.breakDayMin : 70) : 70;
         document.getElementById('comp-break-day-extra').value = comp ? (comp.breakDayExtraMin !== undefined ? comp.breakDayExtraMin : 30) : 30;
         document.getElementById('comp-break-night').value = comp ? (comp.breakNightMin !== undefined ? comp.breakNightMin : 70) : 70;
@@ -1560,6 +2004,43 @@
         document.getElementById(id).addEventListener('input', updateRecordLivePreview);
       });
 
+      function toggleRecordDayTypeFields() {
+        const dt = document.getElementById('rec-day-type').value;
+        const isWorked = dt === 'worked';
+        document.getElementById('rec-shift-wrap').classList.toggle('hidden', !isWorked);
+        document.getElementById('rec-work-fields').classList.toggle('hidden', !isWorked);
+        document.getElementById('rec-start').required = isWorked;
+        if (!isWorked) document.getElementById('rec-live-preview').classList.add('hidden');
+        else updateRecordLivePreview();
+      }
+      document.getElementById('rec-day-type').addEventListener('change', toggleRecordDayTypeFields);
+
+      document.getElementById('indiv-mode-monthly').addEventListener('click', () => {
+        indivReportMode = 'monthly';
+        document.getElementById('indiv-mode-monthly').className = 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-xs transition';
+        document.getElementById('indiv-mode-annual').className = 'px-3 py-1.5 rounded-lg text-slate-600 transition';
+        renderIndividualReport();
+      });
+      document.getElementById('indiv-mode-annual').addEventListener('click', () => {
+        indivReportMode = 'annual';
+        document.getElementById('indiv-mode-annual').className = 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-xs transition';
+        document.getElementById('indiv-mode-monthly').className = 'px-3 py-1.5 rounded-lg text-slate-600 transition';
+        renderIndividualReport();
+      });
+
+      document.getElementById('gen-mode-monthly').addEventListener('click', () => {
+        genReportMode = 'monthly';
+        document.getElementById('gen-mode-monthly').className = 'px-2.5 py-1.5 rounded-lg bg-white text-slate-900 shadow-xs transition';
+        document.getElementById('gen-mode-annual').className = 'px-2.5 py-1.5 rounded-lg text-slate-600 transition';
+        renderGeneralReport();
+      });
+      document.getElementById('gen-mode-annual').addEventListener('click', () => {
+        genReportMode = 'annual';
+        document.getElementById('gen-mode-annual').className = 'px-2.5 py-1.5 rounded-lg bg-white text-slate-900 shadow-xs transition';
+        document.getElementById('gen-mode-monthly').className = 'px-2.5 py-1.5 rounded-lg text-slate-600 transition';
+        renderGeneralReport();
+      });
+
       function openRecordModal(recordId = null) {
         const comp = state.companies.find(c => c.id === activeCompanyId);
         if (!comp) return;
@@ -1567,7 +2048,9 @@
         const rec = isEdit ? state.records.find(r => r.id === recordId) : null;
         document.getElementById('modal-record-title').textContent = isEdit ? 'Editar Registro' : 'Novo Registro';
         document.getElementById('rec-id').value = rec ? rec.id : '';
+        document.getElementById('rec-day-type').value = rec && rec.dayType ? rec.dayType : 'worked';
         document.getElementById('rec-shift').value = rec ? rec.shift : selectedShift;
+        toggleRecordDayTypeFields();
         document.getElementById('rec-start').value = rec ? rec.start : toLocalInputValue(new Date());
         document.getElementById('rec-end').value = rec && rec.end ? rec.end : '';
         const defNormal = selectedShift === 'night' ? (comp.breakNightMin ?? 70) : (comp.breakDayMin ?? 70);
@@ -1597,9 +2080,250 @@
           breakExtraMin: orig.breakExtraMin || 0,
           note: orig.note || ''
         });
+        logHistory(orig.companyId, 'Duplicação', `Duplicado para ${toLocalInputValue(nextStart).slice(0, 10)}`, null, state.records[state.records.length - 1].id);
         saveState();
         renderCompanyView();
         showToast('Registro duplicado para o dia seguinte!', 'success');
+      }
+
+      function renderHistoryModal() {
+        const list = document.getElementById('history-list');
+        const items = (state.history || []).filter(h => h.companyId === activeCompanyId);
+        if (items.length === 0) {
+          list.innerHTML = '<p class="text-center text-slate-400 py-8">Nenhuma alteração registrada ainda.</p>';
+          return;
+        }
+        list.innerHTML = items.map(h => `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">${h.action}</span>
+                <span class="text-[11px] text-slate-400">${new Date(h.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+              </div>
+              <p class="text-xs font-medium text-slate-700 mt-1">${h.summary}</p>
+            </div>
+            ${h.snapshotBefore ? `<button type="button" data-restore-history="${h.id}" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-indigo-50 text-indigo-600 font-semibold text-[11px] shrink-0">Restaurar</button>` : ''}
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('btn-open-history').addEventListener('click', () => {
+        renderHistoryModal();
+        document.getElementById('modal-history').classList.remove('hidden');
+      });
+
+      document.addEventListener('click', (e) => {
+        const calBtn = e.target.closest('[data-cal-day]');
+        if (calBtn) {
+          const day = calBtn.dataset.calDay;
+          const existing = state.records.find(r => r.companyId === activeCompanyId && r.start.startsWith(day));
+          if (existing) {
+            openRecordModal(existing.id);
+          } else {
+            openRecordModal(null);
+            document.getElementById('rec-start').value = `${day}T08:00`;
+            document.getElementById('rec-end').value = `${day}T17:00`;
+            updateRecordLivePreview();
+          }
+          return;
+        }
+        const restBtn = e.target.closest('[data-restore-history]');
+        if (restBtn) {
+          const h = (state.history || []).find(x => x.id === restBtn.dataset.restoreHistory);
+          if (!h || !h.snapshotBefore) return;
+          const snap = JSON.parse(JSON.stringify(h.snapshotBefore));
+          const idx = state.records.findIndex(r => r.id === snap.id);
+          if (idx !== -1) state.records[idx] = snap;
+          else state.records.push(snap);
+          logHistory(activeCompanyId, 'Restauração', `Restaurado registro de ${snap.start.slice(0, 10)}`, null, snap.id);
+          saveState();
+          renderCompanyView();
+          renderHistoryModal();
+          showToast('Registro restaurado!', 'success');
+        }
+      });
+
+      // ==================== INDEXEDDB PAYSLIPS ====================
+      const IDB_NAME = 'meu_ponto_files_db';
+      const IDB_STORE = 'payslips';
+      let memoryPayslipsFallback = [];
+
+      function openPayslipDB() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error('No IndexedDB'));
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function savePayslipRecord(item) {
+        try {
+          const db = await openPayslipDB();
+          await new Promise((res, rej) => {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put(item);
+            tx.oncomplete = res;
+            tx.onerror = rej;
+          });
+        } catch (e) {
+          memoryPayslipsFallback.push(item);
+        }
+      }
+
+      async function listPayslipsByCompany(companyId) {
+        try {
+          const db = await openPayslipDB();
+          const all = await new Promise((res, rej) => {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).getAll();
+            req.onsuccess = () => res(req.result || []);
+            req.onerror = rej;
+          });
+          return all.filter(x => x.companyId === companyId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        } catch (e) {
+          return memoryPayslipsFallback.filter(x => x.companyId === companyId);
+        }
+      }
+
+      async function deletePayslipById(id) {
+        try {
+          const db = await openPayslipDB();
+          await new Promise((res, rej) => {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).delete(id);
+            tx.oncomplete = res;
+            tx.onerror = rej;
+          });
+        } catch (e) {
+          memoryPayslipsFallback = memoryPayslipsFallback.filter(x => x.id !== id);
+        }
+      }
+
+      async function renderPayslipsList() {
+        const list = document.getElementById('payslips-list');
+        if (!list || !activeCompanyId) return;
+        const items = await listPayslipsByCompany(activeCompanyId);
+        if (items.length === 0) {
+          list.innerHTML = '<p class="text-center py-4 text-xs text-slate-400 bg-slate-50 rounded-xl border border-slate-200">Nenhum holerite anexado.</p>';
+          return;
+        }
+        list.innerHTML = items.map(item => `
+          <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-semibold text-slate-900 text-xs truncate">${item.name}</p>
+              <p class="text-[11px] text-slate-400">${new Date(item.createdAt).toLocaleDateString('pt-BR')} · ${(item.size / 1024).toFixed(0)} KB</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-view-payslip="${item.id}" class="p-2 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition" title="Visualizar">
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-del-payslip="${item.id}" class="p-2 rounded-lg text-rose-500 hover:bg-rose-50 transition" title="Excluir">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+        lucide.createIcons();
+      }
+
+      // ==================== EXCEL (.XLSX) EXPORT ====================
+      function exportExcel(companiesList, refDate, filename) {
+        if (typeof XLSX === 'undefined') {
+          exportCsv(companiesList, refDate, filename.replace(/\.xlsx$/i, '.csv'));
+          return;
+        }
+        const rows = [];
+        const summaryRows = [];
+        companiesList.forEach(comp => {
+          const allRecs = getCompanyRecordsForPeriod(comp.id, refDate);
+          const hasAbs = allRecs.some(r => r.dayType === 'absence');
+          const recs = allRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
+          let sumMin = 0, sumOt = 0, sumGross = 0;
+          recs.forEach(r => {
+            const c = calculateRecordMetrics(r, comp);
+            sumMin += c.netMin; sumOt += c.overtimeMin; sumGross += c.gross;
+            rows.push({
+              Empresa: comp.name,
+              Data: r.start.slice(0, 10),
+              Turno: r.shift === 'night' ? 'Noite' : 'Dia',
+              Entrada: r.start.slice(11, 16),
+              Saida: r.end.slice(11, 16),
+              Intervalo_min: c.totalBreakMin,
+              Horas_Liquidas: formatHours(c.netMin),
+              Horas_Extras: formatHours(c.overtimeMin),
+              Estimativa: Number(c.gross.toFixed(2)),
+              Moeda: comp.currency,
+              Observacao: r.note || ''
+            });
+          });
+          const bonus = getMonthlyBonuses(comp, recs.length, hasAbs);
+          summaryRows.push({
+            Empresa: comp.name,
+            Total_Horas: formatHours(sumMin),
+            Horas_Extras: formatHours(sumOt),
+            Bonus_Mensais: bonus,
+            Estimativa_Total: Number((sumGross + bonus).toFixed(2)),
+            Moeda: comp.currency
+          });
+        });
+
+        const wb = XLSX.utils.book_new();
+        const ws1 = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Aviso: 'Sem registros no período' }]);
+        const ws2 = XLSX.utils.json_to_sheet(summaryRows.length ? summaryRows : [{ Aviso: 'Sem resumo' }]);
+        XLSX.utils.book_append_sheet(wb, ws1, 'Registros');
+        XLSX.utils.book_append_sheet(wb, ws2, 'Resumo');
+        XLSX.writeFile(wb, filename);
+        showToast('Excel (.xlsx) exportado!', 'success');
+      }
+
+      // ==================== DEPENDENTES E DESPESAS ====================
+      function renderFinanceModal() {
+        const deps = state.dependents || [];
+        const exps = state.expenses || [];
+        const totalExp = exps.reduce((acc, x) => acc + (Number(x.amount) || 0), 0);
+        const now = new Date();
+        let totalEstGross = 0;
+        state.companies.forEach(comp => {
+          const allRecs = getCompanyRecordsForPeriod(comp.id, now);
+          const hasAbs = allRecs.some(r => r.dayType === 'absence');
+          const recs = allRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
+          recs.forEach(r => { totalEstGross += calculateRecordMetrics(r, comp).gross; });
+          totalEstGross += getMonthlyBonuses(comp, recs.length, hasAbs);
+        });
+        const mainCurrency = state.companies[0] ? state.companies[0].currency : '¥';
+        document.getElementById('finance-summary-banner').innerHTML = `
+          <div><p class="text-indigo-700 font-medium">Despesas Mensais</p><p class="text-base font-extrabold text-rose-600 tabular-nums">${formatCurrency(totalExp, mainCurrency)}</p></div>
+          <div><p class="text-indigo-700 font-medium">Dependentes / Saldo Est.</p><p class="text-base font-extrabold text-indigo-700 tabular-nums">${deps.length} · ${formatCurrency(totalEstGross - totalExp, mainCurrency)}</p></div>
+        `;
+
+        document.getElementById('dependents-list').innerHTML = deps.length
+          ? deps.map(d => `
+              <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+                <span><strong>${d.name}</strong> · ${d.relation}</span>
+                <button type="button" data-del-dep="${d.id}" class="text-rose-500 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            `).join('')
+          : '<p class="text-xs text-slate-400">Nenhum dependente cadastrado.</p>';
+
+        document.getElementById('expenses-list').innerHTML = exps.length
+          ? exps.map(x => `
+              <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+                <span><strong>${x.name}</strong> (${x.category})</span>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-slate-800 tabular-nums">${formatCurrency(x.amount, mainCurrency)}</span>
+                  <button type="button" data-del-exp="${x.id}" class="text-rose-500 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+            `).join('')
+          : '<p class="text-xs text-slate-400">Nenhuma despesa cadastrada.</p>';
+        lucide.createIcons();
       }
 
       // ==================== EVENT LISTENERS ====================
@@ -1864,6 +2588,7 @@
           sunPct: Number(document.getElementById('comp-sun-pct').value) || 0,
           nightStart: document.getElementById('comp-night-start').value || '22:00',
           nightEnd: document.getElementById('comp-night-end').value || '05:00',
+          stackRule: document.getElementById('comp-stack-rule').value || 'highest',
           breakDayMin: Number(document.getElementById('comp-break-day').value) || 0,
           breakDayExtraMin: Number(document.getElementById('comp-break-day-extra').value) || 0,
           breakNightMin: Number(document.getElementById('comp-break-night').value) || 0,
@@ -1926,7 +2651,7 @@
         const nowStr = toLocalInputValue(new Date());
 
         if (!activeRec) {
-          state.records.push({
+          const newRec = {
             id: `r_${Date.now()}`,
             companyId: comp.id,
             shift: selectedShift,
@@ -1935,12 +2660,15 @@
             breakNormalMin: selectedShift === 'night' ? (comp.breakNightMin ?? 70) : (comp.breakDayMin ?? 70),
             breakExtraMin: 0,
             note: ''
-          });
+          };
+          state.records.push(newRec);
+          logHistory(comp.id, 'Entrada', `Ponto iniciado em ${nowStr.replace('T', ' ')}`, null, newRec.id);
           saveState();
           renderCompanyView();
           showToast('Entrada registrada!', 'success');
         } else {
           openConfirm('Registrar saída', `Deseja encerrar o ponto em aberto na empresa ${comp.name}?`, () => {
+            const snap = JSON.parse(JSON.stringify(activeRec));
             activeRec.end = nowStr;
             const totalMin = Math.max(0, Math.round((new Date(nowStr) - new Date(activeRec.start)) / 60000));
             const bNorm = activeRec.breakNormalMin !== undefined ? activeRec.breakNormalMin : (activeRec.breakMin || 0);
@@ -1949,6 +2677,7 @@
             if (totalMin - normalSpan > defExtraBreak && defExtraBreak > 0) {
               activeRec.breakExtraMin = defExtraBreak;
             }
+            logHistory(comp.id, 'Saída', `Ponto encerrado em ${nowStr.replace('T', ' ')}`, snap, activeRec.id);
             saveState();
             renderCompanyView();
             showToast('Saída registrada!', 'success');
@@ -1981,27 +2710,37 @@
       document.getElementById('form-record').addEventListener('submit', (e) => {
         e.preventDefault();
         const id = document.getElementById('rec-id').value;
-        const startVal = document.getElementById('rec-start').value;
-        const endVal = document.getElementById('rec-end').value;
-        if (endVal && new Date(endVal) < new Date(startVal)) {
+        const dayType = document.getElementById('rec-day-type').value;
+        let startVal = document.getElementById('rec-start').value;
+        let endVal = document.getElementById('rec-end').value;
+        if (dayType !== 'worked') {
+          const dayPart = (startVal || toLocalInputValue(new Date())).slice(0, 10);
+          startVal = `${dayPart}T08:00`;
+          endVal = '';
+        } else if (endVal && new Date(endVal) < new Date(startVal)) {
           showToast('A saída não pode ser anterior à entrada.', 'error');
           return;
         }
         const payload = {
           id: id || `r_${Date.now()}`,
           companyId: activeCompanyId,
+          dayType,
           shift: document.getElementById('rec-shift').value,
           start: startVal,
           end: endVal,
-          breakNormalMin: Number(document.getElementById('rec-break-normal').value) || 0,
-          breakExtraMin: Number(document.getElementById('rec-break-extra').value) || 0,
+          breakNormalMin: dayType === 'worked' ? (Number(document.getElementById('rec-break-normal').value) || 0) : 0,
+          breakExtraMin: dayType === 'worked' ? (Number(document.getElementById('rec-break-extra').value) || 0) : 0,
           note: document.getElementById('rec-note').value.trim()
         };
         if (id) {
           const idx = state.records.findIndex(r => r.id === id);
-          if (idx !== -1) state.records[idx] = payload;
+          if (idx !== -1) {
+            logHistory(activeCompanyId, 'Edição', `Editado registro de ${startVal.slice(0, 10)}`, state.records[idx], id);
+            state.records[idx] = payload;
+          }
         } else {
           state.records.push(payload);
+          logHistory(activeCompanyId, 'Criação', `Criado registro manual em ${startVal.slice(0, 10)}`, null, payload.id);
         }
         saveState();
         closeModal('modal-record');
@@ -2018,6 +2757,8 @@
       document.getElementById('btn-delete-record').addEventListener('click', () => {
         const id = document.getElementById('rec-id').value;
         openConfirm('Excluir registro', 'Tem certeza que deseja excluir este registro de ponto?', () => {
+          const target = state.records.find(r => r.id === id);
+          if (target) logHistory(activeCompanyId, 'Exclusão', `Excluído registro de ${target.start.slice(0, 10)}`, target, id);
           state.records = state.records.filter(r => r.id !== id);
           saveState();
           closeModal('modal-record');
@@ -2050,6 +2791,116 @@
       });
 
       // Exports & Print
+      document.getElementById('btn-export-company-xlsx').addEventListener('click', () => {
+        const comp = state.companies.find(c => c.id === activeCompanyId);
+        if (comp) exportExcel([comp], viewDate, `relatorio_${comp.name.toLowerCase().replace(/\s+/g, '_')}.xlsx`);
+      });
+
+      document.getElementById('btn-export-general-xlsx').addEventListener('click', () => {
+        const filterId = document.getElementById('gen-company-filter').value;
+        const list = filterId === 'all' ? state.companies : state.companies.filter(c => c.id === filterId);
+        exportExcel(list, genViewDate, 'relatorio_geral_empresas.xlsx');
+      });
+
+      document.getElementById('drawer-xlsx').addEventListener('click', () => {
+        closeDrawer();
+        exportExcel(state.companies, new Date(), 'relatorio_geral_empresas.xlsx');
+      });
+
+      document.getElementById('drawer-finance').addEventListener('click', () => {
+        closeDrawer();
+        renderFinanceModal();
+        document.getElementById('modal-finance').classList.remove('hidden');
+      });
+
+      document.getElementById('form-add-dependent').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.dependents = state.dependents || [];
+        state.dependents.push({
+          id: `dep_${Date.now()}`,
+          name: document.getElementById('dep-name').value.trim(),
+          relation: document.getElementById('dep-relation').value
+        });
+        document.getElementById('dep-name').value = '';
+        saveState();
+        renderFinanceModal();
+        showToast('Dependente adicionado!', 'success');
+      });
+
+      document.getElementById('form-add-expense').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.expenses = state.expenses || [];
+        state.expenses.push({
+          id: `exp_${Date.now()}`,
+          name: document.getElementById('exp-name').value.trim(),
+          category: document.getElementById('exp-category').value,
+          amount: Number(document.getElementById('exp-amount').value) || 0
+        });
+        document.getElementById('exp-name').value = '';
+        document.getElementById('exp-amount').value = '';
+        saveState();
+        renderFinanceModal();
+        showToast('Despesa adicionada!', 'success');
+      });
+
+      document.getElementById('input-attach-payslip').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file || !activeCompanyId) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          await savePayslipRecord({
+            id: `ps_${Date.now()}`,
+            companyId: activeCompanyId,
+            name: file.name,
+            type: file.type,
+            size: file.size,
+            dataUrl: reader.result,
+            createdAt: new Date().toISOString()
+          });
+          renderPayslipsList();
+          showToast('Holerite anexado!', 'success');
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      document.addEventListener('click', async (e) => {
+        const delDep = e.target.closest('[data-del-dep]');
+        if (delDep) {
+          state.dependents = (state.dependents || []).filter(d => d.id !== delDep.dataset.delDep);
+          saveState(); renderFinanceModal(); return;
+        }
+        const delExp = e.target.closest('[data-del-exp]');
+        if (delExp) {
+          state.expenses = (state.expenses || []).filter(x => x.id !== delExp.dataset.delExp);
+          saveState(); renderFinanceModal(); return;
+        }
+        const viewPs = e.target.closest('[data-view-payslip]');
+        if (viewPs) {
+          const items = await listPayslipsByCompany(activeCompanyId);
+          const item = items.find(x => x.id === viewPs.dataset.viewPayslip);
+          if (!item) return;
+          document.getElementById('payslip-preview-title').textContent = item.name;
+          const body = document.getElementById('payslip-preview-body');
+          if ((item.type || '').startsWith('image/')) {
+            body.innerHTML = `<img src="${item.dataUrl}" alt="${item.name}" class="max-w-full max-h-[70vh] rounded-xl object-contain" />`;
+          } else {
+            body.innerHTML = `<div class="text-center space-y-3 py-6"><p class="text-xs text-slate-600">Arquivo PDF anexado: <strong>${item.name}</strong></p><a href="${item.dataUrl}" download="${item.name}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Baixar PDF</a></div>`;
+          }
+          document.getElementById('modal-payslip-preview').classList.remove('hidden');
+          return;
+        }
+        const delPs = e.target.closest('[data-del-payslip]');
+        if (delPs) {
+          const id = delPs.dataset.delPayslip;
+          openConfirm('Excluir holerite', 'Deseja remover este holerite anexado?', async () => {
+            await deletePayslipById(id);
+            renderPayslipsList();
+            showToast('Holerite removido.');
+          });
+        }
+      });
+
       document.getElementById('btn-export-company-csv').addEventListener('click', () => {
         const comp = state.companies.find(c => c.id === activeCompanyId);
         if (comp) exportCsv([comp], viewDate, `relatorio_${comp.name.toLowerCase().replace(/\s+/g, '_')}.csv`);
