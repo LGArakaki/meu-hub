@@ -1,0 +1,1946 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>Meu Ponto — Controle por Empresa</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .tab-active { background-color: #4f46e5; color: #ffffff; }
+    :root {
+      --accent-primary: #4f46e5;
+      --accent-hover: #4338ca;
+      --accent-grad-from: #4f46e5;
+      --accent-grad-via: #4338ca;
+      --accent-grad-to: #6d28d9;
+      --accent-soft: #eef2ff;
+      --accent-soft-text: #4338ca;
+    }
+    .accent-bg { background-color: var(--accent-primary) !important; }
+    .accent-bg:hover { background-color: var(--accent-hover) !important; }
+    .accent-text { color: var(--accent-primary) !important; }
+    .accent-grad { background-image: linear-gradient(to bottom right, var(--accent-grad-from), var(--accent-grad-via), var(--accent-grad-to)) !important; }
+    .tab-active { background-color: var(--accent-primary) !important; color: #ffffff !important; }
+
+    html.dark-theme body { background-color: #0b1120 !important; color: #f1f5f9 !important; }
+    html.dark-theme #app,
+    html.dark-theme #side-drawer,
+    html.dark-theme #modal-company > div,
+    html.dark-theme #modal-record > div,
+    html.dark-theme #modal-payment > div,
+    html.dark-theme #modal-general-settings > div,
+    html.dark-theme #modal-confirm > div { background-color: #111827 !important; color: #f1f5f9 !important; border-color: #1f2937 !important; }
+    html.dark-theme header.bg-white,
+    html.dark-theme .bg-white { background-color: #1e293b !important; color: #f1f5f9 !important; }
+    html.dark-theme .bg-slate-50,
+    html.dark-theme .bg-slate-50\/70 { background-color: #0f172a !important; }
+    html.dark-theme .bg-slate-100 { background-color: #1e293b !important; color: #e2e8f0 !important; }
+    html.dark-theme .text-slate-900,
+    html.dark-theme .text-slate-800 { color: #f8fafc !important; }
+    html.dark-theme .text-slate-700,
+    html.dark-theme .text-slate-600 { color: #cbd5e1 !important; }
+    html.dark-theme .text-slate-500,
+    html.dark-theme .text-slate-400 { color: #94a3b8 !important; }
+    html.dark-theme .border-slate-200,
+    html.dark-theme .border-slate-200\/80,
+    html.dark-theme .border-slate-200\/90,
+    html.dark-theme .border-slate-100,
+    html.dark-theme .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+    html.dark-theme input,
+    html.dark-theme select { background-color: #0f172a !important; color: #f8fafc !important; border-color: #334155 !important; }
+    html.dark-theme .bg-indigo-50 { background-color: rgba(79, 70, 229, 0.18) !important; }
+    html.dark-theme .text-indigo-600,
+    html.dark-theme .text-indigo-700 { color: #a5b4fc !important; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none no-print"></div>
+
+  <!-- App Shell -->
+  <div id="app" class="flex-1 flex flex-col max-w-2xl w-full mx-auto bg-white sm:my-4 sm:rounded-3xl sm:shadow-xl sm:border sm:border-slate-200/80 overflow-hidden min-h-screen sm:min-h-[85vh] relative">
+
+    <!-- ==================== HOME VIEW ==================== -->
+    <div id="view-home" class="flex-1 flex flex-col">
+      <!-- Header: Hamburger menu on top-left, NO gear icon on top-right -->
+      <header class="px-5 pt-5 pb-5 bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 text-white accent-grad">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <button id="btn-open-drawer" type="button" class="p-2 -ml-1.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition text-white shrink-0" aria-label="Abrir menu lateral">
+              <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+            <div class="min-w-0">
+              <p id="home-greeting" class="text-indigo-100 text-xs font-medium uppercase tracking-wider truncate">Boa noite</p>
+              <h1 class="text-xl font-bold tracking-tight truncate">Minhas Empresas</h1>
+            </div>
+          </div>
+          <button id="btn-add-company-top" type="button" title="Nova empresa" aria-label="Nova empresa" class="p-2.5 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white rounded-xl backdrop-blur-sm shrink-0">
+            <i data-lucide="plus" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Company Cards List -->
+      <main class="flex-1 p-4 sm:p-5 space-y-3.5 overflow-y-auto bg-slate-50/70">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Selecione uma empresa para bater o ponto</span>
+          <span id="home-company-count" class="text-xs font-medium text-slate-500">0 empresas</span>
+        </div>
+
+        <div id="company-cards-list" class="grid grid-cols-2 gap-3"></div>
+
+        <button id="btn-add-company-bottom" type="button" class="w-full py-4 border-2 border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/50 text-slate-500 hover:text-indigo-600 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 transition">
+          <i data-lucide="building-2" class="w-4 h-4"></i>
+          <span>Adicionar nova empresa</span>
+        </button>
+      </main>
+    </div>
+
+    <!-- ==================== COMPANY DETAIL VIEW ==================== -->
+    <div id="view-company" class="hidden flex-1 flex-col">
+      <!-- Top Bar -->
+      <header class="px-4 py-3.5 bg-white border-b border-slate-200 flex items-center justify-between sticky top-0 z-20">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="btn-back-home" type="button" class="p-2 -ml-1 rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 transition" aria-label="Voltar">
+            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+          </button>
+          <div id="company-header-avatar" class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center overflow-hidden shrink-0 border border-slate-200"></div>
+          <div class="min-w-0">
+            <h2 id="company-header-name" class="font-bold text-slate-900 truncate text-base">Empresa</h2>
+            <p id="company-header-meta" class="text-xs text-slate-500 truncate">Configuração individual</p>
+          </div>
+        </div>
+        <button id="btn-edit-current-company" type="button" title="Configurar empresa" aria-label="Configurar empresa" class="p-2.5 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition shrink-0">
+          <i data-lucide="settings-2" class="w-4 h-4"></i>
+        </button>
+      </header>
+
+      <!-- Sub-navigation Tabs (Icon-driven) -->
+      <nav class="px-4 py-2 bg-slate-50 border-b border-slate-200 grid grid-cols-4 gap-1.5">
+        <button type="button" data-company-tab="ponto" title="Ponto" aria-label="Ponto" class="company-tab-btn py-2.5 rounded-xl transition tab-active flex items-center justify-center">
+          <i data-lucide="clock" class="w-4 h-4"></i>
+        </button>
+        <button type="button" data-company-tab="relatorio" title="Relatório" aria-label="Relatório" class="company-tab-btn py-2.5 rounded-xl transition text-slate-600 hover:bg-slate-200/60 flex items-center justify-center">
+          <i data-lucide="file-text" class="w-4 h-4"></i>
+        </button>
+        <button type="button" data-company-tab="graficos" title="Gráficos" aria-label="Gráficos" class="company-tab-btn py-2.5 rounded-xl transition text-slate-600 hover:bg-slate-200/60 flex items-center justify-center">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+        </button>
+        <button type="button" data-company-tab="pagamentos" title="Pagamentos" aria-label="Pagamentos" class="company-tab-btn py-2.5 rounded-xl transition text-slate-600 hover:bg-slate-200/60 flex items-center justify-center">
+          <i data-lucide="wallet" class="w-4 h-4"></i>
+        </button>
+      </nav>
+
+      <!-- Tab: PONTO -->
+      <section id="tab-ponto" class="flex-1 p-4 sm:p-5 space-y-5 overflow-y-auto relative pb-24">
+        <!-- Live Clock & Punch Card -->
+        <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-5 shadow-md">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-300 uppercase tracking-wider">Relógio atual</span>
+            <span id="live-date" class="text-xs text-slate-300">--/--/----</span>
+          </div>
+          <div id="live-clock" class="text-4xl font-extrabold tracking-tight tabular-nums mt-1">00:00:00</div>
+          <div id="punch-status-box" class="mt-3 text-sm text-slate-200 bg-white/10 rounded-xl px-3.5 py-2.5">
+            Nenhum ponto em andamento.
+          </div>
+
+          <div class="mt-4 flex flex-col sm:flex-row gap-2.5">
+            <div class="flex bg-white/10 p-1 rounded-xl shrink-0">
+              <button type="button" id="shift-day-btn" title="Turno Dia" aria-label="Turno Dia" class="shift-btn px-3.5 py-2 rounded-lg transition bg-white text-slate-900 flex items-center justify-center">
+                <i data-lucide="sun" class="w-4 h-4"></i>
+              </button>
+              <button type="button" id="shift-night-btn" title="Turno Noite" aria-label="Turno Noite" class="shift-btn px-3.5 py-2 rounded-lg transition text-slate-200 hover:text-white flex items-center justify-center">
+                <i data-lucide="moon" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <button type="button" id="btn-punch-action" class="flex-1 py-3 px-4 rounded-xl font-bold text-sm bg-indigo-500 hover:bg-indigo-400 active:scale-[0.98] transition text-white shadow-sm flex items-center justify-center gap-2">
+              <i data-lucide="play-circle" class="w-4 h-4"></i>
+              <span>Registrar entrada</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Month Selector & Summary Cards -->
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <button type="button" id="btn-prev-month" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <h3 id="company-month-label" class="font-bold text-slate-800 capitalize text-sm">Dezembro de 2026</h3>
+            <button type="button" id="btn-next-month" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3">
+              <p class="text-[11px] font-medium text-slate-500">Horas no mês</p>
+              <p id="stat-month-hours" class="text-lg font-extrabold text-slate-900 mt-0.5 tabular-nums">0h00</p>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3">
+              <p class="text-[11px] font-medium text-slate-500">Dias trab.</p>
+              <p id="stat-month-days" class="text-lg font-extrabold text-slate-900 mt-0.5 tabular-nums">0</p>
+            </div>
+            <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3">
+              <p class="text-[11px] font-medium text-indigo-700">Estimativa bruta</p>
+              <p id="stat-month-gross" class="text-lg font-extrabold text-indigo-700 mt-0.5 tabular-nums truncate">¥0</p>
+            </div>
+          </div>
+
+          <!-- Monthly Goal Bar -->
+          <div id="company-goal-box" class="mt-3 bg-slate-50 border border-slate-200 rounded-2xl p-3 hidden">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="font-semibold text-slate-700">Meta mensal de horas</span>
+              <span id="company-goal-text" class="font-bold text-indigo-600">0h / 0h</span>
+            </div>
+            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+              <div id="company-goal-bar" class="h-full bg-indigo-600 rounded-full transition-all" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Records List -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Registros do período</h4>
+            <span id="records-count-label" class="text-xs text-slate-500">0 registros</span>
+          </div>
+          <div id="company-records-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Floating + Button -->
+        <button type="button" id="btn-add-manual-record" class="fixed bottom-6 right-6 sm:absolute sm:bottom-6 sm:right-6 w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-lg shadow-indigo-600/30 flex items-center justify-center transition z-20" aria-label="Adicionar registro manual">
+          <i data-lucide="plus" class="w-6 h-6"></i>
+        </button>
+      </section>
+
+      <!-- Tab: RELATORIO INDIVIDUAL -->
+      <section id="tab-relatorio" class="hidden flex-1 p-4 sm:p-5 space-y-4 overflow-y-auto">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h3 class="font-bold text-slate-900">Relatório Individual</h3>
+            <p id="indiv-report-period" class="text-xs text-slate-500">Período selecionado</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" id="btn-export-company-csv" title="Exportar CSV" aria-label="Exportar CSV" class="p-2.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl border border-emerald-200 transition">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            </button>
+            <button type="button" id="btn-print-company-report" title="Imprimir / PDF" aria-label="Imprimir ou salvar PDF" class="p-2.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl transition">
+              <i data-lucide="printer" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="indiv-report-breakdown" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2.5 font-semibold">Data</th>
+                  <th class="px-3 py-2.5 font-semibold">Turno</th>
+                  <th class="px-3 py-2.5 font-semibold">Horário</th>
+                  <th class="px-3 py-2.5 font-semibold">Líquido</th>
+                  <th class="px-3 py-2.5 font-semibold text-right">Estimativa</th>
+                </tr>
+              </thead>
+              <tbody id="indiv-report-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab: GRAFICOS -->
+      <section id="tab-graficos" class="hidden flex-1 p-4 sm:p-5 space-y-4 overflow-y-auto">
+        <div>
+          <h3 class="font-bold text-slate-900">Horas por Dia</h3>
+          <p class="text-xs text-slate-500">Distribuição diária no período selecionado (fins de semana destacados)</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-4">
+          <div class="relative h-72 w-full">
+            <canvas id="company-daily-chart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab: PAGAMENTOS -->
+      <section id="tab-pagamentos" class="hidden flex-1 p-4 sm:p-5 space-y-4 overflow-y-auto">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="font-bold text-slate-900">Pagamentos Recebidos</h3>
+            <p class="text-xs text-slate-500">Compare o valor recebido com a estimativa bruta</p>
+          </div>
+          <button type="button" id="btn-open-add-payment" title="Registrar pagamento" aria-label="Registrar pagamento" class="p-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition accent-bg">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div id="payments-summary-cards" class="grid grid-cols-3 gap-2.5"></div>
+        <div id="payments-list" class="space-y-2.5"></div>
+      </section>
+    </div>
+
+    <!-- ==================== GENERAL REPORT VIEW ==================== -->
+    <div id="view-general-report" class="hidden flex-1 flex-col">
+      <header class="px-4 py-3.5 bg-white border-b border-slate-200 flex items-center justify-between sticky top-0 z-20">
+        <div class="flex items-center gap-3">
+          <button id="btn-back-from-general-report" type="button" class="p-2 -ml-1 rounded-xl text-slate-600 hover:bg-slate-100 transition">
+            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+          </button>
+          <div>
+            <h2 class="font-bold text-slate-900 text-base">Relatório Geral</h2>
+            <p class="text-xs text-slate-500">Consolidado de todas as empresas</p>
+          </div>
+        </div>
+        <div class="flex gap-1.5">
+          <button type="button" id="btn-export-general-csv" title="Exportar CSV" aria-label="Exportar CSV" class="p-2.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl border border-emerald-200 transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          </button>
+          <button type="button" id="btn-print-general-report" title="Imprimir / PDF" aria-label="Imprimir ou salvar PDF" class="p-2.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl transition">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-4 sm:p-5 space-y-5 overflow-y-auto">
+        <!-- Month & Filter -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center justify-between sm:justify-start gap-3">
+            <button type="button" id="btn-gen-prev-month" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <span id="gen-month-label" class="font-bold text-sm text-slate-800 capitalize min-w-[130px] text-center">Dezembro de 2026</span>
+            <button type="button" id="btn-gen-next-month" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <select id="gen-company-filter" class="text-xs font-semibold bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-700">
+            <option value="all">Todas as empresas</option>
+          </select>
+        </div>
+
+        <!-- Totals -->
+        <div id="gen-totals-grid" class="grid grid-cols-3 gap-2.5"></div>
+
+        <!-- Chart -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Horas por Empresa</h3>
+          <div class="relative h-64 w-full">
+            <canvas id="general-companies-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Breakdown Table by Company -->
+        <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <div class="px-4 py-3 bg-slate-50 border-b border-slate-200">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Resumo por Empresa</h3>
+          </div>
+          <div id="gen-company-breakdown-list" class="divide-y divide-slate-100"></div>
+        </div>
+
+        <!-- Consolidated Payments Across All Companies -->
+        <div id="gen-payments-section" class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <div class="px-4 py-3 bg-slate-50 border-b border-slate-200">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Pagamentos Registrados (Geral)</h3>
+          </div>
+          <div id="gen-payments-list" class="divide-y divide-slate-100"></div>
+        </div>
+      </main>
+    </div>
+
+  </div>
+
+  <!-- ==================== SIDE DRAWER (MENU LATERAL) ==================== -->
+  <div id="side-drawer-overlay" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs transition-opacity no-print">
+    <aside id="side-drawer" class="w-72 max-w-[82vw] h-full bg-white shadow-2xl flex flex-col">
+      <div class="px-5 py-5 bg-gradient-to-br from-indigo-600 to-violet-700 text-white accent-grad flex items-center justify-between">
+        <div>
+          <p class="text-[11px] uppercase tracking-wider text-indigo-100 font-semibold">Menu Geral</p>
+          <h2 class="text-lg font-bold">Meu Ponto</h2>
+        </div>
+        <button id="btn-close-drawer" type="button" class="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white transition" aria-label="Fechar menu">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1 overflow-y-auto text-sm font-medium text-slate-700">
+        <button type="button" id="drawer-relatorio" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-indigo-50 hover:text-indigo-700 transition text-left">
+          <i data-lucide="file-text" class="w-4 h-4 text-indigo-600"></i>
+          <span>Relatório de horas</span>
+        </button>
+        <button type="button" id="drawer-graficos" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-indigo-50 hover:text-indigo-700 transition text-left">
+          <i data-lucide="bar-chart-3" class="w-4 h-4 text-indigo-600"></i>
+          <span>Gráficos</span>
+        </button>
+        <button type="button" id="drawer-pagamentos" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-indigo-50 hover:text-indigo-700 transition text-left">
+          <i data-lucide="wallet" class="w-4 h-4 text-indigo-600"></i>
+          <span>Pagamentos</span>
+        </button>
+        <div class="my-2 border-t border-slate-100"></div>
+        <button type="button" id="drawer-pdf" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-slate-100 transition text-left">
+          <i data-lucide="printer" class="w-4 h-4 text-slate-500"></i>
+          <span>PDF do mês</span>
+        </button>
+        <button type="button" id="drawer-csv" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-slate-100 transition text-left">
+          <i data-lucide="download" class="w-4 h-4 text-slate-500"></i>
+          <span>Exportar CSV</span>
+        </button>
+        <div class="my-2 border-t border-slate-100"></div>
+        <button type="button" id="drawer-ajustes" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-slate-100 transition text-left">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-slate-500"></i>
+          <span>Ajustes Gerais</span>
+        </button>
+      </nav>
+
+      <div class="px-5 py-3 border-t border-slate-100 text-[11px] text-slate-400">
+        Relatórios consolidados de todas as empresas
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal: Add / Edit Company & Individual Settings -->
+  <div id="modal-company" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="modal-company-title" class="font-bold text-slate-900 text-base">Nova Empresa</h3>
+        <button type="button" data-close-modal="modal-company" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="form-company" class="flex-1 overflow-y-auto p-5 space-y-5 text-sm">
+        <input type="hidden" id="comp-id" />
+
+        <!-- Image & Name -->
+        <div class="flex items-center gap-4">
+          <div class="relative shrink-0">
+            <div id="comp-image-preview" class="w-16 h-16 rounded-2xl bg-indigo-100 text-indigo-700 font-bold text-xl flex items-center justify-center overflow-hidden border border-slate-200">
+              <i data-lucide="building-2" class="w-7 h-7"></i>
+            </div>
+            <label for="comp-image-input" class="absolute -bottom-1 -right-1 w-7 h-7 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full flex items-center justify-center cursor-pointer shadow">
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+            </label>
+            <input type="file" id="comp-image-input" accept="image/*" class="hidden" />
+          </div>
+          <div class="flex-1 space-y-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nome da empresa *</label>
+              <input type="text" id="comp-name" required placeholder="Ex.: Fábrica Central" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+            <button type="button" id="btn-remove-comp-image" class="hidden text-xs font-medium text-rose-600 hover:underline">Remover imagem</button>
+          </div>
+        </div>
+
+        <!-- Section: Valores e Moeda -->
+        <div class="bg-slate-50 rounded-2xl p-4 space-y-3 border border-slate-200/80">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600">Valores e Fechamento</h4>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Moeda</label>
+              <select id="comp-currency" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                <option value="¥">Iene (¥)</option>
+                <option value="R$">Real (R$)</option>
+                <option value="$">Dólar ($)</option>
+                <option value="€">Euro (€)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Valor da hora</label>
+              <input type="number" id="comp-hourly-rate" min="0" step="any" value="1200" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Dia de fechamento</label>
+              <select id="comp-closing-day" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                <option value="last">Último dia do mês</option>
+                <option value="15">Dia 15</option>
+                <option value="20">Dia 20</option>
+                <option value="25">Dia 25</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Meta mensal (horas)</label>
+              <input type="number" id="comp-goal-hours" min="0" step="1" value="160" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Porcentagens e Adicionais -->
+        <div class="bg-slate-50 rounded-2xl p-4 space-y-3 border border-slate-200/80">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600">Porcentagens e Adicionais (%)</h4>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Hora extra (%)</label>
+              <input type="number" id="comp-ot-pct" min="0" step="1" value="25" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Extra após (h/dia)</label>
+              <input type="number" id="comp-ot-after" min="1" max="24" step="0.5" value="8" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Adicional noturno (%)</label>
+              <input type="number" id="comp-night-pct" min="0" step="1" value="25" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Bônus / hora (valor)</label>
+              <input type="number" id="comp-bonus-hour" min="0" step="any" value="0" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Adicional sábado (%)</label>
+              <input type="number" id="comp-sat-pct" min="0" step="1" value="0" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Adicional domingo (%)</label>
+              <input type="number" id="comp-sun-pct" min="0" step="1" value="35" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Início noturno</label>
+              <input type="time" id="comp-night-start" value="22:00" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Fim noturno</label>
+              <input type="time" id="comp-night-end" value="05:00" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Bônus e Ajudas de Custo (Mensais) -->
+        <div class="bg-slate-50 rounded-2xl p-4 space-y-3 border border-slate-200/80">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600">Bônus e Ajudas de Custo (Mensais)</h4>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Ajuda de aluguel</label>
+              <input type="number" id="comp-bonus-rent" min="0" step="any" value="0" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Ajuda de combustível</label>
+              <input type="number" id="comp-bonus-fuel" min="0" step="any" value="0" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Bônus por não faltar</label>
+              <input type="number" id="comp-bonus-attendance" min="0" step="any" value="0" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Outros bônus fixos</label>
+              <input type="number" id="comp-bonus-other" min="0" step="any" value="0" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Intervalos Padrão -->
+        <div class="bg-slate-50 rounded-2xl p-4 space-y-3 border border-slate-200/80">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600">Desconto de Intervalo Padrão (minutos)</h4>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Turno do Dia (min)</label>
+              <input type="number" id="comp-break-day" min="0" step="5" value="60" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Turno da Noite (min)</label>
+              <input type="number" id="comp-break-night" min="0" step="5" value="60" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button type="button" id="btn-delete-company" title="Excluir empresa" aria-label="Excluir empresa" class="hidden text-rose-600 hover:bg-rose-50 p-2.5 rounded-xl transition">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+          <div class="flex gap-2 ml-auto">
+            <button type="button" data-close-modal="modal-company" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition">Salvar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Manual / Edit Record -->
+  <div id="modal-record" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="modal-record-title" class="font-bold text-slate-900 text-base">Novo Registro</h3>
+        <button type="button" data-close-modal="modal-record" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-record" class="p-5 space-y-4 text-sm">
+        <input type="hidden" id="rec-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Turno</label>
+          <select id="rec-shift" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+            <option value="day">Turno Dia</option>
+            <option value="night">Turno Noite</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Entrada *</label>
+            <input type="datetime-local" id="rec-start" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Saída</label>
+            <input type="datetime-local" id="rec-end" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Intervalo descontado (minutos)</label>
+          <input type="number" id="rec-break" min="0" step="5" value="60" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Observação</label>
+          <input type="text" id="rec-note" placeholder="Ex.: Hora extra autorizada" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+        <div class="flex items-center justify-between pt-2">
+          <div class="flex items-center gap-1">
+            <button type="button" id="btn-delete-record" title="Excluir registro" aria-label="Excluir registro" class="hidden text-rose-600 hover:bg-rose-50 p-2.5 rounded-xl transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            <button type="button" id="btn-duplicate-modal-record" title="Duplicar para o dia seguinte" aria-label="Duplicar para o dia seguinte" class="hidden text-indigo-600 hover:bg-indigo-50 p-2.5 rounded-xl transition"><i data-lucide="copy" class="w-4 h-4"></i></button>
+          </div>
+          <div class="flex gap-2 ml-auto">
+            <button type="button" data-close-modal="modal-record" class="px-4 py-2 rounded-xl font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200">Cancelar</button>
+            <button type="submit" class="px-5 py-2 rounded-xl font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Salvar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add Payment -->
+  <div id="modal-payment" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Registrar Pagamento</h3>
+        <button type="button" data-close-modal="modal-payment" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-payment" class="p-5 space-y-4 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Data do recebimento *</label>
+          <input type="date" id="pay-date" required class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Valor recebido *</label>
+          <input type="number" id="pay-amount" required min="0" step="any" placeholder="0" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Observação</label>
+          <input type="text" id="pay-note" placeholder="Ex.: Salário referente ao mês" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-payment" class="px-4 py-2 rounded-xl font-semibold text-slate-600 bg-slate-100">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: General Settings (Backup / User Name) -->
+  <div id="modal-general-settings" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Ajustes Gerais</h3>
+        <button type="button" data-close-modal="modal-general-settings" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-5 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Seu nome (para saudação)</label>
+          <input type="text" id="global-user-name" placeholder="Ex.: Lucas" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tema do aplicativo</label>
+            <select id="global-theme" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white">
+              <option value="auto">Automático (do aparelho)</option>
+              <option value="light">Claro</option>
+              <option value="dark">Escuro</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Cor de destaque</label>
+            <div id="accent-picker" class="flex items-center gap-2 pt-1.5">
+              <button type="button" data-accent="indigo" class="w-7 h-7 rounded-full bg-indigo-600 ring-2 ring-offset-2 ring-indigo-600 transition" title="Índigo"></button>
+              <button type="button" data-accent="emerald" class="w-7 h-7 rounded-full bg-emerald-600 transition" title="Esmeralda"></button>
+              <button type="button" data-accent="rose" class="w-7 h-7 rounded-full bg-rose-600 transition" title="Rosa"></button>
+              <button type="button" data-accent="amber" class="w-7 h-7 rounded-full bg-amber-600 transition" title="Âmbar"></button>
+              <button type="button" data-accent="slate" class="w-7 h-7 rounded-full bg-slate-800 transition" title="Grafite"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Backup de Todas as Empresas</h4>
+          <p class="text-xs text-slate-500">Exporte um arquivo JSON com todas as empresas, fotos, registros e pagamentos, ou restaure um backup anterior.</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="btn-export-backup" class="py-2.5 px-3 rounded-xl font-semibold text-xs bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Fazer Backup</span>
+            </button>
+            <label for="input-restore-backup" class="py-2.5 px-3 rounded-xl font-semibold text-xs bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer transition">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Restaurar</span>
+            </label>
+            <input type="file" id="input-restore-backup" accept="application/json" class="hidden" />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2">
+          <button type="button" data-close-modal="modal-general-settings" class="px-4 py-2 rounded-xl font-semibold text-slate-600 bg-slate-100">Fechar</button>
+          <button type="button" id="btn-save-general-settings" class="px-5 py-2 rounded-xl font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Salvar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Custom Confirmation (Replaces native confirm()) -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
+      <h3 id="confirm-title" class="font-bold text-slate-900 text-base">Confirmar ação</h3>
+      <p id="confirm-message" class="text-sm text-slate-600">Tem certeza?</p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="btn-confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200">Cancelar</button>
+        <button type="button" id="btn-confirm-ok" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'meu_ponto_empresas_v1';
+
+      // Initial sample data so the app opens rich and immediately testable
+      function getDefaultState() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        return {
+          userName: '',
+          theme: 'auto',
+          accent: 'indigo',
+          companies: [
+            {
+              id: 'comp_1',
+              name: 'Logística Takaoka',
+              image: '',
+              currency: '¥',
+              hourlyRate: 1350,
+              closingDay: 'last',
+              goalHours: 160,
+              overtimePct: 25,
+              overtimeAfter: 8,
+              nightPct: 25,
+              nightStart: '22:00',
+              nightEnd: '05:00',
+              satPct: 0,
+              sunPct: 35,
+              bonusPerHour: 50,
+              bonusRent: 15000,
+              bonusFuel: 5000,
+              bonusAttendance: 10000,
+              bonusOther: 0,
+              breakDayMin: 60,
+              breakNightMin: 60
+            },
+            {
+              id: 'comp_2',
+              name: 'Mercado Central',
+              image: '',
+              currency: '¥',
+              hourlyRate: 1150,
+              closingDay: 'last',
+              goalHours: 80,
+              overtimePct: 25,
+              overtimeAfter: 8,
+              nightPct: 25,
+              nightStart: '22:00',
+              nightEnd: '05:00',
+              satPct: 10,
+              sunPct: 25,
+              bonusPerHour: 0,
+              bonusRent: 0,
+              bonusFuel: 3000,
+              bonusAttendance: 5000,
+              bonusOther: 0,
+              breakDayMin: 45,
+              breakNightMin: 60
+            }
+          ],
+          records: [
+            { id: 'r_1', companyId: 'comp_1', shift: 'day', start: `${y}-${m}-01T08:00`, end: `${y}-${m}-01T17:30`, breakMin: 60, note: 'Turno regular' },
+            { id: 'r_2', companyId: 'comp_1', shift: 'day', start: `${y}-${m}-02T08:00`, end: `${y}-${m}-02T18:00`, breakMin: 60, note: '1h extra' },
+            { id: 'r_3', companyId: 'comp_2', shift: 'night', start: `${y}-${m}-03T20:00`, end: `${y}-${m}-04T05:00`, breakMin: 60, note: 'Turno noturno' }
+          ],
+          payments: [
+            { id: 'p_1', companyId: 'comp_1', date: `${y}-${m}-05`, amount: 15000, note: 'Adiantamento' }
+          ]
+        };
+      }
+
+      let state = loadState();
+      let activeCompanyId = null;
+      let activeCompanyTab = 'ponto';
+      let selectedShift = 'day';
+      let viewDate = new Date();
+      let genViewDate = new Date();
+      let tempCompanyImage = '';
+      let companyDailyChartInstance = null;
+      let generalChartInstance = null;
+      let confirmCallback = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.companies)) return parsed;
+          }
+        } catch (e) {}
+        return getDefaultState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      function showToast(msg, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const colors = type === 'error' ? 'bg-rose-600 text-white' : type === 'success' ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white';
+        el.className = `${colors} px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold text-center transition-opacity duration-300`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 300);
+        }, 2600);
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        confirmCallback = onConfirm;
+        document.getElementById('modal-confirm').classList.remove('hidden');
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+      }
+
+      // Formatting & Calculations
+      function formatHours(minutes) {
+        const m = Math.max(0, Math.round(minutes));
+        const h = Math.floor(m / 60);
+        const rem = m % 60;
+        return `${h}h${String(rem).padStart(2, '0')}`;
+      }
+
+      function formatCurrency(val, symbol = '¥') {
+        const n = Number(val) || 0;
+        if (symbol === '¥') return `${symbol}${Math.round(n).toLocaleString('pt-BR')}`;
+        return `${symbol}${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      }
+
+      function toLocalInputValue(date) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      }
+
+      function parseTimeToMin(hhmm) {
+        const [h, m] = (hhmm || '00:00').split(':').map(Number);
+        return (h || 0) * 60 + (m || 0);
+      }
+
+      function isMinuteInNightWindow(minOfDay, startMin, endMin) {
+        if (startMin < endMin) return minOfDay >= startMin && minOfDay < endMin;
+        return minOfDay >= startMin || minOfDay < endMin;
+      }
+
+      function calculateRecordMetrics(rec, comp) {
+        if (!rec.start || !rec.end) return { netMin: 0, gross: 0, overtimeMin: 0, nightMin: 0 };
+        const start = new Date(rec.start);
+        const end = new Date(rec.end);
+        const totalMin = Math.max(0, Math.round((end - start) / 60000));
+        const breakMin = Math.min(totalMin, Number(rec.breakMin) || 0);
+        const netMin = Math.max(0, totalMin - breakMin);
+
+        if (netMin === 0) return { netMin: 0, gross: 0, overtimeMin: 0, nightMin: 0 };
+
+        // Estimate night minutes proportionally by sampling each minute of the shift
+        const nightStartMin = parseTimeToMin(comp.nightStart || '22:00');
+        const nightEndMin = parseTimeToMin(comp.nightEnd || '05:00');
+        let rawNightMin = 0;
+        for (let i = 0; i < totalMin; i++) {
+          const cur = new Date(start.getTime() + i * 60000);
+          const minOfDay = cur.getHours() * 60 + cur.getMinutes();
+          if (isMinuteInNightWindow(minOfDay, nightStartMin, nightEndMin)) rawNightMin++;
+        }
+        const nightRatio = totalMin > 0 ? rawNightMin / totalMin : 0;
+        const nightMin = Math.round(netMin * nightRatio);
+
+        const otThresholdMin = (Number(comp.overtimeAfter) || 8) * 60;
+        const overtimeMin = Math.max(0, netMin - otThresholdMin);
+        const dayOfWeek = start.getDay(); // 0 Sun, 6 Sat
+
+        const baseRate = (Number(comp.hourlyRate) || 0) + (Number(comp.bonusPerHour) || 0);
+        const dayMult = dayOfWeek === 0 ? (Number(comp.sunPct) || 0) / 100 : dayOfWeek === 6 ? (Number(comp.satPct) || 0) / 100 : 0;
+
+        let gross = (netMin / 60) * baseRate * (1 + dayMult);
+        gross += (overtimeMin / 60) * (Number(comp.hourlyRate) || 0) * ((Number(comp.overtimePct) || 0) / 100);
+        gross += (nightMin / 60) * (Number(comp.hourlyRate) || 0) * ((Number(comp.nightPct) || 0) / 100);
+
+        return { netMin, gross, overtimeMin, nightMin };
+      }
+
+      function getMonthlyBonuses(comp, completedRecordsCount) {
+        if (!comp || completedRecordsCount === 0) return 0;
+        return (Number(comp.bonusRent) || 0) +
+               (Number(comp.bonusFuel) || 0) +
+               (Number(comp.bonusAttendance) || 0) +
+               (Number(comp.bonusOther) || 0);
+      }
+
+      function getPeriodRange(refDate, closingDay) {
+        const y = refDate.getFullYear();
+        const m = refDate.getMonth();
+        if (!closingDay || closingDay === 'last') {
+          const start = new Date(y, m, 1, 0, 0, 0);
+          const end = new Date(y, m + 1, 0, 23, 59, 59);
+          return { start, end };
+        }
+        const day = Number(closingDay);
+        const start = new Date(y, m - 1, day + 1, 0, 0, 0);
+        const end = new Date(y, m, day, 23, 59, 59);
+        return { start, end };
+      }
+
+      function getCompanyRecordsForPeriod(companyId, refDate) {
+        const comp = state.companies.find(c => c.id === companyId);
+        if (!comp) return [];
+        const { start, end } = getPeriodRange(refDate, comp.closingDay);
+        return state.records
+          .filter(r => r.companyId === companyId)
+          .filter(r => {
+            const d = new Date(r.start);
+            return d >= start && d <= end;
+          })
+          .sort((a, b) => new Date(b.start) - new Date(a.start));
+      }
+
+      // ==================== RENDER HOME ====================
+      function renderHome() {
+        const hour = new Date().getHours();
+        const greetBase = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
+        document.getElementById('home-greeting').textContent = state.userName ? `${greetBase}, ${state.userName}` : greetBase;
+        document.getElementById('home-company-count').textContent = `${state.companies.length} ${state.companies.length === 1 ? 'empresa' : 'empresas'}`;
+
+        const list = document.getElementById('company-cards-list');
+        list.innerHTML = '';
+
+        if (state.companies.length === 0) {
+          list.innerHTML = `<div class="text-center py-10 px-4 bg-white rounded-2xl border border-slate-200 text-slate-500 text-sm">Nenhuma empresa cadastrada ainda. Clique em <strong>Adicionar nova empresa</strong> para começar.</div>`;
+          lucide.createIcons();
+          return;
+        }
+
+        const now = new Date();
+        state.companies.forEach(comp => {
+          const activeRec = state.records.find(r => r.companyId === comp.id && !r.end);
+          const monthRecs = getCompanyRecordsForPeriod(comp.id, now);
+          let totalMin = 0;
+          let totalGross = 0;
+          let completedCount = 0;
+          monthRecs.forEach(r => {
+            const calc = calculateRecordMetrics(r, comp);
+            totalMin += calc.netMin;
+            totalGross += calc.gross;
+            if (r.end) completedCount++;
+          });
+          totalGross += getMonthlyBonuses(comp, completedCount);
+
+          const card = document.createElement('div');
+          card.className = 'bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs hover:shadow-md transition flex flex-col justify-between gap-3 relative';
+
+          const avatarHtml = comp.image
+            ? `<img src="${comp.image}" alt="${comp.name}" class="w-full h-full object-cover" />`
+            : `<span class="text-xl font-extrabold">${comp.name.slice(0, 2).toUpperCase()}</span>`;
+
+          card.innerHTML = `
+            ${activeRec ? '<span class="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Ativo</span>' : ''}
+            <div class="flex flex-col items-center text-center pt-1">
+              <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-700 flex items-center justify-center overflow-hidden border border-slate-200 mb-2.5 shadow-xs">
+                ${avatarHtml}
+              </div>
+              <h3 class="font-bold text-slate-900 text-sm leading-tight line-clamp-1 w-full">${comp.name}</h3>
+              <p class="text-[11px] text-slate-500 mt-1">${formatCurrency(comp.hourlyRate, comp.currency)}/h</p>
+              <p class="text-xs font-bold text-indigo-600 mt-1 tabular-nums">${formatHours(totalMin)} · ${formatCurrency(totalGross, comp.currency)}</p>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-100">
+              <button type="button" data-open-company="${comp.id}" title="Abrir Ponto" aria-label="Abrir Ponto" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white transition flex items-center justify-center accent-bg">
+                <i data-lucide="clock" class="w-4 h-4"></i>
+              </button>
+              <button type="button" data-config-company="${comp.id}" title="Configurar Empresa" aria-label="Configurar Empresa" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center justify-center">
+                <i data-lucide="settings-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          `;
+          list.appendChild(card);
+        });
+
+        lucide.createIcons();
+      }
+
+      // ==================== RENDER COMPANY VIEW ====================
+      function openCompanyView(companyId) {
+        activeCompanyId = companyId;
+        activeCompanyTab = 'ponto';
+        viewDate = new Date();
+        document.getElementById('view-home').classList.add('hidden');
+        document.getElementById('view-general-report').classList.add('hidden');
+        document.getElementById('view-company').classList.remove('hidden');
+        document.getElementById('view-company').classList.add('flex');
+        switchCompanyTab('ponto');
+        renderCompanyView();
+      }
+
+      function switchCompanyTab(tab) {
+        activeCompanyTab = tab;
+        document.querySelectorAll('.company-tab-btn').forEach(btn => {
+          const isTarget = btn.dataset.companyTab === tab;
+          btn.classList.toggle('tab-active', isTarget);
+          btn.classList.toggle('text-slate-600', !isTarget);
+        });
+        ['ponto', 'relatorio', 'graficos', 'pagamentos'].forEach(t => {
+          const sec = document.getElementById(`tab-${t}`);
+          sec.classList.toggle('hidden', t !== tab);
+        });
+        if (tab === 'relatorio') renderIndividualReport();
+        if (tab === 'graficos') renderCompanyChart();
+        if (tab === 'pagamentos') renderPaymentsTab();
+      }
+
+      function renderCompanyView() {
+        const comp = state.companies.find(c => c.id === activeCompanyId);
+        if (!comp) return;
+
+        document.getElementById('company-header-name').textContent = comp.name;
+        document.getElementById('company-header-meta').textContent = `${formatCurrency(comp.hourlyRate, comp.currency)}/h · Extra ${comp.overtimePct}% · Noturno ${comp.nightPct}%`;
+
+        const avatarEl = document.getElementById('company-header-avatar');
+        avatarEl.innerHTML = comp.image
+          ? `<img src="${comp.image}" alt="${comp.name}" class="w-full h-full object-cover" />`
+          : `<span>${comp.name.slice(0, 2).toUpperCase()}</span>`;
+
+        // Active punch check
+        const activeRec = state.records.find(r => r.companyId === comp.id && !r.end);
+        const statusBox = document.getElementById('punch-status-box');
+        const punchBtn = document.getElementById('btn-punch-action');
+
+        if (activeRec) {
+          const start = new Date(activeRec.start);
+          const diffMin = Math.max(0, Math.round((new Date() - start) / 60000));
+          statusBox.innerHTML = `Entrada: <strong>${start.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${start.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</strong> · Trabalhado: <strong>${formatHours(diffMin)}</strong>`;
+          punchBtn.className = 'flex-1 py-3 px-4 rounded-xl font-bold text-sm bg-rose-500 hover:bg-rose-400 active:scale-[0.98] transition text-white shadow-sm flex items-center justify-center gap-2';
+          punchBtn.innerHTML = '<i data-lucide="stop-circle" class="w-4 h-4"></i><span>Registrar saída</span>';
+        } else {
+          statusBox.textContent = 'Nenhum ponto em andamento.';
+          punchBtn.className = 'flex-1 py-3 px-4 rounded-xl font-bold text-sm bg-indigo-500 hover:bg-indigo-400 active:scale-[0.98] transition text-white shadow-sm flex items-center justify-center gap-2';
+          punchBtn.innerHTML = '<i data-lucide="play-circle" class="w-4 h-4"></i><span>Registrar entrada</span>';
+        }
+
+        // Month label & stats
+        document.getElementById('company-month-label').textContent = viewDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+        const recs = getCompanyRecordsForPeriod(comp.id, viewDate);
+        let totalMin = 0;
+        let totalGross = 0;
+        const uniqueDays = new Set();
+
+        let completedCount = 0;
+        recs.forEach(r => {
+          const calc = calculateRecordMetrics(r, comp);
+          totalMin += calc.netMin;
+          totalGross += calc.gross;
+          if (r.end) {
+            uniqueDays.add(r.start.slice(0, 10));
+            completedCount++;
+          }
+        });
+        totalGross += getMonthlyBonuses(comp, completedCount);
+
+        document.getElementById('stat-month-hours').textContent = formatHours(totalMin);
+        document.getElementById('stat-month-days').textContent = uniqueDays.size;
+        document.getElementById('stat-month-gross').textContent = formatCurrency(totalGross, comp.currency);
+
+        // Goal progress
+        const goalBox = document.getElementById('company-goal-box');
+        if (Number(comp.goalHours) > 0) {
+          goalBox.classList.remove('hidden');
+          const pct = Math.min(100, Math.round(((totalMin / 60) / Number(comp.goalHours)) * 100));
+          document.getElementById('company-goal-text').textContent = `${formatHours(totalMin)} / ${comp.goalHours}h (${pct}%)`;
+          document.getElementById('company-goal-bar').style.width = `${pct}%`;
+        } else {
+          goalBox.classList.add('hidden');
+        }
+
+        // Records list
+        document.getElementById('records-count-label').textContent = `${recs.length} ${recs.length === 1 ? 'registro' : 'registros'}`;
+        const list = document.getElementById('company-records-list');
+        list.innerHTML = '';
+
+        if (recs.length === 0) {
+          list.innerHTML = `<div class="text-center py-8 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-500">Nenhum registro neste período.</div>`;
+        } else {
+          recs.forEach(r => {
+            const s = new Date(r.start);
+            const e = r.end ? new Date(r.end) : null;
+            const calc = calculateRecordMetrics(r, comp);
+            const item = document.createElement('div');
+            item.className = 'w-full bg-white border border-slate-200 hover:border-indigo-300 rounded-2xl p-3.5 transition flex items-center justify-between gap-2';
+            item.innerHTML = `
+              <button type="button" data-edit-record="${r.id}" class="flex-1 text-left min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-slate-900 text-xs">${s.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${r.shift === 'night' ? 'bg-slate-800 text-white' : 'bg-amber-100 text-amber-800'}">${r.shift === 'night' ? 'Noite' : 'Dia'}</span>
+                  ${!e ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700">em andamento</span>' : ''}
+                </div>
+                <p class="text-xs text-slate-500 mt-1">
+                  ${s.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} → ${e ? e.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '...'}
+                  ${r.breakMin ? `· Int. ${r.breakMin}m` : ''}
+                </p>
+                ${r.note ? `<p class="text-[11px] text-slate-400 truncate mt-0.5">${r.note}</p>` : ''}
+              </button>
+              <div class="flex items-center gap-2 shrink-0">
+                <div class="text-right">
+                  <p class="font-bold text-slate-900 text-sm tabular-nums">${e ? formatHours(calc.netMin) : '--'}</p>
+                  <p class="text-xs font-semibold text-indigo-600 tabular-nums">${e ? formatCurrency(calc.gross, comp.currency) : '--'}</p>
+                </div>
+                ${e ? `<button type="button" data-duplicate-record="${r.id}" title="Duplicar para o dia seguinte" aria-label="Duplicar para o dia seguinte" class="p-2 rounded-xl bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 transition">
+                  <i data-lucide="copy" class="w-4 h-4"></i>
+                </button>` : ''}
+              </div>
+            `;
+            list.appendChild(item);
+          });
+        }
+
+        if (activeCompanyTab === 'relatorio') renderIndividualReport();
+        if (activeCompanyTab === 'graficos') renderCompanyChart();
+        if (activeCompanyTab === 'pagamentos') renderPaymentsTab();
+        lucide.createIcons();
+      }
+
+      function renderIndividualReport() {
+        const comp = state.companies.find(c => c.id === activeCompanyId);
+        if (!comp) return;
+        const recs = getCompanyRecordsForPeriod(comp.id, viewDate).filter(r => r.end);
+        document.getElementById('indiv-report-period').textContent = `${comp.name} · ${viewDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}`;
+
+        let netMin = 0, otMin = 0, nightMin = 0, gross = 0;
+        recs.forEach(r => {
+          const c = calculateRecordMetrics(r, comp);
+          netMin += c.netMin;
+          otMin += c.overtimeMin;
+          nightMin += c.nightMin;
+          gross += c.gross;
+        });
+        const monthlyBonus = getMonthlyBonuses(comp, recs.length);
+        gross += monthlyBonus;
+
+        document.getElementById('indiv-report-breakdown').innerHTML = `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><p class="text-[11px] text-slate-500">Total Líquido</p><p class="font-bold text-slate-900 text-sm mt-0.5">${formatHours(netMin)}</p></div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><p class="text-[11px] text-slate-500">Horas Extras</p><p class="font-bold text-amber-600 text-sm mt-0.5">${formatHours(otMin)}</p></div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><p class="text-[11px] text-slate-500">Bônus / Ajudas</p><p class="font-bold text-emerald-600 text-sm mt-0.5">${formatCurrency(monthlyBonus, comp.currency)}</p></div>
+          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3"><p class="text-[11px] text-indigo-700">Estimativa Bruta</p><p class="font-bold text-indigo-700 text-sm mt-0.5">${formatCurrency(gross, comp.currency)}</p></div>
+        `;
+
+        const tbody = document.getElementById('indiv-report-tbody');
+        tbody.innerHTML = recs.length === 0
+          ? '<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Nenhum registro concluído neste mês.</td></tr>'
+          : recs.map(r => {
+              const s = new Date(r.start);
+              const e = new Date(r.end);
+              const c = calculateRecordMetrics(r, comp);
+              return `<tr>
+                <td class="px-3 py-2.5 font-medium">${s.toLocaleDateString('pt-BR')}</td>
+                <td class="px-3 py-2.5">${r.shift === 'night' ? 'Noite' : 'Dia'}</td>
+                <td class="px-3 py-2.5 tabular-nums">${s.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}–${e.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</td>
+                <td class="px-3 py-2.5 font-semibold tabular-nums">${formatHours(c.netMin)}</td>
+                <td class="px-3 py-2.5 text-right font-semibold text-indigo-600 tabular-nums">${formatCurrency(c.gross, comp.currency)}</td>
+              </tr>`;
+            }).join('');
+      }
+
+      function renderCompanyChart() {
+        const comp = state.companies.find(c => c.id === activeCompanyId);
+        if (!comp) return;
+        const recs = getCompanyRecordsForPeriod(comp.id, viewDate).filter(r => r.end);
+        const daysInMonth = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate();
+        const labels = [];
+        const dataHours = [];
+        const bgColors = [];
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          labels.push(String(d));
+          const dt = new Date(viewDate.getFullYear(), viewDate.getMonth(), d);
+          const isoPrefix = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          let dayMin = 0;
+          recs.filter(r => r.start.startsWith(isoPrefix)).forEach(r => {
+            dayMin += calculateRecordMetrics(r, comp).netMin;
+          });
+          dataHours.push(Number((dayMin / 60).toFixed(2)));
+          const dow = dt.getDay();
+          bgColors.push(dow === 0 || dow === 6 ? '#f59e0b' : '#4f46e5');
+        }
+
+        const ctx = document.getElementById('company-daily-chart').getContext('2d');
+        if (companyDailyChartInstance) companyDailyChartInstance.destroy();
+        companyDailyChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{ label: 'Horas trabalhadas', data: dataHours, backgroundColor: bgColors, borderRadius: 6 }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, title: { display: true, text: 'Horas' } } }
+          }
+        });
+      }
+
+      function renderPaymentsTab() {
+        const comp = state.companies.find(c => c.id === activeCompanyId);
+        if (!comp) return;
+        const recs = getCompanyRecordsForPeriod(comp.id, viewDate).filter(r => r.end);
+        let gross = 0;
+        recs.forEach(r => { gross += calculateRecordMetrics(r, comp).gross; });
+        gross += getMonthlyBonuses(comp, recs.length);
+
+        const pays = state.payments
+          .filter(p => p.companyId === comp.id)
+          .sort((a, b) => b.date.localeCompare(a.date));
+        const totalPaid = pays.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+        const diff = totalPaid - gross;
+
+        document.getElementById('payments-summary-cards').innerHTML = `
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3"><p class="text-[11px] text-slate-500">Estimativa Mês</p><p class="font-bold text-slate-900 text-sm mt-0.5">${formatCurrency(gross, comp.currency)}</p></div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3"><p class="text-[11px] text-emerald-700">Recebido</p><p class="font-bold text-emerald-700 text-sm mt-0.5">${formatCurrency(totalPaid, comp.currency)}</p></div>
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3"><p class="text-[11px] text-slate-500">Diferença</p><p class="font-bold ${diff >= 0 ? 'text-emerald-600' : 'text-amber-600'} text-sm mt-0.5">${formatCurrency(diff, comp.currency)}</p></div>
+        `;
+
+        const list = document.getElementById('payments-list');
+        list.innerHTML = pays.length === 0
+          ? '<div class="text-center py-8 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-500">Nenhum pagamento registrado para esta empresa.</div>'
+          : pays.map(p => `
+              <div class="bg-white border border-slate-200 rounded-2xl p-3.5 flex items-center justify-between">
+                <div>
+                  <p class="font-bold text-slate-900 text-sm">${formatCurrency(p.amount, comp.currency)}</p>
+                  <p class="text-xs text-slate-500">${new Date(p.date + 'T12:00:00').toLocaleDateString('pt-BR')} ${p.note ? `· ${p.note}` : ''}</p>
+                </div>
+                <button type="button" data-delete-payment="${p.id}" class="p-2 text-rose-500 hover:bg-rose-50 rounded-xl transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            `).join('');
+        lucide.createIcons();
+      }
+
+      // ==================== GENERAL REPORT VIEW ====================
+      function openGeneralReportView() {
+        document.getElementById('view-home').classList.add('hidden');
+        document.getElementById('view-company').classList.add('hidden');
+        document.getElementById('view-general-report').classList.remove('hidden');
+        document.getElementById('view-general-report').classList.add('flex');
+
+        const filterSel = document.getElementById('gen-company-filter');
+        const currentVal = filterSel.value || 'all';
+        filterSel.innerHTML = '<option value="all">Todas as empresas</option>' +
+          state.companies.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        filterSel.value = state.companies.some(c => c.id === currentVal) ? currentVal : 'all';
+
+        renderGeneralReport();
+      }
+
+      function renderGeneralReport() {
+        document.getElementById('gen-month-label').textContent = genViewDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+        const filterId = document.getElementById('gen-company-filter').value;
+        const targetCompanies = filterId === 'all' ? state.companies : state.companies.filter(c => c.id === filterId);
+
+        let grandMin = 0;
+        let grandDays = 0;
+        const labels = [];
+        const hoursData = [];
+        const rowsHtml = [];
+
+        targetCompanies.forEach(comp => {
+          const recs = getCompanyRecordsForPeriod(comp.id, genViewDate).filter(r => r.end);
+          let compMin = 0;
+          let compGross = 0;
+          const days = new Set();
+          recs.forEach(r => {
+            const calc = calculateRecordMetrics(r, comp);
+            compMin += calc.netMin;
+            compGross += calc.gross;
+            days.add(r.start.slice(0, 10));
+          });
+          compGross += getMonthlyBonuses(comp, recs.length);
+          grandMin += compMin;
+          grandDays += days.size;
+          labels.push(comp.name);
+          hoursData.push(Number((compMin / 60).toFixed(2)));
+
+          rowsHtml.push(`
+            <div class="p-4 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="font-bold text-slate-900 text-sm truncate">${comp.name}</p>
+                <p class="text-xs text-slate-500">${days.size} dias · ${recs.length} registros</p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="font-bold text-slate-900 text-sm tabular-nums">${formatHours(compMin)}</p>
+                <p class="text-xs font-semibold text-indigo-600 tabular-nums">${formatCurrency(compGross, comp.currency)}</p>
+              </div>
+            </div>
+          `);
+        });
+
+        document.getElementById('gen-totals-grid').innerHTML = `
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3"><p class="text-[11px] text-slate-500">Empresas</p><p class="text-lg font-extrabold text-slate-900 mt-0.5">${targetCompanies.length}</p></div>
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3"><p class="text-[11px] text-slate-500">Total Horas</p><p class="text-lg font-extrabold text-indigo-600 mt-0.5 tabular-nums">${formatHours(grandMin)}</p></div>
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3"><p class="text-[11px] text-slate-500">Dias Somados</p><p class="text-lg font-extrabold text-slate-900 mt-0.5 tabular-nums">${grandDays}</p></div>
+        `;
+
+        document.getElementById('gen-company-breakdown-list').innerHTML = rowsHtml.length
+          ? rowsHtml.join('')
+          : '<p class="p-5 text-center text-xs text-slate-400">Nenhuma empresa encontrada.</p>';
+
+        const paysList = state.payments
+          .filter(p => filterId === 'all' || p.companyId === filterId)
+          .sort((a, b) => b.date.localeCompare(a.date));
+        document.getElementById('gen-payments-list').innerHTML = paysList.length
+          ? paysList.map(p => {
+              const comp = state.companies.find(c => c.id === p.companyId);
+              const cName = comp ? comp.name : 'Empresa';
+              const cCurr = comp ? comp.currency : '¥';
+              return `<div class="p-3.5 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="font-bold text-slate-900 text-xs truncate">${cName}</p>
+                  <p class="text-[11px] text-slate-500">${new Date(p.date + 'T12:00:00').toLocaleDateString('pt-BR')} ${p.note ? `· ${p.note}` : ''}</p>
+                </div>
+                <p class="font-bold text-emerald-600 text-sm tabular-nums shrink-0">${formatCurrency(p.amount, cCurr)}</p>
+              </div>`;
+            }).join('')
+          : '<p class="p-5 text-center text-xs text-slate-400">Nenhum pagamento registrado.</p>';
+
+        const ctx = document.getElementById('general-companies-chart').getContext('2d');
+        if (generalChartInstance) generalChartInstance.destroy();
+        generalChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{ label: 'Horas no mês', data: hoursData, backgroundColor: '#4f46e5', borderRadius: 8 }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+          }
+        });
+      }
+
+      // ==================== CSV EXPORT ====================
+      function downloadFile(filename, content, mime = 'text/csv;charset=utf-8;') {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function exportCsv(companiesList, refDate, filename) {
+        const lines = ['Empresa,Data,Turno,Entrada,Saida,Intervalo(min),Liquido(min),Estimativa,Moeda,Observacao'];
+        companiesList.forEach(comp => {
+          const recs = getCompanyRecordsForPeriod(comp.id, refDate).filter(r => r.end);
+          recs.forEach(r => {
+            const c = calculateRecordMetrics(r, comp);
+            lines.push([
+              `"${comp.name}"`,
+              r.start.slice(0, 10),
+              r.shift === 'night' ? 'Noite' : 'Dia',
+              r.start.slice(11, 16),
+              r.end.slice(11, 16),
+              r.breakMin || 0,
+              c.netMin,
+              c.gross.toFixed(2),
+              comp.currency,
+              `"${(r.note || '').replace(/"/g, '""')}"`
+            ].join(','));
+          });
+        });
+        downloadFile(filename, lines.join('\n'));
+        showToast('CSV exportado!', 'success');
+      }
+
+      // ==================== COMPANY MODAL ====================
+      function openCompanyModal(companyId = null) {
+        const isEdit = Boolean(companyId);
+        const comp = isEdit ? state.companies.find(c => c.id === companyId) : null;
+        document.getElementById('modal-company-title').textContent = isEdit ? `Configurar: ${comp.name}` : 'Nova Empresa';
+        document.getElementById('comp-id').value = comp ? comp.id : '';
+        document.getElementById('comp-name').value = comp ? comp.name : '';
+        document.getElementById('comp-currency').value = comp ? comp.currency : '¥';
+        document.getElementById('comp-hourly-rate').value = comp ? comp.hourlyRate : 1200;
+        document.getElementById('comp-closing-day').value = comp ? comp.closingDay : 'last';
+        document.getElementById('comp-goal-hours').value = comp ? comp.goalHours : 160;
+        document.getElementById('comp-ot-pct').value = comp ? comp.overtimePct : 25;
+        document.getElementById('comp-ot-after').value = comp ? comp.overtimeAfter : 8;
+        document.getElementById('comp-night-pct').value = comp ? comp.nightPct : 25;
+        document.getElementById('comp-bonus-hour').value = comp ? (comp.bonusPerHour || 0) : 0;
+        document.getElementById('comp-bonus-rent').value = comp ? (comp.bonusRent || 0) : 0;
+        document.getElementById('comp-bonus-fuel').value = comp ? (comp.bonusFuel || 0) : 0;
+        document.getElementById('comp-bonus-attendance').value = comp ? (comp.bonusAttendance || 0) : 0;
+        document.getElementById('comp-bonus-other').value = comp ? (comp.bonusOther || 0) : 0;
+        document.getElementById('comp-sat-pct').value = comp ? comp.satPct : 0;
+        document.getElementById('comp-sun-pct').value = comp ? comp.sunPct : 35;
+        document.getElementById('comp-night-start').value = comp ? comp.nightStart : '22:00';
+        document.getElementById('comp-night-end').value = comp ? comp.nightEnd : '05:00';
+        document.getElementById('comp-break-day').value = comp ? comp.breakDayMin : 60;
+        document.getElementById('comp-break-night').value = comp ? comp.breakNightMin : 60;
+
+        tempCompanyImage = comp ? (comp.image || '') : '';
+        updateCompanyImagePreview();
+
+        document.getElementById('btn-delete-company').classList.toggle('hidden', !isEdit);
+        document.getElementById('modal-company').classList.remove('hidden');
+        lucide.createIcons();
+      }
+
+      function updateCompanyImagePreview() {
+        const prev = document.getElementById('comp-image-preview');
+        const removeBtn = document.getElementById('btn-remove-comp-image');
+        if (tempCompanyImage) {
+          prev.innerHTML = `<img src="${tempCompanyImage}" alt="Logo" class="w-full h-full object-cover" />`;
+          removeBtn.classList.remove('hidden');
+        } else {
+          prev.innerHTML = '<i data-lucide="building-2" class="w-7 h-7"></i>';
+          removeBtn.classList.add('hidden');
+          lucide.createIcons();
+        }
+      }
+
+      // ==================== RECORD MODAL ====================
+      function openRecordModal(recordId = null) {
+        const comp = state.companies.find(c => c.id === activeCompanyId);
+        if (!comp) return;
+        const isEdit = Boolean(recordId);
+        const rec = isEdit ? state.records.find(r => r.id === recordId) : null;
+        document.getElementById('modal-record-title').textContent = isEdit ? 'Editar Registro' : 'Novo Registro';
+        document.getElementById('rec-id').value = rec ? rec.id : '';
+        document.getElementById('rec-shift').value = rec ? rec.shift : selectedShift;
+        document.getElementById('rec-start').value = rec ? rec.start : toLocalInputValue(new Date());
+        document.getElementById('rec-end').value = rec && rec.end ? rec.end : '';
+        document.getElementById('rec-break').value = rec ? rec.breakMin : (selectedShift === 'night' ? comp.breakNightMin : comp.breakDayMin);
+        document.getElementById('rec-note').value = rec ? (rec.note || '') : '';
+        document.getElementById('btn-delete-record').classList.toggle('hidden', !isEdit);
+        document.getElementById('btn-duplicate-modal-record').classList.toggle('hidden', !(isEdit && rec && rec.end));
+        document.getElementById('modal-record').classList.remove('hidden');
+      }
+
+      function duplicateRecord(recordId) {
+        const orig = state.records.find(r => r.id === recordId);
+        if (!orig || !orig.start || !orig.end) return;
+        const nextStart = new Date(orig.start);
+        nextStart.setDate(nextStart.getDate() + 1);
+        const nextEnd = new Date(orig.end);
+        nextEnd.setDate(nextEnd.getDate() + 1);
+        state.records.push({
+          id: `r_${Date.now()}`,
+          companyId: orig.companyId,
+          shift: orig.shift,
+          start: toLocalInputValue(nextStart),
+          end: toLocalInputValue(nextEnd),
+          breakMin: orig.breakMin,
+          note: orig.note || ''
+        });
+        saveState();
+        renderCompanyView();
+        showToast('Registro duplicado para o dia seguinte!', 'success');
+      }
+
+      // ==================== EVENT LISTENERS ====================
+      document.addEventListener('click', (e) => {
+        const closeTarget = e.target.closest('[data-close-modal]');
+        if (closeTarget) {
+          closeModal(closeTarget.dataset.closeModal);
+          return;
+        }
+        const openCompBtn = e.target.closest('[data-open-company]');
+        if (openCompBtn) {
+          openCompanyView(openCompBtn.dataset.openCompany);
+          return;
+        }
+        const cfgCompBtn = e.target.closest('[data-config-company]');
+        if (cfgCompBtn) {
+          openCompanyModal(cfgCompBtn.dataset.configCompany);
+          return;
+        }
+        const dupRecBtn = e.target.closest('[data-duplicate-record]');
+        if (dupRecBtn) {
+          duplicateRecord(dupRecBtn.dataset.duplicateRecord);
+          return;
+        }
+        const editRecBtn = e.target.closest('[data-edit-record]');
+        if (editRecBtn) {
+          openRecordModal(editRecBtn.dataset.editRecord);
+          return;
+        }
+        const delPayBtn = e.target.closest('[data-delete-payment]');
+        if (delPayBtn) {
+          const id = delPayBtn.dataset.deletePayment;
+          openConfirm('Excluir pagamento', 'Deseja remover este registro de pagamento?', () => {
+            state.payments = state.payments.filter(p => p.id !== id);
+            saveState();
+            renderPaymentsTab();
+            showToast('Pagamento removido.');
+          });
+        }
+      });
+
+      document.getElementById('btn-add-company-top').addEventListener('click', () => openCompanyModal(null));
+      document.getElementById('btn-add-company-bottom').addEventListener('click', () => openCompanyModal(null));
+      document.getElementById('btn-edit-current-company').addEventListener('click', () => openCompanyModal(activeCompanyId));
+
+      document.getElementById('btn-back-home').addEventListener('click', () => {
+        document.getElementById('view-company').classList.add('hidden');
+        document.getElementById('view-home').classList.remove('hidden');
+        renderHome();
+      });
+
+      function openDrawer() {
+        document.getElementById('side-drawer-overlay').classList.remove('hidden');
+      }
+      function closeDrawer() {
+        document.getElementById('side-drawer-overlay').classList.add('hidden');
+      }
+      document.getElementById('btn-open-drawer').addEventListener('click', openDrawer);
+      document.getElementById('btn-close-drawer').addEventListener('click', closeDrawer);
+      document.getElementById('side-drawer-overlay').addEventListener('click', (e) => {
+        if (e.target.id === 'side-drawer-overlay') closeDrawer();
+      });
+
+      document.getElementById('drawer-relatorio').addEventListener('click', () => {
+        closeDrawer();
+        openGeneralReportView();
+      });
+      document.getElementById('drawer-graficos').addEventListener('click', () => {
+        closeDrawer();
+        openGeneralReportView();
+        document.getElementById('general-companies-chart').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      document.getElementById('drawer-pagamentos').addEventListener('click', () => {
+        closeDrawer();
+        openGeneralReportView();
+        document.getElementById('gen-payments-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      document.getElementById('drawer-pdf').addEventListener('click', () => {
+        closeDrawer();
+        openGeneralReportView();
+        setTimeout(() => window.print(), 250);
+      });
+      document.getElementById('drawer-csv').addEventListener('click', () => {
+        closeDrawer();
+        exportCsv(state.companies, new Date(), 'relatorio_geral_empresas.csv');
+      });
+      document.getElementById('drawer-ajustes').addEventListener('click', () => {
+        closeDrawer();
+        document.getElementById('global-user-name').value = state.userName || '';
+        document.getElementById('global-theme').value = state.theme || 'auto';
+        applyTheme();
+        document.getElementById('modal-general-settings').classList.remove('hidden');
+      });
+
+      document.getElementById('btn-back-from-general-report').addEventListener('click', () => {
+        document.getElementById('view-general-report').classList.add('hidden');
+        document.getElementById('view-home').classList.remove('hidden');
+        renderHome();
+      });
+
+      const ACCENT_PALETTES = {
+        indigo:  { primary: '#4f46e5', hover: '#4338ca', from: '#4f46e5', via: '#4338ca', to: '#6d28d9' },
+        emerald: { primary: '#059669', hover: '#047857', from: '#059669', via: '#047857', to: '#0f766e' },
+        rose:    { primary: '#e11d48', hover: '#be123c', from: '#e11d48', via: '#be123c', to: '#9f1239' },
+        amber:   { primary: '#d97706', hover: '#b45309', from: '#d97706', via: '#b45309', to: '#c2410c' },
+        slate:   { primary: '#334155', hover: '#1e293b', from: '#334155', via: '#1e293b', to: '#0f172a' }
+      };
+
+      function applyTheme() {
+        const theme = state.theme || 'auto';
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const isDark = theme === 'dark' || (theme === 'auto' && prefersDark);
+        document.documentElement.classList.toggle('dark-theme', isDark);
+
+        const pal = ACCENT_PALETTES[state.accent] || ACCENT_PALETTES.indigo;
+        const root = document.documentElement.style;
+        root.setProperty('--accent-primary', pal.primary);
+        root.setProperty('--accent-hover', pal.hover);
+        root.setProperty('--accent-grad-from', pal.from);
+        root.setProperty('--accent-grad-via', pal.via);
+        root.setProperty('--accent-grad-to', pal.to);
+
+        document.querySelectorAll('#accent-picker [data-accent]').forEach(btn => {
+          const active = btn.dataset.accent === (state.accent || 'indigo');
+          btn.classList.toggle('ring-2', active);
+          btn.classList.toggle('ring-offset-2', active);
+          btn.classList.toggle('ring-slate-900', active);
+        });
+      }
+
+      if (window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+          if ((state.theme || 'auto') === 'auto') applyTheme();
+        });
+      }
+
+      document.getElementById('global-theme').addEventListener('change', (e) => {
+        state.theme = e.target.value;
+        applyTheme();
+      });
+
+      document.querySelectorAll('#accent-picker [data-accent]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.accent = btn.dataset.accent;
+          applyTheme();
+        });
+      });
+
+      document.getElementById('btn-save-general-settings').addEventListener('click', () => {
+        state.userName = document.getElementById('global-user-name').value.trim();
+        state.theme = document.getElementById('global-theme').value;
+        saveState();
+        applyTheme();
+        closeModal('modal-general-settings');
+        renderHome();
+        showToast('Ajustes salvos!', 'success');
+      });
+
+      document.getElementById('comp-image-input').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          tempCompanyImage = reader.result;
+          updateCompanyImagePreview();
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('btn-remove-comp-image').addEventListener('click', () => {
+        tempCompanyImage = '';
+        document.getElementById('comp-image-input').value = '';
+        updateCompanyImagePreview();
+      });
+
+      document.getElementById('form-company').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('comp-id').value;
+        const payload = {
+          id: id || `comp_${Date.now()}`,
+          name: document.getElementById('comp-name').value.trim(),
+          image: tempCompanyImage,
+          currency: document.getElementById('comp-currency').value,
+          hourlyRate: Number(document.getElementById('comp-hourly-rate').value) || 0,
+          closingDay: document.getElementById('comp-closing-day').value,
+          goalHours: Number(document.getElementById('comp-goal-hours').value) || 0,
+          overtimePct: Number(document.getElementById('comp-ot-pct').value) || 0,
+          overtimeAfter: Number(document.getElementById('comp-ot-after').value) || 8,
+          nightPct: Number(document.getElementById('comp-night-pct').value) || 0,
+          bonusPerHour: Number(document.getElementById('comp-bonus-hour').value) || 0,
+          bonusRent: Number(document.getElementById('comp-bonus-rent').value) || 0,
+          bonusFuel: Number(document.getElementById('comp-bonus-fuel').value) || 0,
+          bonusAttendance: Number(document.getElementById('comp-bonus-attendance').value) || 0,
+          bonusOther: Number(document.getElementById('comp-bonus-other').value) || 0,
+          satPct: Number(document.getElementById('comp-sat-pct').value) || 0,
+          sunPct: Number(document.getElementById('comp-sun-pct').value) || 0,
+          nightStart: document.getElementById('comp-night-start').value || '22:00',
+          nightEnd: document.getElementById('comp-night-end').value || '05:00',
+          breakDayMin: Number(document.getElementById('comp-break-day').value) || 0,
+          breakNightMin: Number(document.getElementById('comp-break-night').value) || 0
+        };
+
+        if (id) {
+          const idx = state.companies.findIndex(c => c.id === id);
+          if (idx !== -1) state.companies[idx] = payload;
+        } else {
+          state.companies.push(payload);
+        }
+        saveState();
+        closeModal('modal-company');
+        renderHome();
+        if (activeCompanyId === payload.id) renderCompanyView();
+        showToast('Empresa salva!', 'success');
+      });
+
+      document.getElementById('btn-delete-company').addEventListener('click', () => {
+        const id = document.getElementById('comp-id').value;
+        openConfirm('Excluir empresa', 'Todos os registros e pagamentos dessa empresa também serão removidos. Continuar?', () => {
+          state.companies = state.companies.filter(c => c.id !== id);
+          state.records = state.records.filter(r => r.companyId !== id);
+          state.payments = state.payments.filter(p => p.companyId !== id);
+          saveState();
+          closeModal('modal-company');
+          if (activeCompanyId === id) {
+            activeCompanyId = null;
+            document.getElementById('view-company').classList.add('hidden');
+            document.getElementById('view-home').classList.remove('hidden');
+          }
+          renderHome();
+          showToast('Empresa excluída.');
+        });
+      });
+
+      // Tabs inside company
+      document.querySelectorAll('.company-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchCompanyTab(btn.dataset.companyTab));
+      });
+
+      // Shift selector
+      document.getElementById('shift-day-btn').addEventListener('click', () => {
+        selectedShift = 'day';
+        document.getElementById('shift-day-btn').className = 'shift-btn px-3.5 py-2 rounded-lg transition bg-white text-slate-900 flex items-center justify-center';
+        document.getElementById('shift-night-btn').className = 'shift-btn px-3.5 py-2 rounded-lg transition text-slate-200 hover:text-white flex items-center justify-center';
+      });
+      document.getElementById('shift-night-btn').addEventListener('click', () => {
+        selectedShift = 'night';
+        document.getElementById('shift-night-btn').className = 'shift-btn px-3.5 py-2 rounded-lg transition bg-white text-slate-900 flex items-center justify-center';
+        document.getElementById('shift-day-btn').className = 'shift-btn px-3.5 py-2 rounded-lg transition text-slate-200 hover:text-white flex items-center justify-center';
+      });
+
+      // Punch In / Out
+      document.getElementById('btn-punch-action').addEventListener('click', () => {
+        const comp = state.companies.find(c => c.id === activeCompanyId);
+        if (!comp) return;
+        const activeRec = state.records.find(r => r.companyId === comp.id && !r.end);
+        const nowStr = toLocalInputValue(new Date());
+
+        if (!activeRec) {
+          state.records.push({
+            id: `r_${Date.now()}`,
+            companyId: comp.id,
+            shift: selectedShift,
+            start: nowStr,
+            end: '',
+            breakMin: selectedShift === 'night' ? comp.breakNightMin : comp.breakDayMin,
+            note: ''
+          });
+          saveState();
+          renderCompanyView();
+          showToast('Entrada registrada!', 'success');
+        } else {
+          openConfirm('Registrar saída', `Deseja encerrar o ponto em aberto na empresa ${comp.name}?`, () => {
+            activeRec.end = nowStr;
+            saveState();
+            renderCompanyView();
+            showToast('Saída registrada!', 'success');
+          });
+        }
+      });
+
+      // Month Navigation
+      document.getElementById('btn-prev-month').addEventListener('click', () => {
+        viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1);
+        renderCompanyView();
+      });
+      document.getElementById('btn-next-month').addEventListener('click', () => {
+        viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1);
+        renderCompanyView();
+      });
+
+      document.getElementById('btn-gen-prev-month').addEventListener('click', () => {
+        genViewDate = new Date(genViewDate.getFullYear(), genViewDate.getMonth() - 1, 1);
+        renderGeneralReport();
+      });
+      document.getElementById('btn-gen-next-month').addEventListener('click', () => {
+        genViewDate = new Date(genViewDate.getFullYear(), genViewDate.getMonth() + 1, 1);
+        renderGeneralReport();
+      });
+      document.getElementById('gen-company-filter').addEventListener('change', renderGeneralReport);
+
+      // Manual Record
+      document.getElementById('btn-add-manual-record').addEventListener('click', () => openRecordModal(null));
+      document.getElementById('form-record').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('rec-id').value;
+        const startVal = document.getElementById('rec-start').value;
+        const endVal = document.getElementById('rec-end').value;
+        if (endVal && new Date(endVal) < new Date(startVal)) {
+          showToast('A saída não pode ser anterior à entrada.', 'error');
+          return;
+        }
+        const payload = {
+          id: id || `r_${Date.now()}`,
+          companyId: activeCompanyId,
+          shift: document.getElementById('rec-shift').value,
+          start: startVal,
+          end: endVal,
+          breakMin: Number(document.getElementById('rec-break').value) || 0,
+          note: document.getElementById('rec-note').value.trim()
+        };
+        if (id) {
+          const idx = state.records.findIndex(r => r.id === id);
+          if (idx !== -1) state.records[idx] = payload;
+        } else {
+          state.records.push(payload);
+        }
+        saveState();
+        closeModal('modal-record');
+        renderCompanyView();
+        showToast('Registro salvo!', 'success');
+      });
+
+      document.getElementById('btn-duplicate-modal-record').addEventListener('click', () => {
+        const id = document.getElementById('rec-id').value;
+        closeModal('modal-record');
+        duplicateRecord(id);
+      });
+
+      document.getElementById('btn-delete-record').addEventListener('click', () => {
+        const id = document.getElementById('rec-id').value;
+        openConfirm('Excluir registro', 'Tem certeza que deseja excluir este registro de ponto?', () => {
+          state.records = state.records.filter(r => r.id !== id);
+          saveState();
+          closeModal('modal-record');
+          renderCompanyView();
+          showToast('Registro excluído.');
+        });
+      });
+
+      // Payments
+      document.getElementById('btn-open-add-payment').addEventListener('click', () => {
+        document.getElementById('pay-date').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('pay-amount').value = '';
+        document.getElementById('pay-note').value = '';
+        document.getElementById('modal-payment').classList.remove('hidden');
+      });
+
+      document.getElementById('form-payment').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.payments.push({
+          id: `p_${Date.now()}`,
+          companyId: activeCompanyId,
+          date: document.getElementById('pay-date').value,
+          amount: Number(document.getElementById('pay-amount').value) || 0,
+          note: document.getElementById('pay-note').value.trim()
+        });
+        saveState();
+        closeModal('modal-payment');
+        renderPaymentsTab();
+        showToast('Pagamento registrado!', 'success');
+      });
+
+      // Exports & Print
+      document.getElementById('btn-export-company-csv').addEventListener('click', () => {
+        const comp = state.companies.find(c => c.id === activeCompanyId);
+        if (comp) exportCsv([comp], viewDate, `relatorio_${comp.name.toLowerCase().replace(/\s+/g, '_')}.csv`);
+      });
+      document.getElementById('btn-print-company-report').addEventListener('click', () => window.print());
+
+      document.getElementById('btn-export-general-csv').addEventListener('click', () => {
+        const filterId = document.getElementById('gen-company-filter').value;
+        const list = filterId === 'all' ? state.companies : state.companies.filter(c => c.id === filterId);
+        exportCsv(list, genViewDate, 'relatorio_geral_empresas.csv');
+      });
+      document.getElementById('btn-print-general-report').addEventListener('click', () => window.print());
+
+      // Backup & Restore
+      document.getElementById('btn-export-backup').addEventListener('click', () => {
+        downloadFile(`backup_meu_ponto_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(state, null, 2), 'application/json');
+        showToast('Backup baixado!', 'success');
+      });
+
+      document.getElementById('input-restore-backup').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!parsed || !Array.isArray(parsed.companies)) throw new Error('Formato inválido');
+            openConfirm('Restaurar backup', 'Isso substituirá os dados atuais pelos dados do arquivo. Continuar?', () => {
+              state = parsed;
+              saveState();
+              closeModal('modal-general-settings');
+              renderHome();
+              showToast('Backup restaurado com sucesso!', 'success');
+            });
+          } catch (err) {
+            showToast('Arquivo de backup inválido.', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Custom Confirm Modal Handlers
+      document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
+        confirmCallback = null;
+        closeModal('modal-confirm');
+      });
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+        const cb = confirmCallback;
+        confirmCallback = null;
+        closeModal('modal-confirm');
+        if (cb) cb();
+      });
+
+      // Live Clock
+      function updateClock() {
+        const now = new Date();
+        const clockEl = document.getElementById('live-clock');
+        const dateEl = document.getElementById('live-date');
+        if (clockEl) clockEl.textContent = now.toLocaleTimeString('pt-BR');
+        if (dateEl) dateEl.textContent = now.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+      }
+      setInterval(updateClock, 1000);
+      updateClock();
+
+      // Init
+      applyTheme();
+      renderHome();
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
