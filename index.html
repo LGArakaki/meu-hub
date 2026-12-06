@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <title>Meu Ponto & Finanças</title>
+  <title>Meu Ponto, Finanças & Documentos</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -39,6 +39,10 @@
     html.dark-theme #modal-record > div,
     html.dark-theme #modal-payment > div,
     html.dark-theme #modal-general-settings > div,
+    html.dark-theme #modal-doc-mode > div,
+    html.dark-theme #modal-doc-manage > div,
+    html.dark-theme #modal-doc-meta > div,
+    html.dark-theme #modal-doc-link-ponto > div,
     html.dark-theme #modal-transaction > div,
     html.dark-theme #modal-account > div,
     html.dark-theme #modal-investment > div,
@@ -99,14 +103,18 @@
             <i data-lucide="plus" class="w-5 h-5"></i>
           </button>
         </div>
-        <div class="mt-4 grid grid-cols-2 gap-1.5 bg-white/15 p-1 rounded-2xl backdrop-blur-sm">
-          <button type="button" id="btn-nav-ponto" class="py-2 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1.5 transition">
+        <div class="mt-4 grid grid-cols-3 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm">
+          <button type="button" id="btn-nav-ponto" class="py-2 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1 transition">
             <i data-lucide="clock" class="w-3.5 h-3.5"></i>
             <span>Ponto</span>
           </button>
-          <button type="button" id="btn-nav-financas" class="py-2 rounded-xl text-xs font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1.5 transition">
+          <button type="button" id="btn-nav-financas" class="py-2 rounded-xl text-xs font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
             <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
             <span>Finanças</span>
+          </button>
+          <button type="button" id="btn-nav-docs" class="py-2 rounded-xl text-xs font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+            <span>Documentos</span>
           </button>
         </div>
       </header>
@@ -484,14 +492,18 @@
             <i data-lucide="plus" class="w-5 h-5"></i>
           </button>
         </div>
-        <div class="mt-4 grid grid-cols-2 gap-1.5 bg-white/15 p-1 rounded-2xl backdrop-blur-sm">
-          <button type="button" id="btn-fin-nav-ponto" class="py-2 rounded-xl text-xs font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1.5 transition">
+        <div class="mt-4 grid grid-cols-3 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm">
+          <button type="button" id="btn-fin-nav-ponto" class="py-2 rounded-xl text-xs font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
             <i data-lucide="clock" class="w-3.5 h-3.5"></i>
             <span>Ponto</span>
           </button>
-          <button type="button" id="btn-fin-nav-financas" class="py-2 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1.5 transition">
+          <button type="button" id="btn-fin-nav-financas" class="py-2 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1 transition">
             <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
             <span>Finanças</span>
+          </button>
+          <button type="button" id="btn-fin-nav-docs" class="py-2 rounded-xl text-xs font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+            <span>Documentos</span>
           </button>
         </div>
       </header>
@@ -630,6 +642,71 @@
       </section>
     </div>
 
+    <!-- ==================== DOCUMENTS / SCANNER HUB VIEW ==================== -->
+    <div id="view-docs-hub" class="hidden flex-1 flex-col relative">
+      <header class="px-5 pt-5 pb-4 bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 text-white accent-grad">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <button id="btn-docs-open-drawer" type="button" class="p-2 -ml-1.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition text-white shrink-0" aria-label="Abrir menu lateral">
+              <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+            <div class="min-w-0">
+              <p class="text-indigo-100 text-xs font-medium uppercase tracking-wider">Scanner & Arquivo</p>
+              <h1 class="text-xl font-bold tracking-tight truncate">Meus Documentos</h1>
+            </div>
+          </div>
+          <button id="btn-scan-menu-top" type="button" title="Digitalizar documento" aria-label="Digitalizar documento" class="p-2.5 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white rounded-xl backdrop-blur-sm shrink-0">
+            <i data-lucide="camera" class="w-5 h-5"></i>
+          </button>
+        </div>
+        <div class="mt-4 grid grid-cols-3 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm">
+          <button type="button" id="btn-docs-nav-ponto" class="py-2 rounded-xl text-xs font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+            <span>Ponto</span>
+          </button>
+          <button type="button" id="btn-docs-nav-financas" class="py-2 rounded-xl text-xs font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+            <span>Finanças</span>
+          </button>
+          <button type="button" id="btn-docs-nav-docs" class="py-2 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1 transition">
+            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+            <span>Documentos</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-4 sm:p-5 space-y-3.5 overflow-y-auto bg-slate-50/70 pb-24">
+        <!-- Search & Quick Scan Modes -->
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="search" id="doc-search-input" placeholder="Buscar documento..." class="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <button type="button" id="btn-doc-quick-gallery" title="Importar da galeria" class="px-3 py-2 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 shrink-0">
+            <i data-lucide="image-plus" class="w-4 h-4 text-indigo-600"></i>
+            <span>Galeria</span>
+          </button>
+        </div>
+
+        <!-- Category Chips -->
+        <div id="doc-category-chips" class="flex gap-1.5 overflow-x-auto pb-1"></div>
+
+        <!-- Validity Alerts -->
+        <div id="doc-venc-banner" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-3 space-y-1.5 text-xs">
+          <p class="font-bold text-rose-700 flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-4 h-4"></i> Atenção às validades:</p>
+          <div id="doc-venc-list" class="space-y-1"></div>
+        </div>
+
+        <!-- 2-Column Document Grid -->
+        <div id="doc-cards-grid" class="grid grid-cols-2 gap-3"></div>
+      </main>
+
+      <!-- Floating Scan Button -->
+      <button type="button" id="btn-doc-fab-scan" title="Novo documento" class="fixed bottom-6 right-6 sm:absolute sm:bottom-6 sm:right-6 w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-lg shadow-indigo-600/30 flex items-center justify-center transition z-20 accent-bg">
+        <i data-lucide="camera" class="w-6 h-6"></i>
+      </button>
+    </div>
+
   </div>
 
   <!-- ==================== SIDE DRAWER (MENU LATERAL) ==================== -->
@@ -649,6 +726,10 @@
         <button type="button" id="drawer-go-financas" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-indigo-50 hover:text-indigo-700 transition text-left">
           <i data-lucide="wallet" class="w-4 h-4 text-indigo-600"></i>
           <span>Minhas Finanças</span>
+        </button>
+        <button type="button" id="drawer-go-docs" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-indigo-50 hover:text-indigo-700 transition text-left">
+          <i data-lucide="scan-line" class="w-4 h-4 text-indigo-600"></i>
+          <span>Meus Documentos</span>
         </button>
                 <button type="button" id="drawer-relatorio" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-indigo-50 hover:text-indigo-700 transition text-left">
           <i data-lucide="file-text" class="w-4 h-4 text-indigo-600"></i>
@@ -1063,6 +1144,195 @@
           <button type="button" id="btn-save-general-settings" class="px-5 py-2 rounded-xl font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Salvar</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal: Choose Scan Mode -->
+  <div id="modal-doc-mode" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Digitalizar Documento</h3>
+        <button type="button" data-close-modal="modal-doc-mode" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" data-start-scan="a4" class="p-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs flex flex-col items-center gap-1.5 transition">
+          <i data-lucide="file-text" class="w-5 h-5"></i><span>Folha A4</span>
+        </button>
+        <button type="button" data-start-scan="a5" class="p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs flex flex-col items-center gap-1.5 transition">
+          <i data-lucide="file" class="w-5 h-5"></i><span>Folha A5</span>
+        </button>
+        <button type="button" data-start-scan="card" class="p-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs flex flex-col items-center gap-1.5 transition">
+          <i data-lucide="credit-card" class="w-5 h-5"></i><span>Cartão</span>
+        </button>
+      </div>
+      <div class="pt-1 border-t border-slate-100 grid grid-cols-3 gap-2">
+        <button type="button" data-start-gallery="a4" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold">Galeria A4</button>
+        <button type="button" data-start-gallery="a5" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold">Galeria A5</button>
+        <button type="button" data-start-gallery="card" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold">Galeria Cartão</button>
+      </div>
+    </div>
+  </div>
+  <input type="file" id="scan-file-gallery" accept="image/*" multiple hidden />
+  <input type="file" id="scan-file-cam-fallback" accept="image/*" capture="environment" hidden />
+
+  <!-- Modal: Live Camera -->
+  <div id="modal-doc-camera" class="hidden fixed inset-0 z-50 bg-black flex flex-col justify-between p-4 text-white">
+    <div class="flex items-center justify-between">
+      <div>
+        <p id="scan-cam-title" class="font-bold text-sm">Fotografando</p>
+        <p id="scan-cam-hint" class="text-xs text-slate-300">Encaixe o documento dentro da moldura.</p>
+      </div>
+      <button type="button" id="btn-scan-cam-close" class="px-3.5 py-2 rounded-xl bg-white/15 text-xs font-semibold">Cancelar</button>
+    </div>
+    <div id="scan-cam-stage" class="relative mx-auto overflow-hidden rounded-2xl max-h-[68vh] flex items-center justify-center">
+      <video id="scan-video" autoplay playsinline muted class="block max-h-[68vh] w-auto"></video>
+      <div id="scan-frame" class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 border-2 border-emerald-400 rounded-xl shadow-[0_0_0_2000px_rgba(0,0,0,0.45)] pointer-events-none"></div>
+    </div>
+    <div class="flex justify-center pb-2">
+      <button type="button" id="btn-scan-shot" disabled class="w-16 h-16 rounded-full bg-white border-4 border-indigo-500 active:scale-95 transition disabled:opacity-40"></button>
+    </div>
+  </div>
+
+  <!-- Modal: Perspective & Filter Editor -->
+  <div id="modal-doc-edit" class="hidden fixed inset-0 z-50 bg-slate-900/90 flex flex-col p-3 sm:p-4 text-white">
+    <div class="max-w-xl w-full mx-auto flex-1 flex flex-col justify-between gap-3">
+      <div class="flex items-center justify-between">
+        <p class="text-xs text-slate-200">Arraste os 4 pontos até os cantos do documento.</p>
+        <button type="button" id="btn-scan-retake" class="hidden px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-semibold">Refazer</button>
+      </div>
+      <div id="scan-blur-alert" class="hidden bg-rose-600/90 text-white rounded-xl px-3 py-2 text-xs font-semibold">A foto parece tremida ou sem nitidez. Confira antes de salvar.</div>
+      <div class="flex-1 flex items-center justify-center min-h-0">
+        <canvas id="scan-cv" class="max-w-full max-h-[55vh] rounded-xl touch-none"></canvas>
+      </div>
+      <div class="space-y-2.5">
+        <div class="grid grid-cols-3 gap-2 text-xs">
+          <button type="button" id="btn-scan-rot" class="py-2 rounded-xl bg-white/15 hover:bg-white/25 font-semibold">Girar 90°</button>
+          <button type="button" id="btn-scan-auto" class="py-2 rounded-xl bg-white/15 hover:bg-white/25 font-semibold">Detectar bordas</button>
+          <button type="button" id="btn-scan-full" class="py-2 rounded-xl bg-white/15 hover:bg-white/25 font-semibold">Foto inteira</button>
+        </div>
+        <div class="grid grid-cols-5 gap-1.5 text-[11px]" id="scan-filters">
+          <button type="button" data-sf="orig" class="py-2 rounded-xl bg-white/10 font-semibold">Original</button>
+          <button type="button" data-sf="magic" class="py-2 rounded-xl bg-indigo-600 font-semibold">Realçado</button>
+          <button type="button" data-sf="gray" class="py-2 rounded-xl bg-white/10 font-semibold">Cinza</button>
+          <button type="button" data-sf="beauty" class="py-2 rounded-xl bg-white/10 font-semibold">Embelezar</button>
+          <button type="button" data-sf="bw" class="py-2 rounded-xl bg-white/10 font-semibold">P&amp;B</button>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" id="btn-scan-cancel" class="px-4 py-3 rounded-xl bg-white/15 font-semibold text-xs">Cancelar</button>
+          <button type="button" id="btn-scan-more" class="hidden flex-1 py-3 rounded-xl bg-emerald-600 font-bold text-xs">+ Próxima folha</button>
+          <button type="button" id="btn-scan-save" class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-xs">Salvar digitalização</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Manage Pages / Card Sides -->
+  <div id="modal-doc-manage" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Gerenciar Páginas</h3>
+        <button type="button" id="btn-doc-manage-done" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold accent-bg">Concluir</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-3">
+        <div id="doc-card-sides-row" class="hidden grid grid-cols-2 gap-2 text-xs">
+          <button type="button" data-card-sides="1" class="py-2 rounded-xl border border-slate-300 font-semibold">Só frente</button>
+          <button type="button" data-card-sides="2" class="py-2 rounded-xl border border-indigo-500 bg-indigo-50 text-indigo-700 font-semibold">Frente e verso</button>
+        </div>
+        <div id="doc-manage-pages-grid" class="grid grid-cols-2 gap-3"></div>
+        <div class="grid grid-cols-2 gap-2 pt-2">
+          <button type="button" id="btn-manage-add-cam" class="py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold accent-bg">Tirar foto</button>
+          <button type="button" id="btn-manage-add-gal" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">Da galeria</button>
+        </div>
+        <div id="doc-card-extra-actions" class="hidden grid grid-cols-2 gap-2">
+          <button type="button" id="btn-card-pdf-a4" class="py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">PDF Cartão A4</button>
+          <button type="button" id="btn-card-join-img" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">Juntar 1 imagem</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Document Viewer -->
+  <div id="modal-doc-viewer" class="hidden fixed inset-0 z-40 bg-slate-900/95 flex flex-col p-3 sm:p-4 text-white">
+    <div class="max-w-xl w-full mx-auto flex-1 flex flex-col justify-between gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <button type="button" id="btn-doc-viewer-close" class="p-2 rounded-xl bg-white/10 hover:bg-white/20"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+        <h3 id="doc-viewer-title" class="font-bold text-sm truncate flex-1">Documento</h3>
+        <button type="button" id="btn-doc-viewer-fav" class="p-2 rounded-xl bg-white/10 hover:bg-white/20"><i data-lucide="star" class="w-5 h-5"></i></button>
+      </div>
+      <div class="flex-1 flex items-center justify-center min-h-0">
+        <img id="doc-viewer-img" src="" alt="Página" class="max-w-full max-h-[64vh] object-contain rounded-xl" />
+      </div>
+      <div id="doc-viewer-nav" class="hidden flex items-center justify-center gap-4 text-xs">
+        <button type="button" id="btn-doc-v-prev" class="px-3 py-1.5 rounded-lg bg-white/15">‹</button>
+        <span id="doc-viewer-page-num">1 de 1</span>
+        <button type="button" id="btn-doc-v-next" class="px-3 py-1.5 rounded-lg bg-white/15">›</button>
+      </div>
+      <div id="doc-viewer-dock" class="grid grid-cols-5 gap-1.5 text-[11px] bg-white/10 p-2 rounded-2xl">
+        <button type="button" id="btn-doc-v-pdf" class="py-2 rounded-xl hover:bg-white/15 flex flex-col items-center gap-1"><i data-lucide="file-down" class="w-4 h-4"></i><span>PDF</span></button>
+        <button type="button" id="btn-doc-v-edit" class="py-2 rounded-xl hover:bg-white/15 flex flex-col items-center gap-1"><i data-lucide="pencil" class="w-4 h-4"></i><span>Editar</span></button>
+        <button type="button" id="btn-doc-v-pages" class="py-2 rounded-xl hover:bg-white/15 flex flex-col items-center gap-1"><i data-lucide="layers" class="w-4 h-4"></i><span>Páginas</span></button>
+        <button type="button" id="btn-doc-v-link-ponto" class="py-2 rounded-xl hover:bg-white/15 flex flex-col items-center gap-1"><i data-lucide="link" class="w-4 h-4"></i><span>Holerite</span></button>
+        <button type="button" id="btn-doc-v-del" class="py-2 rounded-xl hover:bg-rose-500/30 text-rose-300 flex flex-col items-center gap-1"><i data-lucide="trash-2" class="w-4 h-4"></i><span>Lixeira</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Document Metadata -->
+  <div id="modal-doc-meta" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Detalhes do Documento</h3>
+        <button type="button" data-close-modal="modal-doc-meta" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-doc-meta" class="p-5 space-y-3.5 text-sm">
+        <input type="hidden" id="doc-meta-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nome do documento *</label>
+          <input type="text" id="doc-meta-name" required maxlength="60" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Categoria</label>
+            <select id="doc-meta-cat" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white">
+              <option value="Pessoais">Pessoais</option>
+              <option value="Holerites">Holerites</option>
+              <option value="Saúde">Saúde</option>
+              <option value="Casa">Casa</option>
+              <option value="Contas">Contas</option>
+              <option value="Banco">Banco</option>
+              <option value="Outros">Outros</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Validade (opcional)</label>
+            <input type="date" id="doc-meta-val" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-doc-meta" class="px-4 py-2 rounded-xl font-semibold text-slate-600 bg-slate-100">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl font-semibold text-white bg-indigo-600 hover:bg-indigo-700 accent-bg">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Link Document to Ponto Company Payslip -->
+  <div id="modal-doc-link-ponto" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Enviar para Holerites do Ponto</h3>
+        <button type="button" data-close-modal="modal-doc-link-ponto" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-doc-link-ponto" class="p-5 space-y-4 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Selecione a empresa</label>
+          <select id="doc-link-company-sel" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"></select>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" data-close-modal="modal-doc-link-ponto" class="px-4 py-2 rounded-xl font-semibold text-slate-600 bg-slate-100">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl font-semibold text-white bg-indigo-600 hover:bg-indigo-700 accent-bg">Vincular</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -3740,6 +4010,895 @@
           if (g) { g.saved = (Number(g.saved) || 0) + 5000; saveState(); renderFinGoals(); showToast('Depósito registrado na meta!', 'success'); }
         }
       });
+
+      // ==================== DOCUMENTS / SCANNER ENGINE (ETAPA 1) ====================
+      const DOCS_DB_NAME = 'meu_ponto_docs_db';
+      const DOCS_STORE = 'docs';
+      const SCAN_SIZE = { a4: [1654, 2339], a5: [1165, 1654], card: [1348, 850] };
+      const DOC_BASE_CATS = ['Pessoais', 'Holerites', 'Saúde', 'Casa', 'Contas', 'Banco', 'Outros'];
+      const DOC_MODE_NAMES = { a4: 'Folha A4', a5: 'Folha A5', card: 'Cartão' };
+      const TRASH_DAYS_MS = 30 * 864e5;
+
+      let scanMode = 'a4';
+      let scanDocsSession = { a4: [], a5: [], card: [] };
+      let scanSesId = {};
+      let scanSides = 2;
+      let scanQueue = [];
+      let scanSlot = null;
+      let scanSrc = null;
+      let scanPts = [];
+      let scanFilter = 'magic';
+      let scanStream = null;
+      let scanCamId = 0;
+      let scanBox = null;
+      let scanFromCam = false;
+      let scanBusy = false;
+      let scanScale = 1;
+      let scanDrag = -1;
+
+      let docAll = [];
+      let docActiveCat = 'Todos';
+      let docViewerRec = null;
+      let docViewerPageIdx = 0;
+      let docViewerUrl = null;
+      let docThumbUrls = [];
+      let memoryDocsFallback = [];
+
+      function openDocsDB() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error('No IDB'));
+          const req = indexedDB.open(DOCS_DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains(DOCS_STORE)) {
+              req.result.createObjectStore(DOCS_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function docsTx(modeStr, fn) {
+        try {
+          const db = await openDocsDB();
+          return await new Promise((res, rej) => {
+            const t = db.transaction(DOCS_STORE, modeStr);
+            const r = fn(t.objectStore(DOCS_STORE));
+            t.oncomplete = () => res(r.result);
+            t.onerror = t.onabort = () => rej(t.error);
+          });
+        } catch (e) {
+          if (modeStr === 'readonly') return memoryDocsFallback;
+          return null;
+        }
+      }
+
+      function mkCanvas(w, h) {
+        return Object.assign(document.createElement('canvas'), { width: w, height: h });
+      }
+
+      function docStamp() {
+        return new Date().toLocaleString('sv').replace(/\D/g, '');
+      }
+
+      function docDateBR(s) {
+        return `${s.slice(6, 8)}/${s.slice(4, 6)}/${s.slice(0, 4)}`;
+      }
+
+      function docNameOf(r) {
+        return r.name || `${DOC_MODE_NAMES[r.mode] || 'Doc'} ${docDateBR(r.session)}`;
+      }
+
+      function docDaysTo(v) {
+        const [a, m, d] = v.split('-').map(Number);
+        const h = new Date();
+        return Math.round((Date.UTC(a, m - 1, d) - Date.UTC(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5);
+      }
+
+      function docValText(v) {
+        const d = docDaysTo(v);
+        const br = v.split('-').reverse().join('/');
+        return d < 0 ? `Vencido em ${br}` : d === 0 ? 'Vence hoje' : d <= 30 ? `Vence em ${d} dia(s) (${br})` : `Válido até ${br}`;
+      }
+
+      function openDocsHub() {
+        document.getElementById('view-home').classList.add('hidden');
+        document.getElementById('view-company').classList.add('hidden');
+        document.getElementById('view-general-report').classList.add('hidden');
+        document.getElementById('view-finance-hub').classList.add('hidden');
+        document.getElementById('view-docs-hub').classList.remove('hidden');
+        document.getElementById('view-docs-hub').classList.add('flex');
+        loadAndRenderDocs();
+      }
+
+      async function loadAndRenderDocs() {
+        try {
+          const all = await docsTx('readonly', s => s.getAll());
+          docAll = Array.isArray(all) ? all : memoryDocsFallback;
+        } catch (e) {
+          docAll = memoryDocsFallback;
+        }
+        docAll.sort((a, b) => (b.session || '').localeCompare(a.session || ''));
+        renderDocsHub();
+      }
+
+      function renderDocsHub() {
+        const cats = ['Todos', '★ Favoritos', ...DOC_BASE_CATS, 'Lixeira'];
+        if (!cats.includes(docActiveCat)) docActiveCat = 'Todos';
+        document.getElementById('doc-category-chips').innerHTML = cats.map(c => `
+          <button type="button" data-doc-cat="${c}" class="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition ${c === docActiveCat ? 'bg-indigo-600 text-white accent-bg' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}">${c}</button>
+        `).join('');
+
+        // Validity alerts
+        const expiring = docAll.filter(r => !r.del && r.val && docDaysTo(r.val) <= 30).sort((a, b) => a.val.localeCompare(b.val));
+        const vencBanner = document.getElementById('doc-venc-banner');
+        if (expiring.length > 0) {
+          vencBanner.classList.remove('hidden');
+          document.getElementById('doc-venc-list').innerHTML = expiring.map(r => `
+            <button type="button" data-open-doc="${r.id}" class="block w-full text-left font-semibold text-rose-700 hover:underline">${docNameOf(r)}: ${docValText(r.val)}</button>
+          `).join('');
+        } else {
+          vencBanner.classList.add('hidden');
+        }
+
+        const q = (document.getElementById('doc-search-input').value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const isTrash = docActiveCat === 'Lixeira';
+        const filtered = docAll.filter(r => {
+          if (Boolean(r.del) !== isTrash) return false;
+          if (!isTrash && docActiveCat !== 'Todos') {
+            if (docActiveCat === '★ Favoritos' && !r.fav) return false;
+            if (docActiveCat !== '★ Favoritos' && (r.cat || 'Outros') !== docActiveCat) return false;
+          }
+          const nm = docNameOf(r).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+          return nm.includes(q);
+        });
+        filtered.sort((a, b) => isTrash ? (b.del - a.del) : ((b.fav ? 1 : 0) - (a.fav ? 1 : 0)));
+
+        docThumbUrls.forEach(u => URL.revokeObjectURL(u));
+        docThumbUrls = [];
+        const grid = document.getElementById('doc-cards-grid');
+
+        if (filtered.length === 0) {
+          grid.innerHTML = `<div class="col-span-2 text-center py-10 px-4 bg-white rounded-2xl border border-slate-200 text-xs text-slate-500">${isTrash ? 'A lixeira está vazia.' : 'Nenhum documento aqui ainda. Toque no botão da câmera para digitalizar.'}</div>`;
+          lucide.createIcons();
+          return;
+        }
+
+        grid.innerHTML = filtered.map(r => {
+          const firstBlob = (r.pages || []).find(Boolean);
+          const thumbUrl = firstBlob ? URL.createObjectURL(firstBlob) : '';
+          if (thumbUrl) docThumbUrls.push(thumbUrl);
+          const valWarn = !isTrash && r.val && docDaysTo(r.val) <= 30;
+          const pageCount = (r.pages || []).filter(Boolean).length;
+
+          return `<div class="bg-white rounded-2xl border border-slate-200 p-2.5 flex flex-col gap-2 shadow-xs hover:shadow-md transition relative">
+            <button type="button" data-open-doc="${r.id}" class="w-full text-left space-y-2">
+              <div class="aspect-[4/3] w-full rounded-xl bg-slate-100 overflow-hidden border border-slate-200 flex items-center justify-center">
+                ${thumbUrl ? `<img src="${thumbUrl}" alt="${docNameOf(r)}" class="w-full h-full object-cover" />` : '<i data-lucide="file-text" class="w-6 h-6 text-slate-400"></i>'}
+              </div>
+              <div>
+                <p class="font-bold text-slate-900 text-xs truncate">${docNameOf(r)}</p>
+                <p class="text-[10px] text-slate-500">${r.cat || 'Outros'} · ${pageCount} pág.</p>
+                ${valWarn ? `<p class="text-[10px] font-bold text-rose-600 mt-0.5">${docValText(r.val)}</p>` : ''}
+              </div>
+            </button>
+            ${isTrash
+              ? `<div class="grid grid-cols-2 gap-1 pt-1 border-t border-slate-100">
+                  <button type="button" data-doc-restore="${r.id}" class="py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-[10px] font-bold">Restaurar</button>
+                  <button type="button" data-doc-purge="${r.id}" class="py-1.5 rounded-lg bg-rose-50 text-rose-600 text-[10px] font-bold">Apagar</button>
+                </div>`
+              : `<button type="button" data-doc-fav="${r.id}" class="absolute top-3.5 right-3.5 p-1.5 rounded-full bg-white/90 shadow ${r.fav ? 'text-amber-500' : 'text-slate-400'}" title="Favoritar">
+                  <i data-lucide="star" class="w-3.5 h-3.5"></i>
+                </button>`}
+          </div>`;
+        }).join('');
+        lucide.createIcons();
+      }
+
+      // Camera & Capture
+      function closeScanCamera() {
+        scanCamId++;
+        if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+        document.getElementById('modal-doc-camera').classList.add('hidden');
+      }
+
+      function layoutScanFrame() {
+        const v = document.getElementById('scan-video');
+        const W = v.videoWidth, H = v.videoHeight;
+        if (!W || !H) return;
+        const r = scanMode === 'card' ? 1.586 : 1 / 1.414;
+        const w = Math.min(W * 0.86, H * 0.84 * r);
+        const h = w / r;
+        scanBox = { x: (W - w) / 2, y: (H - h) / 2, w, h };
+        Object.assign(document.getElementById('scan-frame').style, {
+          width: (w / W * 100) + '%',
+          height: (h / H * 100) + '%'
+        });
+      }
+
+      async function openScanCamera(slotIdx) {
+        scanSlot = slotIdx;
+        closeScanCamera();
+        const id = scanCamId;
+        const v = document.getElementById('scan-video');
+        const isCard = scanMode === 'card';
+        document.getElementById('scan-cam-title').textContent = isCard ? `Fotografando: ${['Frente', 'Verso'][slotIdx]}` : `Fotografando: Folha ${slotIdx + 1}`;
+        document.getElementById('scan-cam-hint').textContent = isCard ? 'Encaixe o cartão deitado dentro da moldura.' : 'Encaixe a folha em pé dentro da moldura.';
+        document.getElementById('btn-scan-cam-close').textContent = !isCard && slotIdx > 0 ? 'Concluir' : 'Cancelar';
+        document.getElementById('btn-scan-shot').disabled = true;
+        document.getElementById('modal-doc-camera').classList.remove('hidden');
+
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('No camera API');
+          const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1920 } } });
+          if (id !== scanCamId) { s.getTracks().forEach(t => t.stop()); return; }
+          scanStream = s;
+          v.srcObject = s;
+          await v.play();
+          layoutScanFrame();
+          document.getElementById('btn-scan-shot').disabled = false;
+        } catch (e) {
+          if (id !== scanCamId) return;
+          closeScanCamera();
+          showToast('Câmera indisponível aqui. Selecione uma foto da galeria.', 'info');
+          document.getElementById('scan-file-cam-fallback').click();
+        }
+      }
+
+      function takeScanShot() {
+        const v = document.getElementById('scan-video');
+        layoutScanFrame();
+        if (!scanBox) return;
+        const mx = Math.min(scanBox.x, scanBox.w * 0.08);
+        const my = Math.min(scanBox.y, scanBox.h * 0.12);
+        const c = mkCanvas(Math.round(scanBox.w + 2 * mx), Math.round(scanBox.h + 2 * my));
+        c.getContext('2d').drawImage(v, scanBox.x - mx, scanBox.y - my, c.width, c.height, 0, 0, c.width, c.height);
+        const i = scanSlot;
+        closeScanCamera();
+        scanSlot = i;
+        scanFromCam = true;
+        scanSrc = c;
+        scanPts = [[mx, my], [mx + scanBox.w, my], [mx + scanBox.w, my + scanBox.h], [mx, my + scanBox.h]];
+        openScanEditor();
+      }
+
+      // Edge Detection (Otsu) + Magnifier + Homography + Filters
+      function scanInset() {
+        const w = scanSrc.width, h = scanSrc.height, a = w * 0.06, b = h * 0.06;
+        return [[a, b], [w - a, b], [w - a, h - b], [a, h - b]];
+      }
+
+      function detectScanEdges() {
+        const k = 300 / Math.max(scanSrc.width, scanSrc.height);
+        const w = Math.round(scanSrc.width * k), h = Math.round(scanSrc.height * k);
+        const c = mkCanvas(w, h), x = c.getContext('2d');
+        x.drawImage(scanSrc, 0, 0, w, h);
+        const d = x.getImageData(0, 0, w, h).data, g = new Uint8Array(w * h), hs = Array(256).fill(0);
+        let sum = 0;
+        const bd = [[], [], []];
+        for (let i = 0; i < g.length; i++) {
+          const a = i % w, y = (i / w) | 0;
+          if (a < 3 || y < 3 || a > w - 4 || y > h - 4) for (let j = 0; j < 3; j++) bd[j].push(d[i * 4 + j]);
+        }
+        const fundo = bd.map(v => v.sort((p, q) => p - q)[v.length >> 1]);
+        for (let i = 0; i < g.length; i++) {
+          g[i] = Math.min(255, Math.hypot(d[i * 4] - fundo[0], d[i * 4 + 1] - fundo[1], d[i * 4 + 2] - fundo[2]));
+          hs[g[i]]++; sum += g[i];
+        }
+        let n = 0, s = 0, best = 0, t = 128;
+        for (let v = 0; v < 256; v++) {
+          n += hs[v]; s += v * hs[v]; const m = g.length - n;
+          if (!n || !m) continue;
+          const q = n * m * (s / n - (sum - s) / m) ** 2;
+          if (q > best) { best = q; t = v; }
+        }
+        t = Math.min(t, 60);
+        const seen = new Uint8Array(w * h); let big = [];
+        for (let i = 0; i < g.length; i++) {
+          if (seen[i] || g[i] <= t) continue;
+          const st = [i], reg = []; seen[i] = 1;
+          while (st.length) {
+            const p = st.pop(); reg.push(p); const px = p % w;
+            for (const q of [px ? p - 1 : -1, px < w - 1 ? p + 1 : -1, p - w, p + w]) {
+              if (q >= 0 && q < g.length && !seen[q] && g[q] > t) { seen[q] = 1; st.push(q); }
+            }
+          }
+          if (reg.length > big.length) big = reg;
+        }
+        if (big.length < w * h * 0.12 || big.length > w * h * 0.96) return scanInset();
+        const fs = [(a, b) => -a - b, (a, b) => a - b, (a, b) => a + b, (a, b) => b - a];
+        return fs.map(f => {
+          let m = -1e9, r;
+          for (const p of big) { const a = p % w, b = (p / w) | 0, v = f(a, b); if (v > m) { m = v; r = [a / k, b / k]; } }
+          return r;
+        });
+      }
+
+      function drawScanCanvas() {
+        const cv = document.getElementById('scan-cv');
+        const maxW = Math.min(window.innerWidth - 32, 560), maxH = window.innerHeight * 0.54;
+        scanScale = Math.min(maxW / scanSrc.width, maxH / scanSrc.height);
+        cv.width = scanSrc.width * scanScale;
+        cv.height = scanSrc.height * scanScale;
+        const x = cv.getContext('2d');
+        x.drawImage(scanSrc, 0, 0, cv.width, cv.height);
+        x.strokeStyle = '#10b981'; x.lineWidth = 3; x.beginPath();
+        scanPts.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0] * scanScale, p[1] * scanScale));
+        x.closePath(); x.stroke();
+        for (const p of scanPts) {
+          x.beginPath(); x.arc(p[0] * scanScale, p[1] * scanScale, 11, 0, 7);
+          x.fillStyle = 'rgba(16,185,129,0.55)'; x.fill(); x.stroke();
+        }
+        document.querySelectorAll('#scan-filters [data-sf]').forEach(b => {
+          const act = b.dataset.sf === scanFilter;
+          b.classList.toggle('bg-indigo-600', act);
+          b.classList.toggle('bg-white/10', !act);
+        });
+        if (scanDrag >= 0) drawScanMagnifier(x, cv);
+      }
+
+      function drawScanMagnifier(x, cv) {
+        const [px, py] = scanPts[scanDrag];
+        const r = Math.min(72, cv.width * 0.22, cv.height * 0.3), z = scanScale * 3;
+        const cx = px * scanScale > cv.width / 2 ? r + 6 : cv.width - r - 6, cy = r + 6;
+        x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.clip();
+        x.fillStyle = '#000'; x.fillRect(cx - r, cy - r, r * 2, r * 2);
+        x.translate(cx, cy); x.scale(z, z); x.translate(-px, -py); x.drawImage(scanSrc, 0, 0);
+        x.strokeStyle = '#10b981'; x.lineWidth = 2 / z; x.beginPath();
+        for (const j of [(scanDrag + 3) % 4, (scanDrag + 1) % 4]) { x.moveTo(px, py); x.lineTo(...scanPts[j]); }
+        x.stroke(); x.restore();
+        x.strokeStyle = '#fff'; x.lineWidth = 4; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke();
+        x.strokeStyle = '#f43f5e'; x.lineWidth = 1.5; x.beginPath();
+        x.moveTo(cx - 14, cy); x.lineTo(cx + 14, cy); x.moveTo(cx, cy - 14); x.lineTo(cx, cy + 14); x.stroke();
+      }
+
+      function computeHomography(W, H, q) {
+        const A = [];
+        [[0, 0], [W, 0], [W, H], [0, H]].forEach(([u, v], i) => {
+          const [x, y] = q[i];
+          A.push([u, v, 1, 0, 0, 0, -u * x, -v * x, x], [0, 0, 0, u, v, 1, -u * y, -v * y, y]);
+        });
+        for (let c = 0; c < 8; c++) {
+          let m = c;
+          for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[m][c])) m = r;
+          [A[c], A[m]] = [A[m], A[c]];
+          for (let r = 0; r < 8; r++) if (r !== c) {
+            const f = A[r][c] / A[c][c];
+            for (let j = c; j < 9; j++) A[r][j] -= f * A[c][j];
+          }
+        }
+        return A.map((r, i) => r[8] / r[i]);
+      }
+
+      function warpScanDocument() {
+        const L = (a, b) => Math.hypot(scanPts[a][0] - scanPts[b][0], scanPts[a][1] - scanPts[b][1]);
+        let [W, H] = SCAN_SIZE[scanMode];
+        const wide = L(0, 1) + L(3, 2) > L(0, 3) + L(1, 2);
+        if (wide !== W > H) [W, H] = [H, W];
+        const h = computeHomography(W, H, scanPts), sw = scanSrc.width, sh = scanSrc.height;
+        const s = scanSrc.getContext('2d').getImageData(0, 0, sw, sh).data;
+        const c = mkCanvas(W, H), x = c.getContext('2d'), o = x.createImageData(W, H);
+        for (let v = 0, i = 0; v < H; v++) for (let u = 0; u < W; u++, i += 4) {
+          const z = h[6] * u + h[7] * v + 1;
+          const X = Math.max(0, Math.min(sw - 1.001, (h[0] * u + h[1] * v + h[2]) / z));
+          const Y = Math.max(0, Math.min(sh - 1.001, (h[3] * u + h[4] * v + h[5]) / z));
+          const x0 = X | 0, y0 = Y | 0, a = X - x0, b = Y - y0, p = (y0 * sw + x0) * 4, q = p + sw * 4;
+          for (let k = 0; k < 3; k++) o.data[i + k] = (s[p + k] * (1 - a) + s[p + 4 + k] * a) * (1 - b) + (s[q + k] * (1 - a) + s[q + 4 + k] * a) * b;
+          o.data[i + 3] = 255;
+        }
+        if (scanFilter === 'beauty') beautifyScan(o);
+        else if (scanFilter !== 'orig') enhanceScan(o);
+        x.putImageData(o, 0, 0);
+        return c;
+      }
+
+      function enhanceScan(o) {
+        const { width: W, height: H, data: d } = o;
+        const sm = mkCanvas(48, 64), sx = sm.getContext('2d'), tmp = mkCanvas(W, H);
+        tmp.getContext('2d').putImageData(o, 0, 0);
+        sx.drawImage(tmp, 0, 0, 48, 64);
+        const a = sx.getImageData(0, 0, 48, 64), copy = a.data.slice();
+        for (let y = 0; y < 64; y++) for (let x = 0; x < 48; x++) {
+          let m = 0;
+          for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
+            const p = (Math.max(0, Math.min(63, y + j)) * 48 + Math.max(0, Math.min(47, x + i))) * 4;
+            m = Math.max(m, (copy[p] * 3 + copy[p + 1] * 6 + copy[p + 2]) / 10);
+          }
+          const p = (y * 48 + x) * 4; a.data[p] = a.data[p + 1] = a.data[p + 2] = m;
+        }
+        sx.putImageData(a, 0, 0);
+        const bg = mkCanvas(W, H), bx = bg.getContext('2d');
+        bx.drawImage(sm, 0, 0, W, H);
+        const l = bx.getImageData(0, 0, W, H).data;
+        for (let i = 0; i < d.length; i += 4) {
+          const gain = scanMode === 'card' ? 1 : 255 / Math.max(60, l[i]);
+          for (let k = 0; k < 3; k++) d[i + k] = (d[i + k] * gain - 128) * 1.18 + 132;
+          if (scanFilter !== 'magic') {
+            let g = (d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10;
+            if (scanFilter === 'bw') g = g > 165 ? 255 : 0;
+            d[i] = d[i + 1] = d[i + 2] = g;
+          }
+        }
+      }
+
+      function beautifyScan(o) {
+        const { width: W, height: H, data: d } = o, hs = Array(256).fill(0);
+        const lum = i => (d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10;
+        for (let i = 0; i < d.length; i += 4) hs[lum(i) | 0]++;
+        const pct = f => { let n = 0, v = 0; while (v < 255 && (n += hs[v]) < W * H * f) v++; return v; };
+        const lo = Math.min(pct(0.01), 70), hi = Math.max(pct(0.97), 180);
+        for (let i = 0; i < d.length; i += 4) {
+          for (let k = 0; k < 3; k++) d[i + k] = (d[i + k] - lo) * 255 / (hi - lo);
+          const g = lum(i);
+          for (let k = 0; k < 3; k++) d[i + k] = g + (d[i + k] - g) * 1.12;
+        }
+      }
+
+      function checkScanSharpness() {
+        const xs = scanPts.map(p => p[0]), ys = scanPts.map(p => p[1]);
+        const x0 = Math.max(0, Math.min(...xs)), y0 = Math.max(0, Math.min(...ys));
+        const bw = Math.min(scanSrc.width, Math.max(...xs)) - x0, bh = Math.min(scanSrc.height, Math.max(...ys)) - y0;
+        if (bw < 20 || bh < 20) { document.getElementById('scan-blur-alert').classList.add('hidden'); return; }
+        const k = Math.min(1, 1200 / Math.max(bw, bh));
+        const w = Math.max(3, Math.round(bw * k)), h = Math.max(3, Math.round(bh * k)), c = mkCanvas(w, h);
+        c.getContext('2d').drawImage(scanSrc, x0, y0, bw, bh, 0, 0, w, h);
+        const d = c.getContext('2d').getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
+        for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10;
+        const tons = Array.from(g).sort((a, b) => a - b);
+        const contraste = tons[(tons.length * 0.995) | 0] - tons[(tons.length * 0.005) | 0];
+        let blurry = false;
+        if (contraste >= 40) {
+          const mx = Math.round(w * 0.04) + 9, my = Math.round(h * 0.04) + 9;
+          const dir = s => {
+            const v = [];
+            for (let y = my; y < h - my; y++) for (let a = mx; a < w - mx; a++) {
+              const i = y * w + a, df = Math.abs(g[i + s] - g[i]);
+              if (df < contraste * 0.04 || df < Math.abs(g[i] - g[i - s]) || df < Math.abs(g[i + 2 * s] - g[i + s])) continue;
+              let lo = 255, hi = 0;
+              for (let kk = -8; kk <= 8; kk++) { const q = g[i + kk * s]; if (q < lo) lo = q; if (q > hi) hi = q; }
+              if (hi - lo > contraste * 0.2) v.push(df / (hi - lo));
+            }
+            if (v.length < 60) return null;
+            v.sort((a, b) => a - b);
+            return v[(v.length * 0.75) | 0];
+          };
+          const res = [dir(1), dir(w)].filter(n => n !== null);
+          if (res.length && Math.min(...res) < 0.45) blurry = true;
+        }
+        document.getElementById('scan-blur-alert').classList.toggle('hidden', !blurry);
+        document.getElementById('btn-scan-retake').classList.toggle('hidden', !scanFromCam);
+      }
+
+      function openScanEditor() {
+        document.getElementById('modal-doc-edit').classList.remove('hidden');
+        document.getElementById('btn-scan-more').classList.toggle('hidden', !(scanMode !== 'card' && scanFromCam));
+        document.getElementById('btn-scan-save').textContent = scanMode !== 'card' ? (scanQueue.length ? 'Salvar e continuar' : 'Concluir') : 'Salvar digitalização';
+        drawScanCanvas();
+        checkScanSharpness();
+      }
+
+      async function nextScanInQueue() {
+        const f = scanQueue.shift();
+        if (!f) {
+          scanSlot = null;
+          document.getElementById('modal-doc-edit').classList.add('hidden');
+          loadAndRenderDocs();
+          return;
+        }
+        const img = new Image(), u = URL.createObjectURL(f);
+        img.src = u;
+        try { await img.decode(); } catch (e) { URL.revokeObjectURL(u); showToast('Use uma imagem JPG ou PNG.', 'error'); return nextScanInQueue(); }
+        const k = Math.min(1, 2800 / Math.max(img.width, img.height));
+        scanSrc = mkCanvas(Math.round(img.width * k), Math.round(img.height * k));
+        scanSrc.getContext('2d').drawImage(img, 0, 0, scanSrc.width, scanSrc.height);
+        URL.revokeObjectURL(u);
+        scanFromCam = false;
+        scanPts = detectScanEdges();
+        openScanEditor();
+      }
+
+      async function persistScanSession() {
+        const m = scanMode, L = scanDocsSession[m];
+        scanSesId[m] = scanSesId[m] || docStamp();
+        const session = scanSesId[m], id = `${m}_${session}`;
+        const pages = Array.from(L, p => p ? p.blob : null);
+        const old = docAll.find(x => x.id === id);
+        if (pages.some(Boolean)) {
+          const rec = { ...old, id, mode: m, session, pages, texto: old ? (old.texto || '') : '' };
+          memoryDocsFallback = [...memoryDocsFallback.filter(x => x.id !== id), rec];
+          await docsTx('readwrite', s => s.put(rec));
+        } else if (old) {
+          const rec = { ...old, del: Date.now() };
+          memoryDocsFallback = [...memoryDocsFallback.filter(x => x.id !== id), rec];
+          await docsTx('readwrite', s => s.put(rec));
+          delete scanSesId[m];
+        }
+      }
+
+      async function commitScan(more) {
+        if (scanBusy) return;
+        scanBusy = true;
+        document.getElementById('btn-scan-save').textContent = 'Processando...';
+        await new Promise(r => setTimeout(r, 40));
+        try {
+          const warped = warpScanDocument();
+          const blob = await new Promise(r => warped.toBlob(r, 'image/jpeg', 0.92));
+          const item = { blob, url: URL.createObjectURL(blob) };
+          const L = scanDocsSession[scanMode];
+          if (scanMode === 'card') {
+            const idx = scanSlot !== null ? scanSlot : (scanSides === 2 && L[0] ? 1 : 0);
+            if (L[idx]) URL.revokeObjectURL(L[idx].url);
+            L[idx] = item;
+            scanSlot = null;
+          } else {
+            L.push(item);
+          }
+          await persistScanSession();
+          const again = scanFromCam && (scanMode === 'card' ? (scanSides === 2 && L[0] && !L[1]) : more === true);
+          scanFromCam = false;
+          await nextScanInQueue();
+          if (again) openScanCamera(scanMode === 'card' ? 1 : L.length);
+          else showToast('Documento digitalizado!', 'success');
+        } catch (e) {
+          showToast('Ajuste os cantos e tente novamente.', 'error');
+        }
+        scanBusy = false;
+      }
+
+      // Native PDF Generator (for Document Viewer & Card A4 Sheet)
+      async function makeNativePdf(pgs) {
+        const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+        const add = v => { const b = typeof v === 'string' ? enc.encode(v) : v; parts.push(b); len += b.length; };
+        const obj = (n, ...v) => { offs[n] = len; add(n + ' 0 obj\n'); v.forEach(add); add('\nendobj\n'); };
+        add('%PDF-1.4\n');
+        obj(1, '<</Type/Catalog/Pages 2 0 R>>');
+        obj(2, `<</Type/Pages/Kids[${pgs.map((p, i) => (3 + i * 3) + ' 0 R').join(' ')}]/Count ${pgs.length}>>`);
+        for (let i = 0; i < pgs.length; i++) {
+          const p = pgs[i], n = 3 + i * 3, jpg = new Uint8Array(await p.blob.arrayBuffer());
+          const draw = `q ${p.pw} 0 0 ${p.ph} 0 0 cm /I Do Q`;
+          obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${p.pw} ${p.ph}]/Resources<</XObject<</I ${n + 1} 0 R>>>>/Contents ${n + 2} 0 R>>`);
+          obj(n + 1, `<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n`, jpg, '\nendstream');
+          obj(n + 2, `<</Length ${draw.length}>>\nstream\n${draw}\nendstream`);
+        }
+        const start = len, total = offs.length;
+        add(`xref\n0 ${total}\n0000000000 65535 f \n` + offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<</Size ${total}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
+        return new Blob(parts, { type: 'application/pdf' });
+      }
+
+      async function buildCardA4Sheet(blobs) {
+        const px = mm => mm * 300 / 25.4, c = mkCanvas(2480, 3508), x = c.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        const im = await Promise.all(blobs.map(b => createImageBitmap(b)));
+        const sizes = im.map(i => i.width >= i.height ? [px(85.6), px(54)] : [px(54), px(85.6)]);
+        const gap = px(18);
+        let y = (c.height - sizes.reduce((a, s) => a + s[1], 0) - gap * (im.length - 1)) / 2;
+        im.forEach((img, n) => {
+          const [w, h] = sizes[n], left = (c.width - w) / 2, r = px(3.18);
+          x.save(); x.beginPath(); x.moveTo(left + r, y); x.arcTo(left + w, y, left + w, y + h, r);
+          x.arcTo(left + w, y + h, left, y + h, r); x.arcTo(left, y + h, left, y, r); x.arcTo(left, y, left + w, y, r);
+          x.closePath(); x.clip(); x.drawImage(img, left, y, w, h); x.restore();
+          x.strokeStyle = '#bbb'; x.lineWidth = 2; x.stroke();
+          y += h + gap;
+        });
+        return c;
+      }
+
+      async function exportDocPdf(rec) {
+        const blobs = (rec.pages || []).filter(Boolean);
+        if (!blobs.length) return;
+        let pdfBlob;
+        if (rec.mode === 'card') {
+          const c = await buildCardA4Sheet(blobs.slice(0, 2));
+          const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+          pdfBlob = await makeNativePdf([{ blob: b, w: c.width, h: c.height, pw: 595.28, ph: 841.89 }]);
+        } else {
+          const pgs = [];
+          for (const blob of blobs) {
+            const img = await createImageBitmap(blob);
+            let [pw, ph] = rec.mode === 'a5' ? [419.53, 595.28] : [595.28, 841.89];
+            if (img.width > img.height) [pw, ph] = [ph, pw];
+            pgs.push({ blob, w: img.width, h: img.height, pw, ph });
+            img.close();
+          }
+          pdfBlob = await makeNativePdf(pgs);
+        }
+        const url = URL.createObjectURL(pdfBlob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `${docNameOf(rec).replace(/[^a-zA-Z0-9_-]+/g, '_')}.pdf`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        showToast('PDF baixado!', 'success');
+      }
+
+      // Viewer & Manage Pages
+      function openDocViewer(rec) {
+        docViewerRec = rec;
+        docViewerPageIdx = 0;
+        document.getElementById('doc-viewer-title').textContent = docNameOf(rec);
+        document.getElementById('btn-doc-viewer-fav').classList.toggle('text-amber-400', Boolean(rec.fav));
+        document.getElementById('modal-doc-viewer').classList.remove('hidden');
+        renderDocViewerPage();
+      }
+
+      function renderDocViewerPage() {
+        const pages = (docViewerRec.pages || []).filter(Boolean);
+        if (docViewerUrl) URL.revokeObjectURL(docViewerUrl);
+        if (!pages.length) return;
+        docViewerUrl = URL.createObjectURL(pages[docViewerPageIdx]);
+        document.getElementById('doc-viewer-img').src = docViewerUrl;
+        document.getElementById('doc-viewer-nav').classList.toggle('hidden', pages.length < 2);
+        document.getElementById('doc-viewer-page-num').textContent = `${docViewerPageIdx + 1} de ${pages.length}`;
+        document.getElementById('btn-doc-v-prev').disabled = docViewerPageIdx === 0;
+        document.getElementById('btn-doc-v-next').disabled = docViewerPageIdx === pages.length - 1;
+        lucide.createIcons();
+      }
+
+      function renderDocManageModal() {
+        const isCard = scanMode === 'card';
+        const L = scanDocsSession[scanMode];
+        document.getElementById('doc-card-sides-row').classList.toggle('hidden', !isCard);
+        document.getElementById('doc-card-extra-actions').classList.toggle('hidden', !(isCard && scanSides === 2 && L[0] && L[1]));
+        const n = isCard ? scanSides : L.length;
+        const grid = document.getElementById('doc-manage-pages-grid');
+        grid.innerHTML = '';
+        for (let i = 0; i < n; i++) {
+          const item = L[i];
+          const label = isCard ? ['Frente', 'Verso'][i] : `Folha ${i + 1}`;
+          const card = document.createElement('div');
+          card.className = 'bg-slate-50 border border-slate-200 rounded-2xl p-2.5 flex flex-col gap-2';
+          card.innerHTML = `<p class="font-bold text-xs text-slate-800">${label}</p>` +
+            (item
+              ? `<img src="${item.url}" class="w-full h-36 object-contain rounded-xl bg-white" /><button type="button" data-del-scan-page="${i}" class="py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-semibold">Remover</button>`
+              : `<button type="button" data-scan-slot="${i}" class="py-8 rounded-xl border border-dashed border-slate-300 text-indigo-600 text-xs font-semibold">+ Escanear</button>`);
+          grid.appendChild(card);
+        }
+      }
+
+      // Wire up Document & Scanner listeners
+      document.getElementById('btn-nav-docs').addEventListener('click', openDocsHub);
+      document.getElementById('btn-fin-nav-docs').addEventListener('click', openDocsHub);
+      document.getElementById('btn-docs-nav-ponto').addEventListener('click', () => {
+        document.getElementById('view-docs-hub').classList.add('hidden');
+        document.getElementById('view-home').classList.remove('hidden');
+        renderHome();
+      });
+      document.getElementById('btn-docs-nav-financas').addEventListener('click', openFinanceHub);
+      document.getElementById('btn-docs-nav-docs').addEventListener('click', openDocsHub);
+      document.getElementById('btn-docs-open-drawer').addEventListener('click', openDrawer);
+      document.getElementById('drawer-go-docs').addEventListener('click', () => { closeDrawer(); openDocsHub(); });
+
+      document.getElementById('btn-scan-menu-top').addEventListener('click', () => document.getElementById('modal-doc-mode').classList.remove('hidden'));
+      document.getElementById('btn-doc-fab-scan').addEventListener('click', () => document.getElementById('modal-doc-mode').classList.remove('hidden'));
+      document.getElementById('btn-doc-quick-gallery').addEventListener('click', () => {
+        scanMode = 'a4'; scanFilter = 'magic'; scanDocsSession.a4 = []; delete scanSesId.a4; scanSlot = null;
+        document.getElementById('scan-file-gallery').click();
+      });
+      document.getElementById('doc-search-input').addEventListener('input', renderDocsHub);
+
+      document.querySelectorAll('[data-start-scan]').forEach(b => {
+        b.addEventListener('click', () => {
+          closeModal('modal-doc-mode');
+          scanMode = b.dataset.startScan;
+          scanFilter = scanMode === 'card' ? 'beauty' : 'magic';
+          scanDocsSession[scanMode] = []; delete scanSesId[scanMode];
+          openScanCamera(0);
+        });
+      });
+
+      document.querySelectorAll('[data-start-gallery]').forEach(b => {
+        b.addEventListener('click', () => {
+          closeModal('modal-doc-mode');
+          scanMode = b.dataset.startGallery;
+          scanFilter = scanMode === 'card' ? 'beauty' : 'magic';
+          scanDocsSession[scanMode] = []; delete scanSesId[scanMode];
+          scanSlot = null;
+          document.getElementById('scan-file-gallery').click();
+        });
+      });
+
+      ['scan-file-gallery', 'scan-file-cam-fallback'].forEach(fid => {
+        document.getElementById(fid).addEventListener('change', (e) => {
+          scanQueue = [...e.target.files];
+          if (scanMode === 'card') scanQueue = scanQueue.slice(0, scanSlot !== null ? 1 : scanSides);
+          e.target.value = '';
+          if (scanQueue.length) nextScanInQueue();
+        });
+      });
+
+      document.getElementById('btn-scan-cam-close').addEventListener('click', () => { closeScanCamera(); loadAndRenderDocs(); });
+      document.getElementById('btn-scan-shot').addEventListener('click', takeScanShot);
+      document.getElementById('btn-scan-retake').addEventListener('click', () => {
+        document.getElementById('modal-doc-edit').classList.add('hidden');
+        openScanCamera(scanMode === 'card' ? scanSlot : scanDocsSession[scanMode].length);
+      });
+      document.getElementById('btn-scan-rot').addEventListener('click', () => {
+        const c = mkCanvas(scanSrc.height, scanSrc.width), x = c.getContext('2d'), h = scanSrc.height;
+        x.translate(h, 0); x.rotate(Math.PI / 2); x.drawImage(scanSrc, 0, 0);
+        const p = scanPts.map(([a, b]) => [h - b, a]);
+        scanPts = [p[3], p[0], p[1], p[2]]; scanSrc = c; drawScanCanvas();
+      });
+      document.getElementById('btn-scan-auto').addEventListener('click', () => { scanPts = detectScanEdges(); drawScanCanvas(); });
+      document.getElementById('btn-scan-full').addEventListener('click', () => { scanPts = [[0, 0], [scanSrc.width, 0], [scanSrc.width, scanSrc.height], [0, scanSrc.height]]; drawScanCanvas(); });
+      document.querySelectorAll('#scan-filters [data-sf]').forEach(b => {
+        b.addEventListener('click', () => { scanFilter = b.dataset.sf; drawScanCanvas(); });
+      });
+      document.getElementById('btn-scan-cancel').addEventListener('click', nextScanInQueue);
+      document.getElementById('btn-scan-save').addEventListener('click', () => commitScan(false));
+      document.getElementById('btn-scan-more').addEventListener('click', () => commitScan(true));
+
+      const scanCv = document.getElementById('scan-cv');
+      const getScanPos = e => { const r = scanCv.getBoundingClientRect(); return [(e.clientX - r.left) * scanCv.width / r.width / scanScale, (e.clientY - r.top) * scanCv.height / r.height / scanScale]; };
+      scanCv.addEventListener('pointerdown', e => {
+        const p = getScanPos(e), ds = scanPts.map(q => Math.hypot(q[0] - p[0], q[1] - p[1])), m = Math.min(...ds);
+        if (m < 45 / scanScale) { scanDrag = ds.indexOf(m); scanCv.setPointerCapture(e.pointerId); drawScanCanvas(); }
+      });
+      scanCv.addEventListener('pointermove', e => {
+        if (scanDrag < 0) return;
+        const p = getScanPos(e);
+        scanPts[scanDrag] = [Math.max(0, Math.min(scanSrc.width, p[0])), Math.max(0, Math.min(scanSrc.height, p[1]))];
+        drawScanCanvas();
+      });
+      scanCv.addEventListener('pointerup', () => { if (scanDrag >= 0) { scanDrag = -1; drawScanCanvas(); } });
+      scanCv.addEventListener('pointercancel', () => { if (scanDrag >= 0) { scanDrag = -1; drawScanCanvas(); } });
+
+      // Viewer & Metadata listeners
+      document.getElementById('btn-doc-viewer-close').addEventListener('click', () => { document.getElementById('modal-doc-viewer').classList.add('hidden'); loadAndRenderDocs(); });
+      document.getElementById('btn-doc-v-prev').addEventListener('click', () => { if (docViewerPageIdx > 0) { docViewerPageIdx--; renderDocViewerPage(); } });
+      document.getElementById('btn-doc-v-next').addEventListener('click', () => { docViewerPageIdx++; renderDocViewerPage(); });
+      document.getElementById('btn-doc-viewer-fav').addEventListener('click', async () => {
+        if (!docViewerRec) return;
+        docViewerRec.fav = !docViewerRec.fav;
+        await docsTx('readwrite', s => s.put(docViewerRec));
+        document.getElementById('btn-doc-viewer-fav').classList.toggle('text-amber-400', Boolean(docViewerRec.fav));
+      });
+      document.getElementById('btn-doc-v-pdf').addEventListener('click', () => { if (docViewerRec) exportDocPdf(docViewerRec); });
+      document.getElementById('btn-doc-v-edit').addEventListener('click', () => {
+        if (!docViewerRec) return;
+        document.getElementById('doc-meta-id').value = docViewerRec.id;
+        document.getElementById('doc-meta-name').value = docNameOf(docViewerRec);
+        document.getElementById('doc-meta-cat').value = docViewerRec.cat || 'Outros';
+        document.getElementById('doc-meta-val').value = docViewerRec.val || '';
+        document.getElementById('modal-doc-meta').classList.remove('hidden');
+      });
+      document.getElementById('form-doc-meta').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('doc-meta-id').value;
+        const r = docAll.find(x => x.id === id) || docViewerRec;
+        if (!r) return;
+        r.name = document.getElementById('doc-meta-name').value.trim();
+        r.cat = document.getElementById('doc-meta-cat').value;
+        r.val = document.getElementById('doc-meta-val').value;
+        await docsTx('readwrite', s => s.put(r));
+        if (docViewerRec && docViewerRec.id === r.id) document.getElementById('doc-viewer-title').textContent = docNameOf(r);
+        closeModal('modal-doc-meta');
+        loadAndRenderDocs();
+        showToast('Detalhes salvos!', 'success');
+      });
+
+      document.getElementById('btn-doc-v-pages').addEventListener('click', () => {
+        if (!docViewerRec) return;
+        scanMode = docViewerRec.mode || 'a4';
+        scanSesId[scanMode] = docViewerRec.session;
+        scanDocsSession[scanMode] = (docViewerRec.pages || []).map(b => b ? { blob: b, url: URL.createObjectURL(b) } : undefined);
+        if (scanMode === 'card') scanSides = docViewerRec.pages[1] ? 2 : 1;
+        document.getElementById('modal-doc-viewer').classList.add('hidden');
+        renderDocManageModal();
+        document.getElementById('modal-doc-manage').classList.remove('hidden');
+      });
+      document.getElementById('btn-doc-manage-done').addEventListener('click', () => { closeModal('modal-doc-manage'); loadAndRenderDocs(); });
+      document.getElementById('btn-manage-add-cam').addEventListener('click', () => { closeModal('modal-doc-manage'); openScanCamera(scanDocsSession[scanMode].length); });
+      document.getElementById('btn-manage-add-gal').addEventListener('click', () => { closeModal('modal-doc-manage'); scanSlot = null; document.getElementById('scan-file-gallery').click(); });
+      document.getElementById('btn-card-pdf-a4').addEventListener('click', () => {
+        const blobs = scanDocsSession.card.filter(Boolean).map(p => p.blob);
+        exportDocPdf({ mode: 'card', session: scanSesId.card || docStamp(), pages: blobs });
+      });
+      document.getElementById('btn-card-join-img').addEventListener('click', async () => {
+        const im = await Promise.all(scanDocsSession.card.filter(Boolean).map(async p => { const i = new Image(); i.src = p.url; await i.decode(); return i; }));
+        if (im.length < 2) return;
+        const W = Math.max(...im.map(i => i.width)), m = 60, c = mkCanvas(W + m * 2, im[0].height + im[1].height + m * 3), x = c.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        let y = m; for (const i of im) { x.drawImage(i, m + (W - i.width) / 2, y); y += i.height + m; }
+        const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+        const url = URL.createObjectURL(b), a = document.createElement('a');
+        a.href = url; a.download = 'cartao_frente_verso.jpg'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      });
+
+      document.getElementById('btn-doc-v-del').addEventListener('click', () => {
+        if (!docViewerRec) return;
+        openConfirm('Mover para lixeira', 'Você terá 30 dias para restaurar este documento.', async () => {
+          docViewerRec.del = Date.now();
+          await docsTx('readwrite', s => s.put(docViewerRec));
+          document.getElementById('modal-doc-viewer').classList.add('hidden');
+          loadAndRenderDocs();
+          showToast('Movido para a lixeira.');
+        });
+      });
+
+      // Link Document -> Ponto Company Payslips
+      document.getElementById('btn-doc-v-link-ponto').addEventListener('click', () => {
+        if (!docViewerRec || state.companies.length === 0) { showToast('Cadastre uma empresa no Ponto primeiro.', 'error'); return; }
+        document.getElementById('doc-link-company-sel').innerHTML = state.companies.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        document.getElementById('modal-doc-link-ponto').classList.remove('hidden');
+      });
+      document.getElementById('form-doc-link-ponto').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!docViewerRec) return;
+        const compId = document.getElementById('doc-link-company-sel').value;
+        const firstBlob = (docViewerRec.pages || []).find(Boolean);
+        if (!firstBlob) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          await savePayslipRecord({
+            id: `ps_${Date.now()}`,
+            companyId: compId,
+            name: `${docNameOf(docViewerRec)}.jpg`,
+            type: 'image/jpeg',
+            size: firstBlob.size,
+            dataUrl: reader.result,
+            createdAt: new Date().toISOString()
+          });
+          closeModal('modal-doc-link-ponto');
+          showToast('Holerite vinculado à empresa no Ponto!', 'success');
+        };
+        reader.readAsDataURL(firstBlob);
+      });
+
+      // Delegated clicks for Document Grid & Manage Modal
+      document.addEventListener('click', async (e) => {
+        const catBtn = e.target.closest('[data-doc-cat]');
+        if (catBtn) { docActiveCat = catBtn.dataset.docCat; renderDocsHub(); return; }
+        const openBtn = e.target.closest('[data-open-doc]');
+        if (openBtn) {
+          const rec = docAll.find(x => x.id === openBtn.dataset.openDoc);
+          if (rec) openDocViewer(rec);
+          return;
+        }
+        const favBtn = e.target.closest('[data-doc-fav]');
+        if (favBtn) {
+          const rec = docAll.find(x => x.id === favBtn.dataset.docFav);
+          if (rec) { rec.fav = !rec.fav; await docsTx('readwrite', s => s.put(rec)); renderDocsHub(); }
+          return;
+        }
+        const restBtn = e.target.closest('[data-doc-restore]');
+        if (restBtn) {
+          const rec = docAll.find(x => x.id === restBtn.dataset.docRestore);
+          if (rec) { delete rec.del; await docsTx('readwrite', s => s.put(rec)); loadAndRenderDocs(); showToast('Documento restaurado!', 'success'); }
+          return;
+        }
+        const purgeBtn = e.target.closest('[data-doc-purge]');
+        if (purgeBtn) {
+          const id = purgeBtn.dataset.docPurge;
+          openConfirm('Apagar permanentemente', 'Não será possível recuperar após apagar. Continuar?', async () => {
+            await docsTx('readwrite', s => s.delete(id));
+            loadAndRenderDocs();
+            showToast('Documento apagado.');
+          });
+          return;
+        }
+        const slotBtn = e.target.closest('[data-scan-slot]');
+        if (slotBtn) { closeModal('modal-doc-manage'); openScanCamera(Number(slotBtn.dataset.scanSlot)); return; }
+        const delPgBtn = e.target.closest('[data-del-scan-page]');
+        if (delPgBtn) {
+          const idx = Number(delPgBtn.dataset.delScanPage);
+          const L = scanDocsSession[scanMode];
+          if (L[idx]) URL.revokeObjectURL(L[idx].url);
+          if (scanMode === 'card') L[idx] = undefined; else L.splice(idx, 1);
+          await persistScanSession();
+          renderDocManageModal();
+        }
+      });
+
+      // Clean expired trash (> 30 days) on startup
+      (async () => {
+        try {
+          const all = await docsTx('readonly', s => s.getAll());
+          if (Array.isArray(all)) {
+            const expired = all.filter(r => r.del && Date.now() - r.del >= TRASH_DAYS_MS);
+            for (const r of expired) await docsTx('readwrite', s => s.delete(r.id));
+          }
+        } catch (e) {}
+      })();
 
       // Live Clock
       function updateClock() {
