@@ -5082,7 +5082,10 @@
         obj(2, `<</Type/Pages/Kids[${pgs.map((p, i) => (3 + i * 3) + ' 0 R').join(' ')}]/Count ${pgs.length}>>`);
         for (let i = 0; i < pgs.length; i++) {
           const p = pgs[i], n = 3 + i * 3, jpg = new Uint8Array(await p.blob.arrayBuffer());
-          const draw = `q ${p.pw} 0 0 ${p.ph} 0 0 cm /I Do Q`;
+          const kFit = Math.min(p.pw / p.w, p.ph / p.h);
+          const dw = (p.w * kFit).toFixed(2), dh = (p.h * kFit).toFixed(2);
+          const dx = ((p.pw - dw) / 2).toFixed(2), dy = ((p.ph - dh) / 2).toFixed(2);
+          const draw = `q ${dw} 0 0 ${dh} ${dx} ${dy} cm /I Do Q`;
           obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${p.pw} ${p.ph}]/Resources<</XObject<</I ${n + 1} 0 R>>>>/Contents ${n + 2} 0 R>>`);
           obj(n + 1, `<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n`, jpg, '\nendstream');
           obj(n + 2, `<</Length ${draw.length}>>\nstream\n${draw}\nendstream`);
@@ -5101,20 +5104,36 @@
         let y = (c.height - sizes.reduce((a, s) => a + s[1], 0) - gap * (im.length - 1)) / 2;
         im.forEach((img, n) => {
           const [w, h] = sizes[n], left = (c.width - w) / 2, r = px(3.18);
+          const k = Math.min(w / img.width, h / img.height);
+          const dw = img.width * k, dh = img.height * k;
+          const ox = left + (w - dw) / 2, oy = y + (h - dh) / 2;
           x.save(); x.beginPath(); x.moveTo(left + r, y); x.arcTo(left + w, y, left + w, y + h, r);
           x.arcTo(left + w, y + h, left, y + h, r); x.arcTo(left, y + h, left, y, r); x.arcTo(left, y, left + w, y, r);
-          x.closePath(); x.clip(); x.drawImage(img, left, y, w, h); x.restore();
+          x.closePath(); x.clip();
+          x.fillStyle = '#fff'; x.fillRect(left, y, w, h);
+          x.drawImage(img, ox, oy, dw, dh);
+          x.restore();
           x.strokeStyle = '#bbb'; x.lineWidth = 2; x.stroke();
+          // Marcas de corte externas (estilo cartão digitalizado em folha A4)
+          x.strokeStyle = '#666'; x.lineWidth = 2; x.beginPath();
+          const a = px(1.5), b = px(6);
+          for (const [cx, dx] of [[left, -1], [left + w, 1]]) {
+            for (const [cy, dy] of [[y, -1], [y + h, 1]]) {
+              x.moveTo(cx + dx * a, cy); x.lineTo(cx + dx * b, cy);
+              x.moveTo(cx, cy + dy * a); x.lineTo(cx, cy + dy * b);
+            }
+          }
+          x.stroke();
           y += h + gap;
         });
         return c;
       }
 
-      async function exportDocPdf(rec) {
+      async function exportDocPdf(rec, forceCardSheet = false) {
         const blobs = (rec.pages || []).filter(Boolean);
         if (!blobs.length) return;
         let pdfBlob;
-        if (rec.mode === 'card') {
+        if (rec.mode === 'card' || forceCardSheet) {
           const c = await buildCardA4Sheet(blobs.slice(0, 2));
           const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
           pdfBlob = await makeNativePdf([{ blob: b, w: c.width, h: c.height, pw: 595.28, ph: 841.89 }]);
@@ -5277,7 +5296,32 @@
         await docsTx('readwrite', s => s.put(docViewerRec));
         document.getElementById('btn-doc-viewer-fav').classList.toggle('text-amber-400', Boolean(docViewerRec.fav));
       });
-      document.getElementById('btn-doc-v-pdf').addEventListener('click', () => { if (docViewerRec) exportDocPdf(docViewerRec); });
+      document.getElementById('btn-doc-v-pdf').addEventListener('click', () => {
+        if (!docViewerRec) return;
+        const pages = (docViewerRec.pages || []).filter(Boolean);
+        if (docViewerRec.mode === 'card' && pages.length >= 2) {
+          openConfirm('PDF do Cartão (Folha Única A4)', 'Deseja incluir Frente e Verso na mesma folha A4? (Clique em Cancelar para gerar apenas a Frente)', () => {
+            exportDocPdf(docViewerRec, true);
+          });
+          // Change button labels temporarily or export front-only on secondary action:
+          document.getElementById('btn-confirm-cancel').textContent = 'Só Frente';
+          document.getElementById('btn-confirm-ok').textContent = 'Frente e Verso';
+          const cancelBtn = document.getElementById('btn-confirm-cancel');
+          const origCancel = () => {
+            document.getElementById('btn-confirm-cancel').textContent = 'Cancelar';
+            document.getElementById('btn-confirm-ok').textContent = 'Confirmar';
+            cancelBtn.removeEventListener('click', onFrontOnly);
+          };
+          const onFrontOnly = () => {
+            origCancel();
+            exportDocPdf({ ...docViewerRec, pages: [pages[0]] }, true);
+          };
+          cancelBtn.addEventListener('click', onFrontOnly, { once: true });
+          document.getElementById('btn-confirm-ok').addEventListener('click', origCancel, { once: true });
+          return;
+        }
+        exportDocPdf(docViewerRec);
+      });
       document.getElementById('btn-doc-v-edit').addEventListener('click', () => {
         if (!docViewerRec) return;
         document.getElementById('doc-meta-id').value = docViewerRec.id;
