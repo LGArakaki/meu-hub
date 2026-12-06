@@ -45,6 +45,7 @@
     html.dark-theme #modal-doc-sig > div,
     html.dark-theme #modal-doc-ocr > div,
     html.dark-theme #modal-pin-config > div,
+    html.dark-theme #modal-enc-pass > div,
     html.dark-theme #modal-pin-lock > div,
     html.dark-theme #modal-doc-link-ponto > div,
     html.dark-theme #modal-transaction > div,
@@ -1084,6 +1085,13 @@
           <label class="block text-xs font-semibold text-slate-600 mb-1">Observação</label>
           <input type="text" id="pay-note" placeholder="Ex.: Salário referente ao mês" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
         </div>
+        <div id="pay-sync-fin-box" class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 space-y-2 text-xs">
+          <label class="flex items-center gap-2 font-semibold text-indigo-800 cursor-pointer">
+            <input type="checkbox" id="pay-sync-fin" checked class="rounded text-indigo-600" />
+            <span>Lançar também na conta em Finanças</span>
+          </label>
+          <select id="pay-fin-account" class="w-full bg-white border border-indigo-200 rounded-lg px-2.5 py-1.5 text-xs"></select>
+        </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" data-close-modal="modal-payment" class="px-4 py-2 rounded-xl font-semibold text-slate-600 bg-slate-100">Cancelar</button>
           <button type="submit" class="px-5 py-2 rounded-xl font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Salvar</button>
@@ -1129,16 +1137,27 @@
         </div>
 
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Backup de Todas as Empresas</h4>
-          <p class="text-xs text-slate-500">Exporte um arquivo JSON com todas as empresas, fotos, registros e pagamentos, ou restaure um backup anterior.</p>
-          <div class="grid grid-cols-2 gap-2.5">
-            <button type="button" id="btn-export-backup" class="py-2.5 px-3 rounded-xl font-semibold text-xs bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center gap-1.5 transition">
-              <i data-lucide="download" class="w-3.5 h-3.5"></i>
-              <span>Fazer Backup</span>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Backup Completo (Ponto + Finanças + Docs)</h4>
+          <p class="text-[11px] text-slate-500">O backup criptografado (.mhbk) protege tudo com senha, incluindo holerites e documentos.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btn-export-enc-backup" class="py-2.5 px-3 rounded-xl font-semibold text-xs bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center gap-1.5 transition accent-bg">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+              <span>Backup Cifrado</span>
             </button>
-            <label for="input-restore-backup" class="py-2.5 px-3 rounded-xl font-semibold text-xs bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer transition">
-              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-              <span>Restaurar</span>
+            <label for="input-restore-enc-backup" class="py-2.5 px-3 rounded-xl font-semibold text-xs bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer transition">
+              <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+              <span>Restaurar (.mhbk)</span>
+            </label>
+            <input type="file" id="input-restore-enc-backup" accept=".mhbk,application/octet-stream" class="hidden" />
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/80">
+            <button type="button" id="btn-export-backup" class="py-2 px-2.5 rounded-xl font-semibold text-[11px] bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 flex items-center justify-center gap-1 transition">
+              <i data-lucide="download" class="w-3 h-3"></i>
+              <span>JSON Rápido</span>
+            </button>
+            <label for="input-restore-backup" class="py-2 px-2.5 rounded-xl font-semibold text-[11px] bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 flex items-center justify-center gap-1 cursor-pointer transition">
+              <i data-lucide="upload" class="w-3 h-3"></i>
+              <span>Restaurar JSON</span>
             </label>
             <input type="file" id="input-restore-backup" accept="application/json" class="hidden" />
           </div>
@@ -1733,6 +1752,27 @@
     </div>
   </div>
 
+  <!-- Modal: Encrypted Backup Password -->
+  <div id="modal-enc-pass" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-3.5 shadow-2xl text-sm">
+      <h3 id="enc-pass-title" class="font-bold text-slate-900 text-base">Criar Backup Criptografado</h3>
+      <p id="enc-pass-help" class="text-xs text-slate-500">Use 8 ou mais caracteres. Sem essa senha não é possível abrir o arquivo.</p>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Senha</label>
+        <input type="password" id="enc-pass-1" autocomplete="off" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+      </div>
+      <div id="enc-pass-2-wrap">
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Repita a senha</label>
+        <input type="password" id="enc-pass-2" autocomplete="off" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+      </div>
+      <p id="enc-pass-msg" class="text-xs font-semibold text-rose-600 min-h-[16px]"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-close-modal="modal-enc-pass" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs">Cancelar</button>
+        <button type="button" id="btn-enc-pass-ok" class="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs accent-bg">Continuar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Custom Confirmation (Replaces native confirm()) -->
   <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
@@ -1959,6 +1999,23 @@
         return minOfDay >= startMin || minOfDay < endMin;
       }
 
+      function buildRateSnapshot(comp) {
+        if (!comp) return null;
+        return {
+          hourlyRate: Number(comp.hourlyRate) || 0,
+          bonusPerHour: Number(comp.bonusPerHour) || 0,
+          overtimePct: Number(comp.overtimePct) || 0,
+          nightPct: Number(comp.nightPct) || 0,
+          satPct: Number(comp.satPct) || 0,
+          sunPct: Number(comp.sunPct) || 0,
+          normalHours: comp.normalHours !== undefined ? Number(comp.normalHours) : 8,
+          normalMins: comp.normalMins !== undefined ? Number(comp.normalMins) : 0,
+          nightStart: comp.nightStart || '22:00',
+          nightEnd: comp.nightEnd || '05:00',
+          stackRule: comp.stackRule || 'highest'
+        };
+      }
+
       function getNormalLimitMinutes(comp) {
         if (comp && comp.normalHours !== undefined) {
           return (Number(comp.normalHours) || 0) * 60 + (Number(comp.normalMins) || 0);
@@ -1966,7 +2023,8 @@
         return Math.round((Number(comp && comp.overtimeAfter) || 8) * 60);
       }
 
-      function calculateRecordMetrics(rec, comp) {
+      function calculateRecordMetrics(rec, baseComp) {
+        const comp = rec && rec.rateSnapshot ? { ...baseComp, ...rec.rateSnapshot } : baseComp;
         if (rec.dayType === 'off' || rec.dayType === 'absence') {
           return { netMin: 0, normalMin: 0, overtimeMin: 0, nightMin: 0, totalBreakMin: 0, basePay: 0, otExtraPay: 0, nightExtraPay: 0, weekendExtraPay: 0, gross: 0 };
         }
@@ -2881,6 +2939,7 @@
           end: toLocalInputValue(nextEnd),
           breakNormalMin: orig.breakNormalMin !== undefined ? orig.breakNormalMin : (orig.breakMin || 0),
           breakExtraMin: orig.breakExtraMin || 0,
+          rateSnapshot: orig.rateSnapshot || buildRateSnapshot(state.companies.find(c => c.id === orig.companyId)),
           note: orig.note || ''
         });
         logHistory(orig.companyId, 'Duplicação', `Duplicado para ${toLocalInputValue(nextStart).slice(0, 10)}`, null, state.records[state.records.length - 1].id);
@@ -3161,6 +3220,7 @@
           const id = delPayBtn.dataset.deletePayment;
           openConfirm('Excluir pagamento', 'Deseja remover este registro de pagamento?', () => {
             state.payments = state.payments.filter(p => p.id !== id);
+            if (state.finance && Array.isArray(state.finance.transactions)) { state.finance.transactions = state.finance.transactions.filter(t => t.linkedPaymentId !== id); }
             saveState();
             renderPaymentsTab();
             showToast('Pagamento removido.');
@@ -3473,6 +3533,7 @@
           openConfirm('Registrar saída', `Deseja encerrar o ponto em aberto na empresa ${comp.name}?`, () => {
             const snap = JSON.parse(JSON.stringify(activeRec));
             activeRec.end = nowStr;
+            if (!activeRec.rateSnapshot) activeRec.rateSnapshot = buildRateSnapshot(comp);
             const totalMin = Math.max(0, Math.round((new Date(nowStr) - new Date(activeRec.start)) / 60000));
             const bNorm = activeRec.breakNormalMin !== undefined ? activeRec.breakNormalMin : (activeRec.breakMin || 0);
             const normalSpan = getNormalLimitMinutes(comp) + bNorm;
@@ -3524,6 +3585,8 @@
           showToast('A saída não pode ser anterior à entrada.', 'error');
           return;
         }
+        const compObj = state.companies.find(c => c.id === activeCompanyId);
+        const existingRec = id ? state.records.find(r => r.id === id) : null;
         const payload = {
           id: id || `r_${Date.now()}`,
           companyId: activeCompanyId,
@@ -3533,6 +3596,7 @@
           end: endVal,
           breakNormalMin: dayType === 'worked' ? (Number(document.getElementById('rec-break-normal').value) || 0) : 0,
           breakExtraMin: dayType === 'worked' ? (Number(document.getElementById('rec-break-extra').value) || 0) : 0,
+          rateSnapshot: existingRec && existingRec.rateSnapshot ? existingRec.rateSnapshot : buildRateSnapshot(compObj),
           note: document.getElementById('rec-note').value.trim()
         };
         if (id) {
@@ -3575,18 +3639,44 @@
         document.getElementById('pay-date').value = new Date().toISOString().slice(0, 10);
         document.getElementById('pay-amount').value = '';
         document.getElementById('pay-note').value = '';
+        const accs = (state.finance && state.finance.accounts) ? state.finance.accounts : [];
+        const box = document.getElementById('pay-sync-fin-box');
+        const sel = document.getElementById('pay-fin-account');
+        if (accs.length > 0) {
+          box.classList.remove('hidden');
+          sel.innerHTML = accs.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+          document.getElementById('pay-sync-fin').checked = true;
+        } else {
+          box.classList.add('hidden');
+          document.getElementById('pay-sync-fin').checked = false;
+        }
         document.getElementById('modal-payment').classList.remove('hidden');
       });
 
       document.getElementById('form-payment').addEventListener('submit', (e) => {
         e.preventDefault();
-        state.payments.push({
-          id: `p_${Date.now()}`,
-          companyId: activeCompanyId,
-          date: document.getElementById('pay-date').value,
-          amount: Number(document.getElementById('pay-amount').value) || 0,
-          note: document.getElementById('pay-note').value.trim()
-        });
+        const payId = `p_${Date.now()}`;
+        const payDate = document.getElementById('pay-date').value;
+        const payAmt = Number(document.getElementById('pay-amount').value) || 0;
+        const payNote = document.getElementById('pay-note').value.trim();
+        state.payments.push({ id: payId, companyId: activeCompanyId, date: payDate, amount: payAmt, note: payNote });
+
+        if (document.getElementById('pay-sync-fin').checked) {
+          const accId = document.getElementById('pay-fin-account').value;
+          const comp = state.companies.find(c => c.id === activeCompanyId);
+          if (!state.finance) state.finance = { accounts: [], transactions: [], goals: [], investments: [] };
+          state.finance.transactions.push({
+            id: `tx_pay_${payId}`,
+            type: 'income',
+            date: payDate,
+            desc: `Salário · ${comp ? comp.name : 'Empresa'}${payNote ? ' (' + payNote + ')' : ''}`,
+            amount: payAmt,
+            category: 'Outros',
+            accountId: accId,
+            linkedPaymentId: payId
+          });
+        }
+
         saveState();
         closeModal('modal-payment');
         renderPaymentsTab();
@@ -3729,6 +3819,115 @@
         });
       });
 
+      // ==================== BACKUP UNIFICADO CRIPTOGRAFADO (.MHBK) ====================
+      const MHBK_MAGIC = 'MHBK1';
+
+      function askEncryptedBackupPass(isCreate, onRun) {
+        document.getElementById('enc-pass-title').textContent = isCreate ? 'Criar Backup Criptografado' : 'Restaurar Backup Criptografado';
+        document.getElementById('enc-pass-help').textContent = isCreate
+          ? 'Use 8 ou mais caracteres. Sem essa senha não é possível recuperar o arquivo.'
+          : 'Digite a senha usada ao gerar este backup (.mhbk).';
+        document.getElementById('enc-pass-2-wrap').classList.toggle('hidden', !isCreate);
+        document.getElementById('enc-pass-1').value = '';
+        document.getElementById('enc-pass-2').value = '';
+        document.getElementById('enc-pass-msg').textContent = '';
+        document.getElementById('btn-enc-pass-ok').disabled = false;
+
+        document.getElementById('btn-enc-pass-ok').onclick = async () => {
+          const p1 = document.getElementById('enc-pass-1').value;
+          const p2 = document.getElementById('enc-pass-2').value;
+          if (isCreate && p1.length < 8) { document.getElementById('enc-pass-msg').textContent = 'A senha precisa ter 8+ caracteres.'; return; }
+          if (isCreate && p1 !== p2) { document.getElementById('enc-pass-msg').textContent = 'As senhas não conferem.'; return; }
+          document.getElementById('btn-enc-pass-ok').disabled = true;
+          document.getElementById('enc-pass-msg').textContent = 'Processando...';
+          try {
+            await onRun(p1);
+            closeModal('modal-enc-pass');
+          } catch (err) {
+            document.getElementById('btn-enc-pass-ok').disabled = false;
+            document.getElementById('enc-pass-msg').textContent = isCreate ? 'Erro ao gerar backup.' : 'Senha incorreta ou arquivo inválido.';
+          }
+        };
+        document.getElementById('modal-enc-pass').classList.remove('hidden');
+      }
+
+      async function createUnifiedEncryptedBackup(pass) {
+        const allDocs = await docsTx('readonly', s => s.getAll()) || [];
+        let allPayslips = [];
+        try {
+          const db = await openPayslipDB();
+          allPayslips = await new Promise((res, rej) => {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).getAll();
+            req.onsuccess = () => res(req.result || []);
+            req.onerror = rej;
+          });
+        } catch (e) { allPayslips = memoryPayslipsFallback || []; }
+
+        const blobs = [];
+        const docMeta = allDocs.map(r => ({
+          ...r,
+          pages: Array.from(r.pages || [], b => { if (!b) return 0; blobs.push(b); return b.size; })
+        }));
+
+        const payload = { state, payslips: allPayslips, docs: docMeta };
+        const jsonBytes = te.encode(JSON.stringify(payload));
+        const rawBuf = await new Blob([new Uint32Array([jsonBytes.length]), jsonBytes, ...blobs]).arrayBuffer();
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await deriveAesKey(pass, salt), rawBuf);
+        const fileBlob = new Blob([MHBK_MAGIC, salt, iv, cipher], { type: 'application/octet-stream' });
+        const url = URL.createObjectURL(fileBlob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `meu-hub-backup_${new Date().toISOString().slice(0, 10)}.mhbk`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        showToast('Backup criptografado salvo!', 'success');
+      }
+
+      async function restoreUnifiedEncryptedBackup(file, pass) {
+        const buf = new Uint8Array(await file.arrayBuffer());
+        if (td.decode(buf.slice(0, 5)) !== MHBK_MAGIC) throw new Error('formato');
+        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(21, 33) }, await deriveAesKey(pass, buf.slice(5, 21)), buf.slice(33));
+        const jsonLen = new DataView(plain).getUint32(0, true);
+        const info = JSON.parse(td.decode(plain.slice(4, 4 + jsonLen)));
+        let pos = 4 + jsonLen;
+
+        if (info.state && Array.isArray(info.state.companies)) {
+          state = info.state;
+          saveState();
+        }
+        if (Array.isArray(info.payslips)) {
+          for (const ps of info.payslips) await savePayslipRecord(ps);
+        }
+        if (Array.isArray(info.docs)) {
+          for (const d of info.docs) {
+            const pages = (d.pages || []).map(sz => {
+              if (!sz) return null;
+              const b = new Blob([plain.slice(pos, pos + sz)], { type: 'image/jpeg' });
+              pos += sz;
+              return b;
+            });
+            const rec = { ...d, pages };
+            memoryDocsFallback = [...memoryDocsFallback.filter(x => x.id !== rec.id), rec];
+            await docsTx('readwrite', s => s.put(rec));
+          }
+        }
+        applyTheme();
+        renderHome();
+        if (!document.getElementById('view-finance-hub').classList.contains('hidden')) renderFinanceHub();
+        if (!document.getElementById('view-docs-hub').classList.contains('hidden')) loadAndRenderDocs();
+        showToast('Backup completo restaurado!', 'success');
+      }
+
+      document.getElementById('btn-export-enc-backup').addEventListener('click', () => {
+        askEncryptedBackupPass(true, createUnifiedEncryptedBackup);
+      });
+      document.getElementById('input-restore-enc-backup').addEventListener('change', (e) => {
+        const f = e.target.files[0]; e.target.value = '';
+        if (f) askEncryptedBackupPass(false, (p) => restoreUnifiedEncryptedBackup(f, p));
+      });
+
       document.getElementById('btn-export-backup').addEventListener('click', () => {
         downloadFile(`backup_meu_ponto_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(state, null, 2), 'application/json');
         showToast('Backup baixado!', 'success');
@@ -3828,8 +4027,11 @@
         let extraIncome = 0;
         let varExpense = 0;
         monthTxs.forEach(t => {
-          if (t.type === 'income') extraIncome += Number(t.amount) || 0;
-          else varExpense += Number(t.amount) || 0;
+          if (t.type === 'income') {
+            if (!t.linkedPaymentId) extraIncome += Number(t.amount) || 0;
+          } else {
+            varExpense += Number(t.amount) || 0;
+          }
         });
         const fixedExpense = (state.expenses || []).reduce((acc, x) => acc + (Number(x.amount) || 0), 0);
 
