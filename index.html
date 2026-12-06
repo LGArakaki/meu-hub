@@ -80,6 +80,7 @@
     html.dark-theme .bg-emerald-50\/80 { background-color: rgba(16, 185, 129, 0.14) !important; border-color: rgba(16, 185, 129, 0.35) !important; }
     html.dark-theme .bg-rose-50 { background-color: rgba(244, 63, 94, 0.14) !important; border-color: rgba(244, 63, 94, 0.35) !important; }
     html.dark-theme .bg-amber-50 { background-color: rgba(245, 158, 11, 0.14) !important; border-color: rgba(245, 158, 11, 0.35) !important; }
+    body.privacy-masked .money-val { filter: blur(6px); user-select: none; }
     @media print {
       .no-print { display: none !important; }
       body { background: #fff !important; color: #000 !important; }
@@ -94,8 +95,64 @@
   <!-- App Shell -->
   <div id="app" class="flex-1 flex flex-col max-w-2xl w-full mx-auto bg-white sm:my-4 sm:rounded-3xl sm:shadow-xl sm:border sm:border-slate-200/80 overflow-hidden min-h-screen sm:min-h-[85vh] relative">
 
+    <!-- ==================== DASHBOARD VIEW (INÍCIO) ==================== -->
+    <div id="view-dashboard" class="flex-1 flex flex-col">
+      <header class="px-5 pt-5 pb-4 bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 text-white accent-grad">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <button id="btn-dash-open-drawer" type="button" class="p-2 -ml-1.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition text-white shrink-0" aria-label="Abrir menu lateral">
+              <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+            <div class="min-w-0">
+              <p id="dash-greeting" class="text-indigo-100 text-xs font-medium uppercase tracking-wider truncate">Boa noite</p>
+              <h1 class="text-xl font-bold tracking-tight truncate">Meu Hub</h1>
+            </div>
+          </div>
+          <button id="btn-toggle-privacy" type="button" title="Ocultar / Mostrar valores" aria-label="Modo privacidade" class="p-2.5 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white rounded-xl backdrop-blur-sm shrink-0">
+            <i data-lucide="eye" class="w-5 h-5"></i>
+          </button>
+        </div>
+        <div class="mt-4 grid grid-cols-4 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm text-[11px]">
+          <button type="button" data-main-nav="view-dashboard" class="py-2 rounded-xl font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1 transition">
+            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i><span>Início</span>
+          </button>
+          <button type="button" data-main-nav="view-home" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="clock" class="w-3.5 h-3.5"></i><span>Ponto</span>
+          </button>
+          <button type="button" data-main-nav="view-finance-hub" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="wallet" class="w-3.5 h-3.5"></i><span>Finanças</span>
+          </button>
+          <button type="button" data-main-nav="view-docs-hub" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i><span>Docs</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-4 sm:p-5 space-y-4 overflow-y-auto bg-slate-50/70">
+        <!-- Smart Alerts -->
+        <div id="dash-alerts" class="space-y-2 empty:hidden"></div>
+
+        <!-- 6 Core Indicators -->
+        <div>
+          <div class="flex items-center justify-between px-1 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Resumo do mês atual</span>
+            <span id="dash-month-badge" class="text-xs font-semibold text-indigo-600 capitalize">--</span>
+          </div>
+          <div id="dash-kpi-grid" class="grid grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <!-- Recent Activity Feed -->
+        <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Atividades recentes</h3>
+          </div>
+          <div id="dash-recent-list" class="divide-y divide-slate-100"></div>
+        </div>
+      </main>
+    </div>
+
     <!-- ==================== HOME VIEW ==================== -->
-    <div id="view-home" class="flex-1 flex flex-col">
+    <div id="view-home" class="hidden flex-1 flex-col">
       <!-- Header: Hamburger menu on top-left, NO gear icon on top-right -->
       <header class="px-5 pt-5 pb-5 bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 text-white accent-grad">
         <div class="flex items-center justify-between gap-3">
@@ -112,18 +169,18 @@
             <i data-lucide="plus" class="w-5 h-5"></i>
           </button>
         </div>
-        <div class="mt-4 grid grid-cols-3 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm">
-          <button type="button" id="btn-nav-ponto" class="py-2 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1 transition">
-            <i data-lucide="clock" class="w-3.5 h-3.5"></i>
-            <span>Ponto</span>
+        <div class="mt-4 grid grid-cols-4 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm text-[11px]">
+          <button type="button" data-main-nav="view-dashboard" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i><span>Início</span>
           </button>
-          <button type="button" id="btn-nav-financas" class="py-2 rounded-xl text-xs font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
-            <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
-            <span>Finanças</span>
+          <button type="button" id="btn-nav-ponto" data-main-nav="view-home" class="py-2 rounded-xl font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1 transition">
+            <i data-lucide="clock" class="w-3.5 h-3.5"></i><span>Ponto</span>
           </button>
-          <button type="button" id="btn-nav-docs" class="py-2 rounded-xl text-xs font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
-            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
-            <span>Documentos</span>
+          <button type="button" id="btn-nav-financas" data-main-nav="view-finance-hub" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="wallet" class="w-3.5 h-3.5"></i><span>Finanças</span>
+          </button>
+          <button type="button" id="btn-nav-docs" data-main-nav="view-docs-hub" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i><span>Docs</span>
           </button>
         </div>
       </header>
@@ -501,18 +558,18 @@
             <i data-lucide="plus" class="w-5 h-5"></i>
           </button>
         </div>
-        <div class="mt-4 grid grid-cols-3 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm">
-          <button type="button" id="btn-fin-nav-ponto" class="py-2 rounded-xl text-xs font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
-            <i data-lucide="clock" class="w-3.5 h-3.5"></i>
-            <span>Ponto</span>
+        <div class="mt-4 grid grid-cols-4 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm text-[11px]">
+          <button type="button" data-main-nav="view-dashboard" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i><span>Início</span>
           </button>
-          <button type="button" id="btn-fin-nav-financas" class="py-2 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1 transition">
-            <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
-            <span>Finanças</span>
+          <button type="button" id="btn-fin-nav-ponto" data-main-nav="view-home" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="clock" class="w-3.5 h-3.5"></i><span>Ponto</span>
           </button>
-          <button type="button" id="btn-fin-nav-docs" class="py-2 rounded-xl text-xs font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
-            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
-            <span>Documentos</span>
+          <button type="button" id="btn-fin-nav-financas" data-main-nav="view-finance-hub" class="py-2 rounded-xl font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1 transition">
+            <i data-lucide="wallet" class="w-3.5 h-3.5"></i><span>Finanças</span>
+          </button>
+          <button type="button" id="btn-fin-nav-docs" data-main-nav="view-docs-hub" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i><span>Docs</span>
           </button>
         </div>
       </header>
@@ -668,18 +725,18 @@
             <i data-lucide="camera" class="w-5 h-5"></i>
           </button>
         </div>
-        <div class="mt-4 grid grid-cols-3 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm">
-          <button type="button" id="btn-docs-nav-ponto" class="py-2 rounded-xl text-xs font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
-            <i data-lucide="clock" class="w-3.5 h-3.5"></i>
-            <span>Ponto</span>
+        <div class="mt-4 grid grid-cols-4 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm text-[11px]">
+          <button type="button" data-main-nav="view-dashboard" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i><span>Início</span>
           </button>
-          <button type="button" id="btn-docs-nav-financas" class="py-2 rounded-xl text-xs font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
-            <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
-            <span>Finanças</span>
+          <button type="button" id="btn-docs-nav-ponto" data-main-nav="view-home" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="clock" class="w-3.5 h-3.5"></i><span>Ponto</span>
           </button>
-          <button type="button" id="btn-docs-nav-docs" class="py-2 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1 transition">
-            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
-            <span>Documentos</span>
+          <button type="button" id="btn-docs-nav-financas" data-main-nav="view-finance-hub" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+            <i data-lucide="wallet" class="w-3.5 h-3.5"></i><span>Finanças</span>
+          </button>
+          <button type="button" id="btn-docs-nav-docs" data-main-nav="view-docs-hub" class="py-2 rounded-xl font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1 transition">
+            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i><span>Docs</span>
           </button>
         </div>
       </header>
@@ -1943,7 +2000,7 @@
         }, 2600);
       }
 
-      const ALL_MAIN_VIEWS = ['view-home', 'view-company', 'view-general-report', 'view-finance-hub', 'view-docs-hub'];
+      const ALL_MAIN_VIEWS = ['view-dashboard', 'view-home', 'view-company', 'view-general-report', 'view-finance-hub', 'view-docs-hub'];
       function showMainView(targetId) {
         ALL_MAIN_VIEWS.forEach(id => {
           const el = document.getElementById(id);
@@ -2153,7 +2210,7 @@
         const hour = new Date().getHours();
         const greetBase = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
         const text = state.userName ? `${greetBase}, ${state.userName}` : greetBase;
-        ['home-greeting', 'fin-greeting', 'docs-greeting'].forEach(id => {
+        ['dash-greeting', 'home-greeting', 'fin-greeting', 'docs-greeting'].forEach(id => {
           const el = document.getElementById(id);
           if (el) el.textContent = text;
         });
@@ -3342,6 +3399,7 @@
         closeModal('modal-general-settings');
         updateGreetings();
         renderHome();
+        renderDashboard();
         showToast('Ajustes salvos!', 'success');
       });
 
@@ -5672,6 +5730,164 @@
       updatePinUI();
       if (getPinData()) lockApp();
 
+      let privacyMode = false;
+      function togglePrivacyMode() {
+        privacyMode = !privacyMode;
+        document.body.classList.toggle('privacy-masked', privacyMode);
+        const btn = document.getElementById('btn-toggle-privacy');
+        if (btn) {
+          btn.innerHTML = `<i data-lucide="${privacyMode ? 'eye-off' : 'eye'}" class="w-5 h-5"></i>`;
+          lucide.createIcons();
+        }
+      }
+
+      async function renderDashboard() {
+        updateGreetings();
+        const now = new Date();
+        const y = now.getFullYear(), m = String(now.getMonth() + 1).padStart(2, '0'), ym = `${y}-${m}`;
+        document.getElementById('dash-month-badge').textContent = now.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+        const mainCurr = state.companies[0] ? state.companies[0].currency : '¥';
+
+        // 1. Ponto hours & gross estimate
+        let monthWorkMin = 0, pontoEst = 0;
+        const activePunches = [];
+        state.companies.forEach(comp => {
+          const active = state.records.find(r => r.companyId === comp.id && !r.end && r.dayType !== 'off' && r.dayType !== 'absence');
+          if (active) activePunches.push({ comp, rec: active });
+          const allRecs = getCompanyRecordsForPeriod(comp.id, now);
+          const hasAbs = allRecs.some(r => r.dayType === 'absence');
+          const recs = allRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
+          recs.forEach(r => {
+            const c = calculateRecordMetrics(r, comp);
+            monthWorkMin += c.netMin;
+            pontoEst += c.gross;
+          });
+          pontoEst += getMonthlyBonuses(comp, recs.length, hasAbs);
+        });
+
+        // 2. Finance: income, expenses, accounts balance, investments, goals
+        const fin = state.finance || { accounts: [], transactions: [], investments: [], goals: [] };
+        let pontoReceived = 0;
+        state.payments.filter(p => p.date.startsWith(ym)).forEach(p => { pontoReceived += Number(p.amount) || 0; });
+        let extraIncome = 0, varExp = 0;
+        (fin.transactions || []).filter(t => t.date.startsWith(ym)).forEach(t => {
+          if (t.type === 'income') { if (!t.linkedPaymentId) extraIncome += Number(t.amount) || 0; }
+          else varExp += Number(t.amount) || 0;
+        });
+        const fixExp = (state.expenses || []).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+        const totalIncome = (pontoReceived > 0 ? pontoReceived : pontoEst) + extraIncome;
+        const totalExpenses = varExp + fixExp;
+
+        let accountsBalance = 0;
+        (fin.accounts || []).forEach(acc => {
+          let b = Number(acc.balance) || 0;
+          (fin.transactions || []).filter(t => t.accountId === acc.id).forEach(t => {
+            b += t.type === 'income' ? (Number(t.amount) || 0) : -(Number(t.amount) || 0);
+          });
+          accountsBalance += b;
+        });
+
+        const totalInvested = (fin.investments || []).reduce((a, i) => a + (Number(i.amount) || 0), 0);
+        const goals = fin.goals || [];
+        const goalsPct = goals.length
+          ? Math.round(goals.reduce((a, g) => a + Math.min(100, ((Number(g.saved) || 0) / Math.max(1, Number(g.target))) * 100), 0) / goals.length)
+          : 0;
+
+        // Render 6 KPI Cards
+        document.getElementById('dash-kpi-grid').innerHTML = `
+          <button type="button" data-main-nav="view-finance-hub" class="text-left bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 hover:shadow-sm transition">
+            <p class="text-[11px] font-semibold text-emerald-700">Renda no mês</p>
+            <p class="text-lg font-extrabold text-emerald-700 mt-0.5 tabular-nums money-val">${formatCurrency(totalIncome, mainCurr)}</p>
+            <p class="text-[10px] text-emerald-700/75 mt-0.5">${pontoReceived > 0 ? 'Recebido + extras' : 'Estimativa Ponto + extras'}</p>
+          </button>
+          <button type="button" data-main-nav="view-finance-hub" class="text-left bg-rose-50 border border-rose-200 rounded-2xl p-3.5 hover:shadow-sm transition">
+            <p class="text-[11px] font-semibold text-rose-700">Despesas</p>
+            <p class="text-lg font-extrabold text-rose-700 mt-0.5 tabular-nums money-val">${formatCurrency(totalExpenses, mainCurr)}</p>
+            <p class="text-[10px] text-rose-700/75 mt-0.5">Fixas + variáveis</p>
+          </button>
+          <button type="button" data-main-nav="view-finance-hub" class="text-left bg-white border border-slate-200 rounded-2xl p-3.5 hover:shadow-sm transition">
+            <p class="text-[11px] font-semibold text-slate-500">Saldo disponível</p>
+            <p class="text-lg font-extrabold text-slate-900 mt-0.5 tabular-nums money-val">${formatCurrency(accountsBalance, mainCurr)}</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">${(fin.accounts || []).length} conta(s)</p>
+          </button>
+          <button type="button" data-main-nav="view-finance-hub" class="text-left bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5 hover:shadow-sm transition">
+            <p class="text-[11px] font-semibold text-indigo-700">Patrimônio investido</p>
+            <p class="text-lg font-extrabold text-indigo-700 mt-0.5 tabular-nums money-val">${formatCurrency(totalInvested, mainCurr)}</p>
+            <p class="text-[10px] text-indigo-700/75 mt-0.5">${(fin.investments || []).length} ativo(s)</p>
+          </button>
+          <button type="button" data-main-nav="view-home" class="text-left bg-white border border-slate-200 rounded-2xl p-3.5 hover:shadow-sm transition">
+            <p class="text-[11px] font-semibold text-slate-500">Trabalho no mês</p>
+            <p class="text-lg font-extrabold text-slate-900 mt-0.5 tabular-nums">${formatHours(monthWorkMin)}</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">${state.companies.length} empresa(s)</p>
+          </button>
+          <button type="button" data-main-nav="view-finance-hub" class="text-left bg-white border border-slate-200 rounded-2xl p-3.5 hover:shadow-sm transition">
+            <p class="text-[11px] font-semibold text-slate-500">Metas financeiras</p>
+            <p class="text-lg font-extrabold text-indigo-600 mt-0.5 tabular-nums">${goalsPct}%</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">${goals.length} objetivo(s)</p>
+          </button>
+        `;
+
+        // Smart Alerts (active punch + expiring docs)
+        const alerts = [];
+        activePunches.forEach(({ comp }) => {
+          alerts.push(`<button type="button" data-open-company="${comp.id}" class="w-full text-left bg-emerald-50 border border-emerald-200 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-emerald-800 flex items-center justify-between">
+            <span>Ponto em andamento: <strong>${comp.name}</strong></span>
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>`);
+        });
+        try {
+          const allD = await docsTx('readonly', s => s.getAll()) || [];
+          const expD = allD.filter(r => !r.del && r.val && docDaysTo(r.val) <= 30);
+          if (expD.length > 0) {
+            alerts.push(`<button type="button" data-main-nav="view-docs-hub" class="w-full text-left bg-rose-50 border border-rose-200 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-rose-700 flex items-center justify-between">
+              <span>${expD.length} documento(s) vencido(s) ou perto de vencer</span>
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>`);
+          }
+        } catch (e) {}
+        document.getElementById('dash-alerts').innerHTML = alerts.join('');
+
+        // Recent Activity Feed across modules
+        const feed = [];
+        state.records.slice(-4).reverse().forEach(r => {
+          const c = state.companies.find(x => x.id === r.companyId);
+          feed.push({ date: r.start.slice(0, 10), icon: 'clock', title: `${c ? c.name : 'Ponto'} · ${r.dayType === 'off' ? 'Folga' : r.dayType === 'absence' ? 'Falta' : (r.end ? formatHours(calculateRecordMetrics(r, c).netMin) : 'Em andamento')}`, sub: new Date(r.start).toLocaleDateString('pt-BR') });
+        });
+        (fin.transactions || []).slice(-3).reverse().forEach(t => {
+          feed.push({ date: t.date, icon: 'wallet', title: `${t.desc}`, sub: `${t.type === 'income' ? '+' : '-'}${formatCurrency(t.amount, mainCurr)}`, isMoney: true });
+        });
+        state.payments.slice(-2).reverse().forEach(p => {
+          const c = state.companies.find(x => x.id === p.companyId);
+          feed.push({ date: p.date, icon: 'banknote', title: `Pagamento · ${c ? c.name : 'Empresa'}`, sub: formatCurrency(p.amount, c ? c.currency : mainCurr), isMoney: true });
+        });
+        feed.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        document.getElementById('dash-recent-list').innerHTML = feed.slice(0, 6).length === 0
+          ? '<p class="p-4 text-center text-xs text-slate-400">Nenhuma atividade recente.</p>'
+          : feed.slice(0, 6).map(f => `
+              <div class="px-4 py-3 flex items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <i data-lucide="${f.icon}" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+                  <span class="font-semibold text-slate-800 truncate">${f.title}</span>
+                </div>
+                <span class="text-slate-500 font-semibold tabular-nums shrink-0 ${f.isMoney ? 'money-val' : ''}">${f.sub}</span>
+              </div>
+            `).join('');
+
+        lucide.createIcons();
+      }
+
+      document.getElementById('btn-dash-open-drawer').addEventListener('click', openDrawer);
+      document.getElementById('btn-toggle-privacy').addEventListener('click', togglePrivacyMode);
+      document.addEventListener('click', (e) => {
+        const navBtn = e.target.closest('[data-main-nav]');
+        if (!navBtn) return;
+        const target = navBtn.dataset.mainNav;
+        if (target === 'view-dashboard') { showMainView('view-dashboard'); renderDashboard(); }
+        else if (target === 'view-home') { showMainView('view-home'); renderHome(); }
+        else if (target === 'view-finance-hub') openFinanceHub();
+        else if (target === 'view-docs-hub') openDocsHub();
+      });
+
       // Live Clock
       function updateClock() {
         const now = new Date();
@@ -5686,6 +5902,7 @@
       // Init
       applyTheme();
       renderHome();
+      renderDashboard();
     })();
   </script>
   <script>

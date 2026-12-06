@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meu-hub-v10';
+const CACHE_NAME = 'meu-hub-v11';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
