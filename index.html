@@ -1053,6 +1053,9 @@
             </label>
             <input type="file" id="input-restore-backup" accept="application/json" class="hidden" />
           </div>
+          <button type="button" id="btn-reset-finance-data" class="w-full py-2 px-3 rounded-xl font-semibold text-xs text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition">
+            Zerar todos os dados de Finanças
+          </button>
         </div>
 
         <div class="flex justify-end gap-2">
@@ -1135,6 +1138,7 @@
         </button>
       </div>
       <form id="form-account" class="p-5 space-y-4 text-sm">
+        <input type="hidden" id="acc-id" />
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Nome da conta *</label>
           <input type="text" id="acc-name" required placeholder="Ex.: Banco MUFG, Carteira" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
@@ -3275,6 +3279,17 @@
       document.getElementById('btn-print-general-report').addEventListener('click', () => window.print());
 
       // Backup & Restore
+      document.getElementById('btn-reset-finance-data').addEventListener('click', () => {
+        openConfirm('Zerar Finanças', 'Isso apagará todas as contas, lançamentos, investimentos, metas e despesas fixas. Continuar?', () => {
+          state.finance = { accounts: [], transactions: [], investments: [], goals: [] };
+          state.expenses = [];
+          saveState();
+          closeModal('modal-general-settings');
+          if (!document.getElementById('view-finance-hub').classList.contains('hidden')) renderFinanceHub();
+          showToast('Dados de Finanças zerados!', 'success');
+        });
+      });
+
       document.getElementById('btn-export-backup').addEventListener('click', () => {
         downloadFile(`backup_meu_ponto_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(state, null, 2), 'application/json');
         showToast('Backup baixado!', 'success');
@@ -3404,9 +3419,14 @@
           (fin.transactions || []).filter(t => t.accountId === acc.id).forEach(t => {
             accBal += t.type === 'income' ? (Number(t.amount) || 0) : -(Number(t.amount) || 0);
           });
-          return `<div class="bg-white border border-slate-200 rounded-xl p-2.5">
-            <p class="text-[11px] text-slate-500 truncate">${acc.name}</p>
-            <p class="text-xs font-bold text-slate-900 mt-0.5 tabular-nums">${formatCurrency(accBal, mainCurrency)}</p>
+          return `<div class="bg-white border border-slate-200 rounded-xl p-2.5 flex items-start justify-between gap-1">
+            <button type="button" data-edit-account="${acc.id}" class="text-left min-w-0 flex-1">
+              <p class="text-[11px] text-slate-500 truncate">${acc.name}</p>
+              <p class="text-xs font-bold text-slate-900 mt-0.5 tabular-nums">${formatCurrency(accBal, mainCurrency)}</p>
+            </button>
+            <button type="button" data-del-account="${acc.id}" title="Excluir conta" aria-label="Excluir conta" class="p-1 text-slate-400 hover:text-rose-600 rounded-lg shrink-0">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
           </div>`;
         }).join('');
 
@@ -3638,18 +3658,26 @@
       });
 
       document.getElementById('btn-add-account').addEventListener('click', () => {
+        document.getElementById('acc-id').value = '';
         document.getElementById('acc-name').value = '';
         document.getElementById('acc-balance').value = '0';
         document.getElementById('modal-account').classList.remove('hidden');
       });
       document.getElementById('form-account').addEventListener('submit', (e) => {
         e.preventDefault();
-        if (!state.finance) state.finance = { accounts: [], transactions: [], goals: [] };
-        state.finance.accounts.push({ id: `acc_${Date.now()}`, name: document.getElementById('acc-name').value.trim(), balance: Number(document.getElementById('acc-balance').value) || 0 });
+        if (!state.finance) state.finance = { accounts: [], transactions: [], goals: [], investments: [] };
+        const id = document.getElementById('acc-id').value;
+        const payload = { id: id || `acc_${Date.now()}`, name: document.getElementById('acc-name').value.trim(), balance: Number(document.getElementById('acc-balance').value) || 0 };
+        if (id) {
+          const idx = (state.finance.accounts || []).findIndex(a => a.id === id);
+          if (idx !== -1) state.finance.accounts[idx] = payload;
+        } else {
+          state.finance.accounts.push(payload);
+        }
         saveState();
         closeModal('modal-account');
         renderFinanceHub();
-        showToast('Conta adicionada!', 'success');
+        showToast('Conta salva!', 'success');
       });
 
       document.getElementById('btn-open-add-goal').addEventListener('click', () => {
@@ -3674,6 +3702,28 @@
       });
 
       document.addEventListener('click', (e) => {
+        const editAcc = e.target.closest('[data-edit-account]');
+        if (editAcc) {
+          const acc = (state.finance.accounts || []).find(a => a.id === editAcc.dataset.editAccount);
+          if (acc) {
+            document.getElementById('acc-id').value = acc.id;
+            document.getElementById('acc-name').value = acc.name;
+            document.getElementById('acc-balance').value = acc.balance;
+            document.getElementById('modal-account').classList.remove('hidden');
+          }
+          return;
+        }
+        const delAcc = e.target.closest('[data-del-account]');
+        if (delAcc) {
+          const id = delAcc.dataset.delAccount;
+          openConfirm('Excluir conta', 'Deseja remover esta conta/carteira?', () => {
+            state.finance.accounts = (state.finance.accounts || []).filter(a => a.id !== id);
+            saveState();
+            renderFinanceHub();
+            showToast('Conta removida.');
+          });
+          return;
+        }
         const delTx = e.target.closest('[data-del-tx]');
         if (delTx) {
           state.finance.transactions = state.finance.transactions.filter(t => t.id !== delTx.dataset.delTx);
