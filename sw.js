@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meu-ponto-v2';
+const CACHE_NAME = 'meu-ponto-v4';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
