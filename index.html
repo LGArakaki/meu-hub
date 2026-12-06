@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <title>Meu Ponto, Finanças & Documentos</title>
+  <title>Meu Hub</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -488,7 +488,7 @@
               <i data-lucide="menu" class="w-5 h-5"></i>
             </button>
             <div class="min-w-0">
-              <p class="text-indigo-100 text-xs font-medium uppercase tracking-wider">Controle Integrado</p>
+              <p id="fin-greeting" class="text-indigo-100 text-xs font-medium uppercase tracking-wider">Boa noite</p>
               <h1 class="text-xl font-bold tracking-tight truncate">Minhas Finanças</h1>
             </div>
           </div>
@@ -655,7 +655,7 @@
               <i data-lucide="menu" class="w-5 h-5"></i>
             </button>
             <div class="min-w-0">
-              <p class="text-indigo-100 text-xs font-medium uppercase tracking-wider">Scanner & Arquivo</p>
+              <p id="docs-greeting" class="text-indigo-100 text-xs font-medium uppercase tracking-wider">Boa noite</p>
               <h1 class="text-xl font-bold tracking-tight truncate">Meus Documentos</h1>
             </div>
           </div>
@@ -719,7 +719,7 @@
       <div class="px-5 py-5 bg-gradient-to-br from-indigo-600 to-violet-700 text-white accent-grad flex items-center justify-between">
         <div>
           <p class="text-[11px] uppercase tracking-wider text-indigo-100 font-semibold">Menu Geral</p>
-          <h2 class="text-lg font-bold">Meu Ponto</h2>
+          <h2 class="text-lg font-bold">Meu Hub</h2>
         </div>
         <button id="btn-close-drawer" type="button" class="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white transition" aria-label="Fechar menu">
           <i data-lucide="x" class="w-5 h-5"></i>
@@ -2071,10 +2071,19 @@
       }
 
       // ==================== RENDER HOME ====================
-      function renderHome() {
+      function updateGreetings() {
         const hour = new Date().getHours();
         const greetBase = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
-        document.getElementById('home-greeting').textContent = state.userName ? `${greetBase}, ${state.userName}` : greetBase;
+        const text = state.userName ? `${greetBase}, ${state.userName}` : greetBase;
+        ['home-greeting', 'fin-greeting', 'docs-greeting'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = text;
+        });
+      }
+
+
+      function renderHome() {
+        updateGreetings();
         document.getElementById('home-company-count').textContent = `${state.companies.length} ${state.companies.length === 1 ? 'empresa' : 'empresas'}`;
 
         const list = document.getElementById('company-cards-list');
@@ -3259,6 +3268,7 @@
         saveState();
         applyTheme();
         closeModal('modal-general-settings');
+        updateGreetings();
         renderHome();
         showToast('Ajustes salvos!', 'success');
       });
@@ -3758,6 +3768,7 @@
         document.getElementById('view-general-report').classList.add('hidden');
         document.getElementById('view-finance-hub').classList.remove('hidden');
         document.getElementById('view-finance-hub').classList.add('flex');
+        updateGreetings();
         renderFinanceHub();
       }
 
@@ -4255,6 +4266,7 @@
         document.getElementById('view-finance-hub').classList.add('hidden');
         document.getElementById('view-docs-hub').classList.remove('hidden');
         document.getElementById('view-docs-hub').classList.add('flex');
+        updateGreetings();
         loadAndRenderDocs();
       }
 

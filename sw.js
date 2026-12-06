@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meu-ponto-v7';
+const CACHE_NAME = 'meu-hub-v8';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
