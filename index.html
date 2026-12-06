@@ -45,6 +45,7 @@
     html.dark-theme #modal-doc-sig > div,
     html.dark-theme #modal-doc-ocr > div,
     html.dark-theme #modal-pin-config > div,
+    html.dark-theme #modal-card-pdf-choice > div,
     html.dark-theme #modal-enc-pass > div,
     html.dark-theme #modal-pin-lock > div,
     html.dark-theme #modal-doc-link-ponto > div,
@@ -1864,6 +1865,19 @@
       <div class="flex justify-end gap-2">
         <button type="button" data-close-modal="modal-enc-pass" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs">Cancelar</button>
         <button type="button" id="btn-enc-pass-ok" class="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs accent-bg">Continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Card PDF Choice -->
+  <div id="modal-card-pdf-choice" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 space-y-3 shadow-2xl text-sm">
+      <h3 class="font-bold text-slate-900 text-base">PDF do Cartão (Folha Única A4)</h3>
+      <p class="text-xs text-slate-500">Escolha como deseja gerar o PDF na folha A4:</p>
+      <div class="space-y-2 pt-1">
+        <button type="button" id="btn-card-pdf-both" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs accent-bg">Frente e Verso (1 folha A4)</button>
+        <button type="button" id="btn-card-pdf-front" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs">Só Frente (1 folha A4)</button>
+        <button type="button" data-close-modal="modal-card-pdf-choice" class="w-full py-2 rounded-xl text-slate-500 hover:bg-slate-50 font-semibold text-xs">Cancelar</button>
       </div>
     </div>
   </div>
@@ -4569,6 +4583,7 @@
       let docAll = [];
       let docActiveCat = 'Todos';
       let docViewerRec = null;
+      let activeManageDocId = null;
       let docViewerPageIdx = 0;
       let docViewerUrl = null;
       let docThumbUrls = [];
@@ -5027,7 +5042,7 @@
       async function persistScanSession() {
         const m = scanMode, L = scanDocsSession[m];
         scanSesId[m] = scanSesId[m] || docStamp();
-        const session = scanSesId[m], id = `${m}_${session}`;
+        const session = scanSesId[m], id = activeManageDocId || `${m}_${session}`;
         const pages = Array.from(L, p => p ? p.blob : null);
         const old = docAll.find(x => x.id === id);
         if (pages.some(Boolean)) {
@@ -5150,7 +5165,7 @@
         }
         const url = URL.createObjectURL(pdfBlob);
         const a = document.createElement('a');
-        a.href = url; a.download = `${docNameOf(rec).replace(/[^a-zA-Z0-9_-]+/g, '_')}.pdf`;
+        a.href = url; a.download = `${docNameOf(rec).replace(/[^a-zA-Z0-9_-]+/g, '_')}_${docStamp().slice(-6)}.pdf`;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
         showToast('PDF baixado!', 'success');
@@ -5215,7 +5230,7 @@
       document.getElementById('btn-scan-menu-top').addEventListener('click', () => document.getElementById('modal-doc-mode').classList.remove('hidden'));
       document.getElementById('btn-doc-fab-scan').addEventListener('click', () => document.getElementById('modal-doc-mode').classList.remove('hidden'));
       document.getElementById('btn-doc-quick-gallery').addEventListener('click', () => {
-        scanMode = 'a4'; scanFilter = 'magic'; scanDocsSession.a4 = []; delete scanSesId.a4; scanSlot = null;
+        activeManageDocId = null; scanMode = 'a4'; scanFilter = 'magic'; scanDocsSession.a4 = []; delete scanSesId.a4; scanSlot = null;
         document.getElementById('scan-file-gallery').click();
       });
       document.getElementById('doc-search-input').addEventListener('input', renderDocsHub);
@@ -5223,7 +5238,7 @@
       document.querySelectorAll('[data-start-scan]').forEach(b => {
         b.addEventListener('click', () => {
           closeModal('modal-doc-mode');
-          scanMode = b.dataset.startScan;
+          activeManageDocId = null; scanMode = b.dataset.startScan;
           scanFilter = scanMode === 'card' ? 'beauty' : 'magic';
           scanDocsSession[scanMode] = []; delete scanSesId[scanMode];
           openScanCamera(0);
@@ -5233,7 +5248,7 @@
       document.querySelectorAll('[data-start-gallery]').forEach(b => {
         b.addEventListener('click', () => {
           closeModal('modal-doc-mode');
-          scanMode = b.dataset.startGallery;
+          activeManageDocId = null; scanMode = b.dataset.startGallery;
           scanFilter = scanMode === 'card' ? 'beauty' : 'magic';
           scanDocsSession[scanMode] = []; delete scanSesId[scanMode];
           scanSlot = null;
@@ -5300,27 +5315,20 @@
         if (!docViewerRec) return;
         const pages = (docViewerRec.pages || []).filter(Boolean);
         if (docViewerRec.mode === 'card' && pages.length >= 2) {
-          openConfirm('PDF do Cartão (Folha Única A4)', 'Deseja incluir Frente e Verso na mesma folha A4? (Clique em Cancelar para gerar apenas a Frente)', () => {
-            exportDocPdf(docViewerRec, true);
-          });
-          // Change button labels temporarily or export front-only on secondary action:
-          document.getElementById('btn-confirm-cancel').textContent = 'Só Frente';
-          document.getElementById('btn-confirm-ok').textContent = 'Frente e Verso';
-          const cancelBtn = document.getElementById('btn-confirm-cancel');
-          const origCancel = () => {
-            document.getElementById('btn-confirm-cancel').textContent = 'Cancelar';
-            document.getElementById('btn-confirm-ok').textContent = 'Confirmar';
-            cancelBtn.removeEventListener('click', onFrontOnly);
-          };
-          const onFrontOnly = () => {
-            origCancel();
-            exportDocPdf({ ...docViewerRec, pages: [pages[0]] }, true);
-          };
-          cancelBtn.addEventListener('click', onFrontOnly, { once: true });
-          document.getElementById('btn-confirm-ok').addEventListener('click', origCancel, { once: true });
+          document.getElementById('modal-card-pdf-choice').classList.remove('hidden');
           return;
         }
         exportDocPdf(docViewerRec);
+      });
+      document.getElementById('btn-card-pdf-both').addEventListener('click', () => {
+        closeModal('modal-card-pdf-choice');
+        if (docViewerRec) exportDocPdf(docViewerRec, true);
+      });
+      document.getElementById('btn-card-pdf-front').addEventListener('click', () => {
+        closeModal('modal-card-pdf-choice');
+        if (!docViewerRec) return;
+        const pages = (docViewerRec.pages || []).filter(Boolean);
+        if (pages.length) exportDocPdf({ ...docViewerRec, pages: [pages[0]] }, true);
       });
       document.getElementById('btn-doc-v-edit').addEventListener('click', () => {
         if (!docViewerRec) return;
@@ -5347,6 +5355,7 @@
 
       document.getElementById('btn-doc-v-pages').addEventListener('click', () => {
         if (!docViewerRec) return;
+        activeManageDocId = docViewerRec.id;
         scanMode = docViewerRec.mode || 'a4';
         scanSesId[scanMode] = docViewerRec.session;
         scanDocsSession[scanMode] = (docViewerRec.pages || []).map(b => b ? { blob: b, url: URL.createObjectURL(b) } : undefined);
@@ -5440,6 +5449,7 @@
         if (purgeBtn) {
           const id = purgeBtn.dataset.docPurge;
           openConfirm('Apagar permanentemente', 'Não será possível recuperar após apagar. Continuar?', async () => {
+            memoryDocsFallback = memoryDocsFallback.filter(x => x.id !== id);
             await docsTx('readwrite', s => s.delete(id));
             loadAndRenderDocs();
             showToast('Documento apagado.');
