@@ -75,6 +75,10 @@
     html.dark-theme .bg-indigo-50 { background-color: rgba(79, 70, 229, 0.18) !important; }
     html.dark-theme .text-indigo-600,
     html.dark-theme .text-indigo-700 { color: #a5b4fc !important; }
+    html.dark-theme .bg-emerald-50,
+    html.dark-theme .bg-emerald-50\/80 { background-color: rgba(16, 185, 129, 0.14) !important; border-color: rgba(16, 185, 129, 0.35) !important; }
+    html.dark-theme .bg-rose-50 { background-color: rgba(244, 63, 94, 0.14) !important; border-color: rgba(244, 63, 94, 0.35) !important; }
+    html.dark-theme .bg-amber-50 { background-color: rgba(245, 158, 11, 0.14) !important; border-color: rgba(245, 158, 11, 0.35) !important; }
     @media print {
       .no-print { display: none !important; }
       body { background: #fff !important; color: #000 !important; }
@@ -1899,6 +1903,22 @@
         }, 2600);
       }
 
+      const ALL_MAIN_VIEWS = ['view-home', 'view-company', 'view-general-report', 'view-finance-hub', 'view-docs-hub'];
+      function showMainView(targetId) {
+        ALL_MAIN_VIEWS.forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          if (id === targetId) {
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+          } else {
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+          }
+        });
+        window.scrollTo(0, 0);
+      }
+
       function openConfirm(title, message, onConfirm) {
         document.getElementById('confirm-title').textContent = title;
         document.getElementById('confirm-message').textContent = message;
@@ -2151,10 +2171,7 @@
         activeCompanyId = companyId;
         activeCompanyTab = 'ponto';
         viewDate = new Date();
-        document.getElementById('view-home').classList.add('hidden');
-        document.getElementById('view-general-report').classList.add('hidden');
-        document.getElementById('view-company').classList.remove('hidden');
-        document.getElementById('view-company').classList.add('flex');
+        showMainView('view-company');
         switchCompanyTab('ponto');
         renderCompanyView();
       }
@@ -2546,10 +2563,7 @@
 
       // ==================== GENERAL REPORT VIEW ====================
       function openGeneralReportView() {
-        document.getElementById('view-home').classList.add('hidden');
-        document.getElementById('view-company').classList.add('hidden');
-        document.getElementById('view-general-report').classList.remove('hidden');
-        document.getElementById('view-general-report').classList.add('flex');
+        showMainView('view-general-report');
 
         const filterSel = document.getElementById('gen-company-filter');
         const currentVal = filterSel.value || 'all';
@@ -3159,8 +3173,7 @@
       document.getElementById('btn-edit-current-company').addEventListener('click', () => openCompanyModal(activeCompanyId));
 
       document.getElementById('btn-back-home').addEventListener('click', () => {
-        document.getElementById('view-company').classList.add('hidden');
-        document.getElementById('view-home').classList.remove('hidden');
+        showMainView('view-home');
         renderHome();
       });
 
@@ -3209,8 +3222,7 @@
       });
 
       document.getElementById('btn-back-from-general-report').addEventListener('click', () => {
-        document.getElementById('view-general-report').classList.add('hidden');
-        document.getElementById('view-home').classList.remove('hidden');
+        showMainView('view-home');
         renderHome();
       });
 
@@ -3763,18 +3775,13 @@
       let finInvestmentChartInstance = null;
 
       function openFinanceHub() {
-        document.getElementById('view-home').classList.add('hidden');
-        document.getElementById('view-company').classList.add('hidden');
-        document.getElementById('view-general-report').classList.add('hidden');
-        document.getElementById('view-finance-hub').classList.remove('hidden');
-        document.getElementById('view-finance-hub').classList.add('flex');
+        showMainView('view-finance-hub');
         updateGreetings();
         renderFinanceHub();
       }
 
       function closeFinanceHubToPonto() {
-        document.getElementById('view-finance-hub').classList.add('hidden');
-        document.getElementById('view-home').classList.remove('hidden');
+        showMainView('view-home');
         renderHome();
       }
 
@@ -4260,12 +4267,7 @@
       }
 
       function openDocsHub() {
-        document.getElementById('view-home').classList.add('hidden');
-        document.getElementById('view-company').classList.add('hidden');
-        document.getElementById('view-general-report').classList.add('hidden');
-        document.getElementById('view-finance-hub').classList.add('hidden');
-        document.getElementById('view-docs-hub').classList.remove('hidden');
-        document.getElementById('view-docs-hub').classList.add('flex');
+        showMainView('view-docs-hub');
         updateGreetings();
         loadAndRenderDocs();
       }
@@ -4818,8 +4820,7 @@
       document.getElementById('btn-nav-docs').addEventListener('click', openDocsHub);
       document.getElementById('btn-fin-nav-docs').addEventListener('click', openDocsHub);
       document.getElementById('btn-docs-nav-ponto').addEventListener('click', () => {
-        document.getElementById('view-docs-hub').classList.add('hidden');
-        document.getElementById('view-home').classList.remove('hidden');
+        showMainView('view-home');
         renderHome();
       });
       document.getElementById('btn-docs-nav-financas').addEventListener('click', openFinanceHub);
