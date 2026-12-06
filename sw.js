@@ -1,5 +1,11 @@
-const CACHE_NAME = 'meu-hub-v11';
+const CACHE_NAME = 'meu-hub-v12';
+const CDN_CACHE = 'meu-hub-cdn-v1';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
+const CDN_ORIGINS = [
+  'https://cdn.tailwindcss.com/',
+  'https://cdn.jsdelivr.net/',
+  'https://unpkg.com/'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -11,7 +17,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== 'ocr-v1').map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== CDN_CACHE).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -19,12 +25,12 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  if (event.request.url.startsWith('https://cdn.jsdelivr.net/npm/')) {
+  if (CDN_ORIGINS.some((origin) => event.request.url.startsWith(origin))) {
     event.respondWith(
       caches.match(event.request).then((cached) => cached || fetch(event.request).then((res) => {
-        if (res && res.ok) {
+        if (res && (res.ok || res.type === 'opaque')) {
           const copy = res.clone();
-          caches.open('ocr-v1').then((c) => c.put(event.request, copy));
+          caches.open(CDN_CACHE).then((c) => c.put(event.request, copy));
         }
         return res;
       }))
