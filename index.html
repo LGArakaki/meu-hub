@@ -1308,7 +1308,30 @@
       <div class="flex-1 flex items-center justify-center min-h-0">
         <canvas id="scan-cv" class="max-w-full max-h-[55vh] rounded-xl touch-none"></canvas>
       </div>
-      <div class="space-y-2.5">
+      <div class="space-y-2">
+        <div class="grid grid-cols-12 gap-1.5 text-xs">
+          <input type="text" id="scan-edit-name" maxlength="60" placeholder="Nome do documento (opcional)" class="col-span-7 bg-white/10 border border-white/20 rounded-xl px-2.5 py-2 text-xs text-white placeholder:text-slate-400 outline-none" />
+          <select id="scan-edit-cat" class="col-span-5 bg-slate-800 border border-white/20 rounded-xl px-2 py-2 text-xs text-white outline-none">
+            <option value="Pessoais">Pessoais</option>
+            <option value="Holerites">Holerites</option>
+            <option value="Saúde">Saúde</option>
+            <option value="Casa">Casa</option>
+            <option value="Contas">Contas</option>
+            <option value="Banco">Banco</option>
+            <option value="Outros" selected>Outros</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between gap-2 text-xs flex-wrap">
+          <input type="date" id="scan-edit-val" title="Validade (opcional)" class="flex-1 min-w-[125px] bg-white/10 border border-white/20 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none disabled:opacity-40" />
+          <label class="inline-flex items-center gap-1 text-emerald-300 font-semibold cursor-pointer shrink-0 px-1">
+            <input type="checkbox" id="scan-edit-indet" class="rounded text-emerald-500" />
+            <span>Indeterminada</span>
+          </label>
+          <label class="inline-flex items-center gap-1 text-rose-300 font-semibold cursor-pointer shrink-0 px-1">
+            <input type="checkbox" id="scan-edit-expired" class="rounded text-rose-500" />
+            <span>Já vencido</span>
+          </label>
+        </div>
         <div class="grid grid-cols-3 gap-2 text-xs">
           <button type="button" id="btn-scan-rot" class="py-2 rounded-xl bg-white/15 hover:bg-white/25 font-semibold">Girar 90°</button>
           <button type="button" id="btn-scan-auto" class="py-2 rounded-xl bg-white/15 hover:bg-white/25 font-semibold">Detectar bordas</button>
@@ -1413,6 +1436,16 @@
             <label class="block text-xs font-semibold text-slate-600 mb-1">Validade (opcional)</label>
             <input type="date" id="doc-meta-val" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
           </div>
+        </div>
+        <div class="flex items-center justify-between gap-3 pt-1 flex-wrap">
+          <label class="flex items-center gap-2 text-xs font-semibold text-emerald-700 cursor-pointer">
+            <input type="checkbox" id="doc-meta-indet" class="rounded text-emerald-600" />
+            <span>Validade indeterminada</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs font-semibold text-rose-600 cursor-pointer">
+            <input type="checkbox" id="doc-meta-expired" class="rounded text-rose-600" />
+            <span>Já vencido</span>
+          </label>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" data-close-modal="modal-doc-meta" class="px-4 py-2 rounded-xl font-semibold text-slate-600 bg-slate-100">Cancelar</button>
@@ -4664,19 +4697,20 @@
       }
 
       function renderDocsHub() {
-        const cats = ['Todos', '★ Favoritos', ...DOC_BASE_CATS, 'Lixeira'];
+        const cats = ['Todos', '★ Favoritos', '⚠ Vencidos', ...DOC_BASE_CATS, 'Lixeira'];
         if (!cats.includes(docActiveCat)) docActiveCat = 'Todos';
         document.getElementById('doc-category-chips').innerHTML = cats.map(c => `
           <button type="button" data-doc-cat="${c}" class="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition ${c === docActiveCat ? 'bg-indigo-600 text-white accent-bg' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}">${c}</button>
         `).join('');
 
         // Validity alerts
-        const expiring = docAll.filter(r => !r.del && r.val && docDaysTo(r.val) <= 30).sort((a, b) => a.val.localeCompare(b.val));
+        const isDocExpiredOrSoon = r => Boolean(r.expired) || (Boolean(r.val) && docDaysTo(r.val) <= 30);
+        const expiring = docAll.filter(r => !r.del && isDocExpiredOrSoon(r)).sort((a, b) => (a.val || '0000').localeCompare(b.val || '0000'));
         const vencBanner = document.getElementById('doc-venc-banner');
         if (expiring.length > 0) {
           vencBanner.classList.remove('hidden');
           document.getElementById('doc-venc-list').innerHTML = expiring.map(r => `
-            <button type="button" data-open-doc="${r.id}" class="block w-full text-left font-semibold text-rose-700 hover:underline">${esc(docNameOf(r))}: ${docValText(r.val)}</button>
+            <button type="button" data-open-doc="${r.id}" class="block w-full text-left font-semibold text-rose-700 hover:underline">${esc(docNameOf(r))}: ${r.expired ? 'Documento vencido' : docValText(r.val)}</button>
           `).join('');
         } else {
           vencBanner.classList.add('hidden');
@@ -4688,7 +4722,8 @@
           if (Boolean(r.del) !== isTrash) return false;
           if (!isTrash && docActiveCat !== 'Todos') {
             if (docActiveCat === '★ Favoritos' && !r.fav) return false;
-            if (docActiveCat !== '★ Favoritos' && (r.cat || 'Outros') !== docActiveCat) return false;
+            else if (docActiveCat === '⚠ Vencidos' && !(r.expired || (r.val && docDaysTo(r.val) < 0))) return false;
+            else if (docActiveCat !== '★ Favoritos' && docActiveCat !== '⚠ Vencidos' && (r.cat || 'Outros') !== docActiveCat) return false;
           }
           const nm = docNameOf(r).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
           const tx = (r.texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -4710,7 +4745,8 @@
           const firstBlob = (r.pages || []).find(Boolean);
           const thumbUrl = firstBlob ? URL.createObjectURL(firstBlob) : '';
           if (thumbUrl) docThumbUrls.push(thumbUrl);
-          const valWarn = !isTrash && r.val && docDaysTo(r.val) <= 30;
+          const valWarn = !isTrash && (r.expired || (r.val && docDaysTo(r.val) <= 30));
+          const valWarnTxt = r.expired ? 'Documento vencido' : (r.val ? docValText(r.val) : '');
           const pageCount = (r.pages || []).filter(Boolean).length;
 
           return `<div class="bg-white rounded-2xl border border-slate-200 p-2.5 flex flex-col gap-2 shadow-xs hover:shadow-md transition relative">
@@ -4721,7 +4757,7 @@
               <div>
                 <p class="font-bold text-slate-900 text-xs truncate">${esc(docNameOf(r))}</p>
                 <p class="text-[10px] text-slate-500">${r.cat || 'Outros'} · ${pageCount} pág.</p>
-                ${valWarn ? `<p class="text-[10px] font-bold text-rose-600 mt-0.5">${docValText(r.val)}</p>` : ''}
+                ${valWarn ? `<p class="text-[10px] font-bold text-rose-600 mt-0.5">${valWarnTxt}</p>` : (r.indet ? '<p class="text-[10px] font-semibold text-emerald-600 mt-0.5">Validade indeterminada</p>' : '')}
               </div>
             </button>
             ${isTrash
@@ -5012,6 +5048,13 @@
       }
 
       function openScanEditor() {
+        const curExisting = docAll.find(x => x.id === (activeManageDocId || `${scanMode}_${scanSesId[scanMode]}`));
+        document.getElementById('scan-edit-name').value = curExisting && curExisting.name ? curExisting.name : '';
+        document.getElementById('scan-edit-cat').value = curExisting && curExisting.cat ? curExisting.cat : 'Outros';
+        document.getElementById('scan-edit-val').value = curExisting && curExisting.val ? curExisting.val : '';
+        document.getElementById('scan-edit-expired').checked = Boolean(curExisting && curExisting.expired);
+        document.getElementById('scan-edit-indet').checked = Boolean(curExisting && curExisting.indet);
+        document.getElementById('scan-edit-val').disabled = Boolean(curExisting && curExisting.indet);
         document.getElementById('modal-doc-edit').classList.remove('hidden');
         document.getElementById('btn-scan-more').classList.toggle('hidden', !(scanMode !== 'card' && scanFromCam));
         document.getElementById('btn-scan-save').textContent = scanMode !== 'card' ? (scanQueue.length ? 'Salvar e continuar' : 'Concluir') : 'Salvar digitalização';
@@ -5046,7 +5089,24 @@
         const pages = Array.from(L, p => p ? p.blob : null);
         const old = docAll.find(x => x.id === id);
         if (pages.some(Boolean)) {
-          const rec = { ...old, id, mode: m, session, pages, texto: old ? (old.texto || '') : '' };
+          const edName = document.getElementById('scan-edit-name') ? document.getElementById('scan-edit-name').value.trim() : '';
+          const edCat = document.getElementById('scan-edit-cat') ? document.getElementById('scan-edit-cat').value : 'Outros';
+          const edVal = document.getElementById('scan-edit-val') ? document.getElementById('scan-edit-val').value : '';
+          const edExp = document.getElementById('scan-edit-expired') ? document.getElementById('scan-edit-expired').checked : false;
+          const edIndet = document.getElementById('scan-edit-indet') ? document.getElementById('scan-edit-indet').checked : false;
+          const rec = {
+            ...old,
+            id,
+            mode: m,
+            session,
+            pages,
+            name: edName || (old && old.name ? old.name : ''),
+            cat: edCat || (old && old.cat ? old.cat : 'Outros'),
+            val: edIndet ? '' : (edVal || (old && old.val ? old.val : '')),
+            indet: edIndet,
+            expired: edIndet ? false : (edExp || (old && old.expired ? old.expired : false)),
+            texto: old ? (old.texto || '') : ''
+          };
           memoryDocsFallback = [...memoryDocsFallback.filter(x => x.id !== id), rec];
           await docsTx('readwrite', s => s.put(rec));
         } else if (old) {
@@ -5336,8 +5396,26 @@
         document.getElementById('doc-meta-name').value = docNameOf(docViewerRec);
         document.getElementById('doc-meta-cat').value = docViewerRec.cat || 'Outros';
         document.getElementById('doc-meta-val').value = docViewerRec.val || '';
+        document.getElementById('doc-meta-expired').checked = Boolean(docViewerRec.expired);
+        document.getElementById('doc-meta-indet').checked = Boolean(docViewerRec.indet);
+        document.getElementById('doc-meta-val').disabled = Boolean(docViewerRec.indet);
         document.getElementById('modal-doc-meta').classList.remove('hidden');
       });
+      document.getElementById('scan-edit-indet').addEventListener('change', (e) => {
+        document.getElementById('scan-edit-val').disabled = e.target.checked;
+        if (e.target.checked) { document.getElementById('scan-edit-val').value = ''; document.getElementById('scan-edit-expired').checked = false; }
+      });
+      document.getElementById('scan-edit-expired').addEventListener('change', (e) => {
+        if (e.target.checked) { document.getElementById('scan-edit-indet').checked = false; document.getElementById('scan-edit-val').disabled = false; }
+      });
+      document.getElementById('doc-meta-indet').addEventListener('change', (e) => {
+        document.getElementById('doc-meta-val').disabled = e.target.checked;
+        if (e.target.checked) { document.getElementById('doc-meta-val').value = ''; document.getElementById('doc-meta-expired').checked = false; }
+      });
+      document.getElementById('doc-meta-expired').addEventListener('change', (e) => {
+        if (e.target.checked) { document.getElementById('doc-meta-indet').checked = false; document.getElementById('doc-meta-val').disabled = false; }
+      });
+
       document.getElementById('form-doc-meta').addEventListener('submit', async (e) => {
         e.preventDefault();
         const id = document.getElementById('doc-meta-id').value;
@@ -5346,6 +5424,9 @@
         r.name = document.getElementById('doc-meta-name').value.trim();
         r.cat = document.getElementById('doc-meta-cat').value;
         r.val = document.getElementById('doc-meta-val').value;
+        r.indet = document.getElementById('doc-meta-indet').checked;
+        r.expired = r.indet ? false : document.getElementById('doc-meta-expired').checked;
+        if (r.indet) r.val = '';
         await docsTx('readwrite', s => s.put(r));
         if (docViewerRec && docViewerRec.id === r.id) document.getElementById('doc-viewer-title').textContent = docNameOf(r);
         closeModal('modal-doc-meta');
@@ -5996,7 +6077,7 @@
         });
         try {
           const allD = await docsTx('readonly', s => s.getAll()) || [];
-          const expD = allD.filter(r => !r.del && r.val && docDaysTo(r.val) <= 30);
+          const expD = allD.filter(r => !r.del && (r.expired || (r.val && docDaysTo(r.val) <= 30)));
           if (expD.length > 0) {
             alerts.push(`<button type="button" data-main-nav="view-docs-hub" class="w-full text-left bg-rose-50 border border-rose-200 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-rose-700 flex items-center justify-between">
               <span>${expD.length} documento(s) vencido(s) ou perto de vencer</span>
