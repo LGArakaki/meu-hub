@@ -375,6 +375,7 @@
         </div>
 
         <div id="indiv-report-breakdown" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+        <div id="indiv-report-additionals" class="hidden grid grid-cols-3 gap-2"></div>
 
         <div id="indiv-monthly-wrap" class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
           <div class="overflow-x-auto">
@@ -2206,9 +2207,9 @@
       function calculateRecordMetrics(rec, baseComp) {
         const comp = rec && rec.rateSnapshot ? { ...baseComp, ...rec.rateSnapshot } : baseComp;
         if (rec.dayType === 'off' || rec.dayType === 'absence') {
-          return { netMin: 0, normalMin: 0, overtimeMin: 0, nightMin: 0, totalBreakMin: 0, basePay: 0, otExtraPay: 0, nightExtraPay: 0, weekendExtraPay: 0, gross: 0 };
+          return { netMin: 0, normalMin: 0, overtimeMin: 0, nightMin: 0, satMin: 0, sunMin: 0, totalBreakMin: 0, basePay: 0, otExtraPay: 0, nightExtraPay: 0, weekendExtraPay: 0, gross: 0 };
         }
-        if (!rec.start || !rec.end) return { netMin: 0, normalMin: 0, overtimeMin: 0, nightMin: 0, totalBreakMin: 0, basePay: 0, otExtraPay: 0, nightExtraPay: 0, weekendExtraPay: 0, gross: 0 };
+        if (!rec.start || !rec.end) return { netMin: 0, normalMin: 0, overtimeMin: 0, nightMin: 0, satMin: 0, sunMin: 0, totalBreakMin: 0, basePay: 0, otExtraPay: 0, nightExtraPay: 0, weekendExtraPay: 0, gross: 0 };
         const start = new Date(rec.start);
         const end = new Date(rec.end);
         const totalMin = Math.max(0, Math.round((end - start) / 60000));
@@ -2228,7 +2229,7 @@
         const netMin = normalMin + overtimeMin;
         const totalBreakMin = Math.min(totalMin, breakNormal) + appliedBreakExtra;
 
-        if (netMin === 0) return { netMin: 0, normalMin: 0, overtimeMin: 0, nightMin: 0, totalBreakMin, gross: 0 };
+        if (netMin === 0) return { netMin: 0, normalMin: 0, overtimeMin: 0, nightMin: 0, satMin: 0, sunMin: 0, totalBreakMin, gross: 0 };
 
         const nightStartMin = parseTimeToMin(comp.nightStart || '22:00');
         const nightEndMin = parseTimeToMin(comp.nightEnd || '05:00');
@@ -2244,6 +2245,8 @@
         const extScale = extraRaw > 0 ? (overtimeMin / extraRaw) : 0;
 
         let rawNightMin = 0;
+        let satMinRaw = 0;
+        let sunMinRaw = 0;
         let otExtraPay = 0;
         let nightExtraPay = 0;
         let weekendExtraPay = 0;
@@ -2259,6 +2262,8 @@
           if (weightMin <= 0) continue;
 
           const dow = cur.getDay();
+          if (dow === 6) satMinRaw += weightMin;
+          else if (dow === 0) sunMinRaw += weightMin;
           const dayPct = dow === 0 ? sunPct : dow === 6 ? satPct : 0;
           const minRate = hourly / 60;
 
@@ -2279,10 +2284,12 @@
         }
 
         const nightMin = Math.round(rawNightMin * (totalMin > 0 ? (netMin / totalMin) : 0));
+        const satMin = Math.round(satMinRaw);
+        const sunMin = Math.round(sunMinRaw);
         const basePay = (netMin / 60) * (hourly + bonusHr);
 
         const gross = basePay + otExtraPay + nightExtraPay + weekendExtraPay;
-        return { netMin, normalMin, overtimeMin, nightMin, totalBreakMin, basePay, otExtraPay, nightExtraPay, weekendExtraPay, gross };
+        return { netMin, normalMin, overtimeMin, nightMin, satMin, sunMin, totalBreakMin, basePay, otExtraPay, nightExtraPay, weekendExtraPay, gross };
       }
 
       function getMonthlyBonuses(comp, completedWorkedCount, hasAbsence = false) {
@@ -2600,6 +2607,27 @@
         lucide.createIcons();
       }
 
+      function renderReportAdditionals(nightMin, satMin, sunMin) {
+        const box = document.getElementById('indiv-report-additionals');
+        if (!box) return;
+        const items = [];
+        if (nightMin > 0) items.push({ label: 'Noturno', val: formatHours(nightMin), cls: 'bg-slate-800 text-white border-slate-700', lblCls: 'text-slate-300' });
+        if (satMin > 0) items.push({ label: 'Sábado', val: formatHours(satMin), cls: 'bg-sky-50 text-sky-900 border-sky-200', lblCls: 'text-sky-700' });
+        if (sunMin > 0) items.push({ label: 'Domingo', val: formatHours(sunMin), cls: 'bg-rose-50 text-rose-900 border-rose-200', lblCls: 'text-rose-700' });
+        if (!items.length) {
+          box.classList.add('hidden');
+          box.innerHTML = '';
+          return;
+        }
+        box.className = `grid grid-cols-${items.length} gap-2`;
+        box.innerHTML = items.map(it => `
+          <div class="border rounded-xl px-3 py-2 flex items-center justify-between gap-2 ${it.cls}">
+            <span class="text-[11px] font-semibold ${it.lblCls}">${it.label}</span>
+            <span class="text-xs font-extrabold tabular-nums">${it.val}</span>
+          </div>
+        `).join('');
+      }
+
       function renderIndividualReport() {
         const comp = state.companies.find(c => c.id === activeCompanyId);
         if (!comp) return;
@@ -2611,7 +2639,7 @@
           const year = viewDate.getFullYear();
           document.getElementById('indiv-report-period').textContent = `${esc(comp.name)} · Ano ${year}`;
           const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-          let yNet = 0, yOt = 0, yBonus = 0, yGross = 0;
+          let yNet = 0, yOt = 0, yNight = 0, ySat = 0, ySun = 0, yBonus = 0, yGross = 0;
           const mHours = [], mGross = [], rows = [];
 
           for (let m = 0; m < 12; m++) {
@@ -2622,7 +2650,7 @@
             const dSet = new Set();
             workedRecs.forEach(r => {
               const c = calculateRecordMetrics(r, comp);
-              mMin += c.netMin; mOt += c.overtimeMin; mG += c.gross;
+              mMin += c.netMin; mOt += c.overtimeMin; yNight += c.nightMin; ySat += c.satMin; ySun += c.sunMin; mG += c.gross;
               dSet.add(r.start.slice(0, 10));
             });
             const mBon = getMonthlyBonuses(comp, workedRecs.length, hasAbs);
@@ -2644,6 +2672,7 @@
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><p class="text-[11px] text-slate-500">Bônus no Ano</p><p class="font-bold text-emerald-600 text-sm mt-0.5">${formatCurrency(yBonus, comp.currency)}</p></div>
             <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3"><p class="text-[11px] text-indigo-700">Total Anual</p><p class="font-bold text-indigo-700 text-sm mt-0.5">${formatCurrency(yGross, comp.currency)}</p></div>
           `;
+          renderReportAdditionals(yNight, ySat, ySun);
           document.getElementById('indiv-annual-tbody').innerHTML = rows.join('');
 
           const ctx = document.getElementById('indiv-annual-chart').getContext('2d');
@@ -2661,12 +2690,14 @@
         const recs = allPeriodRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
         document.getElementById('indiv-report-period').textContent = `${esc(comp.name)} · ${viewDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}`;
 
-        let netMin = 0, otMin = 0, nightMin = 0, gross = 0;
+        let netMin = 0, otMin = 0, nightMin = 0, satMin = 0, sunMin = 0, gross = 0;
         recs.forEach(r => {
           const c = calculateRecordMetrics(r, comp);
           netMin += c.netMin;
           otMin += c.overtimeMin;
           nightMin += c.nightMin;
+          satMin += c.satMin;
+          sunMin += c.sunMin;
           gross += c.gross;
         });
         const monthlyBonus = getMonthlyBonuses(comp, recs.length, hasAbsence);
@@ -2678,6 +2709,7 @@
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><p class="text-[11px] text-slate-500">Bônus / Ajudas</p><p class="font-bold text-emerald-600 text-sm mt-0.5">${formatCurrency(monthlyBonus, comp.currency)}</p></div>
           <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3"><p class="text-[11px] text-indigo-700">Estimativa Bruta</p><p class="font-bold text-indigo-700 text-sm mt-0.5">${formatCurrency(gross, comp.currency)}</p></div>
         `;
+        renderReportAdditionals(nightMin, satMin, sunMin);
 
         const tbody = document.getElementById('indiv-report-tbody');
         tbody.innerHTML = recs.length === 0
@@ -2939,7 +2971,7 @@
       }
 
       function exportCsv(companiesList, refDate, filename) {
-        const lines = ['Empresa,Data,Turno,Entrada,Saida,Intervalo(min),Liquido(min),Estimativa,Moeda,Observacao'];
+        const lines = ['Empresa,Data,Turno,Entrada,Saida,Intervalo(min),Liquido(min),Noturno(min),Sabado(min),Domingo(min),Estimativa,Moeda,Observacao'];
         companiesList.forEach(comp => {
           const recs = getCompanyRecordsForPeriod(comp.id, refDate).filter(r => r.end);
           recs.forEach(r => {
@@ -2952,6 +2984,9 @@
               r.end.slice(11, 16),
               c.totalBreakMin || 0,
               c.netMin,
+              c.nightMin || 0,
+              c.satMin || 0,
+              c.sunMin || 0,
               c.gross.toFixed(2),
               comp.currency,
               `"${(r.note || '').replace(/"/g, '""')}"`
@@ -3284,10 +3319,10 @@
           const allRecs = getCompanyRecordsForPeriod(comp.id, refDate);
           const hasAbs = allRecs.some(r => r.dayType === 'absence');
           const recs = allRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
-          let sumMin = 0, sumOt = 0, sumGross = 0;
+          let sumMin = 0, sumOt = 0, sumNight = 0, sumSat = 0, sumSun = 0, sumGross = 0;
           recs.forEach(r => {
             const c = calculateRecordMetrics(r, comp);
-            sumMin += c.netMin; sumOt += c.overtimeMin; sumGross += c.gross;
+            sumMin += c.netMin; sumOt += c.overtimeMin; sumNight += c.nightMin; sumSat += c.satMin; sumSun += c.sunMin; sumGross += c.gross;
             rows.push({
               Empresa: comp.name,
               Data: r.start.slice(0, 10),
@@ -3297,6 +3332,9 @@
               Intervalo_min: c.totalBreakMin,
               Horas_Liquidas: formatHours(c.netMin),
               Horas_Extras: formatHours(c.overtimeMin),
+              Noturno: formatHours(c.nightMin),
+              Sabado: formatHours(c.satMin),
+              Domingo: formatHours(c.sunMin),
               Estimativa: Number(c.gross.toFixed(2)),
               Moeda: comp.currency,
               Observacao: r.note || ''
@@ -3307,6 +3345,9 @@
             Empresa: comp.name,
             Total_Horas: formatHours(sumMin),
             Horas_Extras: formatHours(sumOt),
+            Noturno: formatHours(sumNight),
+            Sabado: formatHours(sumSat),
+            Domingo: formatHours(sumSun),
             Bonus_Mensais: bonus,
             Estimativa_Total: Number((sumGross + bonus).toFixed(2)),
             Moeda: comp.currency
