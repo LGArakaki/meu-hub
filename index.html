@@ -5,9 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#4f46e5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg" />
-  <link rel="apple-touch-icon" href="icon.svg" />
   <title>Meu Hub</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -1108,6 +1105,21 @@
           <label class="block text-xs font-semibold text-slate-600 mb-1">Observação</label>
           <input type="text" id="rec-note" placeholder="Ex.: Hora extra autorizada" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
         </div>
+        <div id="rec-daily-photo-wrap" class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="camera" class="w-3.5 h-3.5 text-indigo-600"></i>
+              Foto do relatório diário
+            </span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btn-rec-pick-photo" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">Anexar foto</button>
+              <button type="button" id="btn-rec-del-photo" class="hidden px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">Remover</button>
+            </div>
+          </div>
+          <div id="rec-daily-photo-preview" class="hidden">
+            <img id="rec-daily-photo-img" src="" alt="Relatório diário" class="w-full max-h-40 object-contain rounded-lg border border-slate-200 bg-white cursor-pointer" />
+          </div>
+        </div>
         <div class="flex items-center justify-between pt-2">
           <div class="flex items-center gap-1">
             <button type="button" id="btn-delete-record" title="Excluir registro" aria-label="Excluir registro" class="hidden text-rose-600 hover:bg-rose-50 p-2.5 rounded-xl transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
@@ -1679,8 +1691,13 @@
         </button>
       </div>
       <div id="payslip-preview-body" class="flex-1 overflow-auto p-4 flex items-center justify-center bg-slate-50"></div>
+      <div id="payslip-preview-footer" class="hidden px-5 py-3 border-t border-slate-200 bg-white flex items-center justify-end gap-2">
+        <button type="button" id="btn-preview-replace-photo" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">Trocar foto</button>
+        <button type="button" id="btn-preview-delete-photo" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">Excluir foto</button>
+      </div>
     </div>
   </div>
+  <input type="file" id="input-daily-report-photo" accept="image/*" class="hidden" />
 
   <!-- Modal: Dependentes e Despesas -->
   <div id="modal-finance" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -2542,6 +2559,9 @@
                   <p class="font-bold text-slate-900 text-sm tabular-nums">${isOff || isAbsence ? '--' : (e ? formatHours(calc.netMin) : '--')}</p>
                   <p class="text-xs font-semibold text-indigo-600 tabular-nums">${isOff || isAbsence ? '--' : (e ? formatCurrency(calc.gross, comp.currency) : '--')}</p>
                 </div>
+                ${!isOff && !isAbsence ? (r.hasReportPhoto
+                  ? `<button type="button" data-view-daily-photo="${r.id}" title="Ver foto do relatório diário" aria-label="Ver foto do relatório diário" class="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition"><i data-lucide="file-image" class="w-4 h-4"></i></button>`
+                  : `<button type="button" data-attach-daily-photo="${r.id}" title="Anexar foto do relatório diário" aria-label="Anexar foto do relatório diário" class="p-2 rounded-xl bg-slate-100 hover:bg-indigo-100 text-slate-500 hover:text-indigo-700 transition"><i data-lucide="camera" class="w-4 h-4"></i></button>`) : ''}
                 ${!isOff && !isAbsence && e ? `<button type="button" data-duplicate-record="${r.id}" title="Duplicar para o dia seguinte" aria-label="Duplicar para o dia seguinte" class="p-2 rounded-xl bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 transition">
                   <i data-lucide="copy" class="w-4 h-4"></i>
                 </button>` : ''}
@@ -3054,6 +3074,7 @@
         updateRecordLivePreview();
         document.getElementById('btn-delete-record').classList.toggle('hidden', !isEdit);
         document.getElementById('btn-duplicate-modal-record').classList.toggle('hidden', !(isEdit && rec && rec.end));
+        loadModalRecordDailyPhoto(rec);
         document.getElementById('modal-record').classList.remove('hidden');
       }
 
@@ -3181,7 +3202,7 @@
             req.onsuccess = () => res(req.result || []);
             req.onerror = rej;
           });
-          return all.filter(x => x.companyId === companyId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+          return all.filter(x => x.companyId === companyId && x.kind !== 'daily_report').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         } catch (e) {
           return memoryPayslipsFallback.filter(x => x.companyId === companyId);
         }
@@ -3731,6 +3752,7 @@
           breakNormalMin: dayType === 'worked' ? (Number(document.getElementById('rec-break-normal').value) || 0) : 0,
           breakExtraMin: dayType === 'worked' ? (Number(document.getElementById('rec-break-extra').value) || 0) : 0,
           rateSnapshot: existingRec && existingRec.rateSnapshot ? existingRec.rateSnapshot : buildRateSnapshot(compObj),
+          hasReportPhoto: existingRec ? Boolean(existingRec.hasReportPhoto) : false,
           note: document.getElementById('rec-note').value.trim()
         };
         if (id) {
@@ -3744,6 +3766,14 @@
           logHistory(activeCompanyId, 'Criação', `Criado registro manual em ${startVal.slice(0, 10)}`, null, payload.id);
         }
         saveState();
+        if (pendingModalPhotoRemoved && id) {
+          removeDailyReportPhoto(id).then(() => renderCompanyView());
+          pendingModalPhotoRemoved = false;
+        } else if (pendingModalPhotoDataUrl) {
+          const dUrl = pendingModalPhotoDataUrl;
+          pendingModalPhotoDataUrl = null;
+          saveDailyReportPhoto(payload, dUrl).then(() => renderCompanyView());
+        }
         closeModal('modal-record');
         renderCompanyView();
         showToast('Registro salvo!', 'success');
@@ -3760,6 +3790,7 @@
         openConfirm('Excluir registro', 'Tem certeza que deseja excluir este registro de ponto?', () => {
           const target = state.records.find(r => r.id === id);
           if (target) logHistory(activeCompanyId, 'Exclusão', `Excluído registro de ${target.start.slice(0, 10)}`, target, id);
+          removeDailyReportPhoto(id);
           state.records = state.records.filter(r => r.id !== id);
           saveState();
           closeModal('modal-record');
@@ -3908,6 +3939,8 @@
           const item = items.find(x => x.id === viewPs.dataset.viewPayslip);
           if (!item) return;
           document.getElementById('payslip-preview-title').textContent = item.name;
+          const footer = document.getElementById('payslip-preview-footer');
+          if (footer) footer.classList.add('hidden');
           const body = document.getElementById('payslip-preview-body');
           if ((item.type || '').startsWith('image/')) {
             body.innerHTML = `<img src="${item.dataUrl}" alt="${esc(item.name)}" class="max-w-full max-h-[70vh] rounded-xl object-contain" />`;
@@ -6143,14 +6176,216 @@
       applyTheme();
       renderHome();
       renderDashboard();
-    })();
-  </script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+      // ==================== FOTO DO RELATÓRIO DIÁRIO POR DIA TRABALHADO ====================
+      let pendingDailyPhotoRecordId = null;
+      let pendingModalPhotoDataUrl = null;
+      let pendingModalPhotoRemoved = false;
+      let activePreviewPhotoRecordId = null;
+
+      async function getDailyReportPhoto(recordId) {
+        if (!recordId) return null;
+        const id = `dr_${recordId}`;
+        try {
+          const db = await openPayslipDB();
+          const res = await new Promise((res, rej) => {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get(id);
+            req.onsuccess = () => res(req.result || null);
+            req.onerror = rej;
+          });
+          if (res) return res;
+        } catch (e) {}
+        return memoryPayslipsFallback.find(x => x.id === id) || null;
+      }
+
+      async function saveDailyReportPhoto(rec, dataUrl) {
+        if (!rec || !dataUrl) return;
+        const dateFmt = rec.start ? rec.start.slice(0, 10).split('-').reverse().join('/') : '';
+        await savePayslipRecord({
+          id: `dr_${rec.id}`,
+          companyId: rec.companyId,
+          recordId: rec.id,
+          kind: 'daily_report',
+          name: `Relatório Diário ${dateFmt}`,
+          type: 'image/jpeg',
+          dataUrl,
+          createdAt: new Date().toISOString()
+        });
+        rec.hasReportPhoto = true;
+        saveState();
+      }
+
+      async function removeDailyReportPhoto(recordId) {
+        if (!recordId) return;
+        await deletePayslipById(`dr_${recordId}`);
+        const rec = state.records.find(r => r.id === recordId);
+        if (rec) {
+          rec.hasReportPhoto = false;
+          saveState();
+        }
+      }
+
+      function compressReportImage(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = reject;
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = reject;
+            img.onload = () => {
+              const maxSide = 1600;
+              let w = img.width, h = img.height;
+              if (w > maxSide || h > maxSide) {
+                if (w >= h) { h = Math.round(h * maxSide / w); w = maxSide; }
+                else { w = Math.round(w * maxSide / h); h = maxSide; }
+              }
+              const c = document.createElement('canvas');
+              c.width = w; c.height = h;
+              c.getContext('2d').drawImage(img, 0, 0, w, h);
+              resolve(c.toDataURL('image/jpeg', 0.85));
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function loadModalRecordDailyPhoto(rec) {
+        pendingModalPhotoDataUrl = null;
+        pendingModalPhotoRemoved = false;
+        const wrap = document.getElementById('rec-daily-photo-wrap');
+        const prev = document.getElementById('rec-daily-photo-preview');
+        const img = document.getElementById('rec-daily-photo-img');
+        const btnPick = document.getElementById('btn-rec-pick-photo');
+        const btnDel = document.getElementById('btn-rec-del-photo');
+        const dayType = document.getElementById('rec-day-type').value;
+        wrap.classList.toggle('hidden', dayType === 'off' || dayType === 'absence');
+        prev.classList.add('hidden');
+        btnDel.classList.add('hidden');
+        btnPick.textContent = 'Anexar foto';
+        if (rec && rec.id) {
+          const photo = await getDailyReportPhoto(rec.id);
+          if (photo && photo.dataUrl) {
+            img.src = photo.dataUrl;
+            prev.classList.remove('hidden');
+            btnDel.classList.remove('hidden');
+            btnPick.textContent = 'Trocar foto';
+          }
+        }
+      }
+
+      async function openDailyPhotoPreview(recordId) {
+        const rec = state.records.find(r => r.id === recordId);
+        const photo = await getDailyReportPhoto(recordId);
+        if (!photo || !photo.dataUrl) {
+          if (rec) { rec.hasReportPhoto = false; saveState(); renderCompanyView(); }
+          showToast('Foto não encontrada.', 'warning');
+          return;
+        }
+        activePreviewPhotoRecordId = recordId;
+        const dateFmt = rec && rec.start ? rec.start.slice(0, 10).split('-').reverse().join('/') : '';
+        document.getElementById('payslip-preview-title').textContent = `Relatório Diário · ${dateFmt}`;
+        document.getElementById('payslip-preview-body').innerHTML = `<img src="${photo.dataUrl}" alt="Relatório Diário" class="max-w-full max-h-[70vh] rounded-xl shadow-sm object-contain" />`;
+        document.getElementById('payslip-preview-footer').classList.remove('hidden');
+        document.getElementById('modal-payslip-preview').classList.remove('hidden');
+        lucide.createIcons();
+      }
+
+      document.getElementById('rec-day-type').addEventListener('change', () => {
+        const dt = document.getElementById('rec-day-type').value;
+        document.getElementById('rec-daily-photo-wrap').classList.toggle('hidden', dt === 'off' || dt === 'absence');
       });
-    }
+
+      document.getElementById('btn-rec-pick-photo').addEventListener('click', () => {
+        pendingDailyPhotoRecordId = '__modal__';
+        document.getElementById('input-daily-report-photo').click();
+      });
+
+      document.getElementById('btn-rec-del-photo').addEventListener('click', () => {
+        pendingModalPhotoDataUrl = null;
+        pendingModalPhotoRemoved = true;
+        document.getElementById('rec-daily-photo-preview').classList.add('hidden');
+        document.getElementById('btn-rec-del-photo').classList.add('hidden');
+        document.getElementById('btn-rec-pick-photo').textContent = 'Anexar foto';
+      });
+
+      document.getElementById('rec-daily-photo-img').addEventListener('click', () => {
+        const src = document.getElementById('rec-daily-photo-img').src;
+        if (!src) return;
+        const recId = document.getElementById('rec-id').value;
+        if (recId && !pendingModalPhotoDataUrl) {
+          openDailyPhotoPreview(recId);
+        } else {
+          document.getElementById('payslip-preview-title').textContent = 'Pré-visualização do Relatório';
+          document.getElementById('payslip-preview-body').innerHTML = `<img src="${src}" alt="Relatório Diário" class="max-w-full max-h-[70vh] rounded-xl shadow-sm object-contain" />`;
+          document.getElementById('payslip-preview-footer').classList.add('hidden');
+          document.getElementById('modal-payslip-preview').classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('btn-preview-replace-photo').addEventListener('click', () => {
+        if (!activePreviewPhotoRecordId) return;
+        pendingDailyPhotoRecordId = activePreviewPhotoRecordId;
+        document.getElementById('input-daily-report-photo').click();
+      });
+
+      document.getElementById('btn-preview-delete-photo').addEventListener('click', () => {
+        if (!activePreviewPhotoRecordId) return;
+        const targetId = activePreviewPhotoRecordId;
+        openConfirm('Excluir foto do relatório', 'Deseja remover a foto do relatório diário deste registro?', async () => {
+          await removeDailyReportPhoto(targetId);
+          closeModal('modal-payslip-preview');
+          renderCompanyView();
+          showToast('Foto removida.', 'info');
+        });
+      });
+
+      document.getElementById('company-records-list').addEventListener('click', (e) => {
+        const attachBtn = e.target.closest('[data-attach-daily-photo]');
+        if (attachBtn) {
+          e.stopPropagation();
+          pendingDailyPhotoRecordId = attachBtn.dataset.attachDailyPhoto;
+          document.getElementById('input-daily-report-photo').click();
+          return;
+        }
+        const viewBtn = e.target.closest('[data-view-daily-photo]');
+        if (viewBtn) {
+          e.stopPropagation();
+          openDailyPhotoPreview(viewBtn.dataset.viewDailyPhoto);
+        }
+      });
+
+      document.getElementById('input-daily-report-photo').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        try {
+          const dataUrl = await compressReportImage(file);
+          if (pendingDailyPhotoRecordId === '__modal__') {
+            pendingModalPhotoDataUrl = dataUrl;
+            pendingModalPhotoRemoved = false;
+            document.getElementById('rec-daily-photo-img').src = dataUrl;
+            document.getElementById('rec-daily-photo-preview').classList.remove('hidden');
+            document.getElementById('btn-rec-del-photo').classList.remove('hidden');
+            document.getElementById('btn-rec-pick-photo').textContent = 'Trocar foto';
+          } else if (pendingDailyPhotoRecordId) {
+            const rec = state.records.find(r => r.id === pendingDailyPhotoRecordId);
+            if (rec) {
+              await saveDailyReportPhoto(rec, dataUrl);
+              renderCompanyView();
+              if (!document.getElementById('modal-payslip-preview').classList.contains('hidden')) {
+                openDailyPhotoPreview(rec.id);
+              }
+              showToast('Foto do relatório salva!', 'success');
+            }
+          }
+        } catch (err) {
+          showToast('Não foi possível carregar a foto.', 'error');
+        }
+      });
+
+    })();
   </script>
 </body>
 </html>
