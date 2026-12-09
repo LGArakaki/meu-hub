@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meu-hub-v20';
+const CACHE_NAME = 'meu-hub-v21';
 const CDN_CACHE = 'meu-hub-cdn-v1';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 const CDN_ORIGINS = [

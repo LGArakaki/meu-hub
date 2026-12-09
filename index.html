@@ -1036,6 +1036,11 @@
               <label class="block text-xs font-medium text-slate-600 mb-1">Noite · Na hora extra</label>
               <input type="number" id="comp-break-night-extra" min="0" step="5" value="30" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             </div>
+            <div class="col-span-2">
+              <label class="block text-xs font-medium text-slate-600 mb-1">Noite · Intervalo dentro do horário noturno (min)</label>
+              <input type="number" id="comp-break-night-inside" min="0" step="5" placeholder="Ex.: 60 (vazio = proporcional)" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <p class="text-[11px] text-slate-400 mt-1">Se seu almoço é 01:00–02:00 (60 min) e os outros 10 min são fora de 22:00–05:00, informe 60.</p>
+            </div>
           </div>
         </div>
 
@@ -2245,6 +2250,23 @@
         const extScale = extraRaw > 0 ? (overtimeMin / extraRaw) : 0;
 
         let rawNightMin = 0;
+        for (let i = 0; i < totalMin; i++) {
+          const cur = new Date(start.getTime() + i * 60000);
+          const minOfDay = cur.getHours() * 60 + cur.getMinutes();
+          if (isMinuteInNightWindow(minOfDay, nightStartMin, nightEndMin)) rawNightMin++;
+        }
+
+        const rawNightInsideVal = (comp.breakNightInsideMin !== undefined && comp.breakNightInsideMin !== null && comp.breakNightInsideMin !== '')
+          ? Number(comp.breakNightInsideMin)
+          : (baseComp && baseComp.breakNightInsideMin !== undefined && baseComp.breakNightInsideMin !== null && baseComp.breakNightInsideMin !== '' ? Number(baseComp.breakNightInsideMin) : null);
+
+        const useExactNightBreak = rawNightInsideVal !== null && rawNightMin > 0;
+        const nightBreakMin = useExactNightBreak ? Math.min(rawNightMin, totalBreakMin, Math.max(0, rawNightInsideVal)) : 0;
+        const dayBreakMin = useExactNightBreak ? Math.max(0, totalBreakMin - nightBreakMin) : 0;
+        const rawDayMin = Math.max(0, totalMin - rawNightMin);
+        const nightScale = useExactNightBreak ? (rawNightMin - nightBreakMin) / rawNightMin : 0;
+        const dayScale = useExactNightBreak && rawDayMin > 0 ? Math.max(0, (rawDayMin - dayBreakMin) / rawDayMin) : 0;
+
         let satMinRaw = 0;
         let sunMinRaw = 0;
         let otExtraPay = 0;
@@ -2255,10 +2277,9 @@
           const cur = new Date(start.getTime() + i * 60000);
           const minOfDay = cur.getHours() * 60 + cur.getMinutes();
           const isNight = isMinuteInNightWindow(minOfDay, nightStartMin, nightEndMin);
-          if (isNight) rawNightMin++;
 
           const isExtra = i >= normalSpanMin;
-          const weightMin = isExtra ? extScale : normScale;
+          const weightMin = useExactNightBreak ? (isNight ? nightScale : dayScale) : (isExtra ? extScale : normScale);
           if (weightMin <= 0) continue;
 
           const dow = cur.getDay();
@@ -2283,7 +2304,7 @@
           }
         }
 
-        const nightMin = Math.round(rawNightMin * (totalMin > 0 ? (netMin / totalMin) : 0));
+        const nightMin = useExactNightBreak ? Math.max(0, rawNightMin - nightBreakMin) : Math.round(rawNightMin * (totalMin > 0 ? (netMin / totalMin) : 0));
         const satMin = Math.round(satMinRaw);
         const sunMin = Math.round(sunMinRaw);
         const basePay = (netMin / 60) * (hourly + bonusHr);
@@ -3026,6 +3047,7 @@
         document.getElementById('comp-break-day-extra').value = comp ? (comp.breakDayExtraMin !== undefined ? comp.breakDayExtraMin : 30) : 30;
         document.getElementById('comp-break-night').value = comp ? (comp.breakNightMin !== undefined ? comp.breakNightMin : 70) : 70;
         document.getElementById('comp-break-night-extra').value = comp ? (comp.breakNightExtraMin !== undefined ? comp.breakNightExtraMin : 30) : 30;
+        document.getElementById('comp-break-night-inside').value = comp ? (comp.breakNightInsideMin !== undefined && comp.breakNightInsideMin !== null ? comp.breakNightInsideMin : '') : 60;
 
         tempCompanyImage = comp ? (comp.image || '') : '';
         document.getElementById('comp-img-search-panel').classList.add('hidden');
@@ -3674,7 +3696,8 @@
           breakDayMin: Number(document.getElementById('comp-break-day').value) || 0,
           breakDayExtraMin: Number(document.getElementById('comp-break-day-extra').value) || 0,
           breakNightMin: Number(document.getElementById('comp-break-night').value) || 0,
-          breakNightExtraMin: Number(document.getElementById('comp-break-night-extra').value) || 0
+          breakNightExtraMin: Number(document.getElementById('comp-break-night-extra').value) || 0,
+          breakNightInsideMin: document.getElementById('comp-break-night-inside').value.trim() === '' ? null : (Number(document.getElementById('comp-break-night-inside').value) || 0)
         };
 
         if (id) {
