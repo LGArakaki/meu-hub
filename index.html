@@ -324,6 +324,7 @@
             <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Calendário do mês</h4>
             <div class="flex items-center gap-2 text-[10px] text-slate-500 flex-wrap justify-end">
               <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Normal</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-800"></span>Noite</span>
               <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Extra</span>
               <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-400"></span>Folga</span>
               <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Falta</span>
@@ -2560,11 +2561,19 @@
             const hasOffDay = dayRecs.some(r => r.dayType === 'off');
             const workedRecs = dayRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
             let hasOt = false;
-            workedRecs.forEach(r => { if (calculateRecordMetrics(r, comp).overtimeMin > 0) hasOt = true; });
+            let hasNight = false;
+            workedRecs.forEach(r => {
+              if (r.shift === 'night') hasNight = true;
+              if (calculateRecordMetrics(r, comp).overtimeMin > 0) hasOt = true;
+            });
             let cls = 'text-slate-500 hover:bg-slate-100';
             if (hasAbsenceDay) cls = 'bg-rose-100 text-rose-700 font-bold border border-rose-300';
             else if (hasOffDay && workedRecs.length === 0) cls = 'bg-slate-200 text-slate-700 font-semibold border border-slate-300';
-            else if (workedRecs.length > 0) cls = hasOt ? 'bg-amber-100 text-amber-800 font-bold border border-amber-300' : 'bg-indigo-100 text-indigo-800 font-bold border border-indigo-200';
+            else if (workedRecs.length > 0) {
+              if (hasNight && hasOt) cls = 'bg-slate-800 text-amber-300 font-bold border-2 border-amber-400';
+              else if (hasNight) cls = 'bg-slate-800 text-white font-bold border border-slate-900';
+              else cls = hasOt ? 'bg-amber-100 text-amber-800 font-bold border border-amber-300' : 'bg-indigo-100 text-indigo-800 font-bold border border-indigo-200';
+            }
             cells.push(`<button type="button" data-cal-day="${isoPrefix}" class="py-1.5 rounded-lg transition ${cls}">${d}</button>`);
           }
           calGrid.innerHTML = cells.join('');
