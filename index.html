@@ -378,20 +378,27 @@
         <div id="indiv-report-breakdown" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
         <div id="indiv-report-additionals" class="hidden grid grid-cols-3 gap-2"></div>
 
-        <div id="indiv-monthly-wrap" class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th class="px-3 py-2.5 font-semibold">Data</th>
-                  <th class="px-3 py-2.5 font-semibold">Turno</th>
-                  <th class="px-3 py-2.5 font-semibold">Horário</th>
-                  <th class="px-3 py-2.5 font-semibold">Líquido</th>
-                  <th class="px-3 py-2.5 font-semibold text-right">Estimativa</th>
-                </tr>
-              </thead>
-              <tbody id="indiv-report-tbody" class="divide-y divide-slate-100"></tbody>
-            </table>
+        <div id="indiv-monthly-wrap" class="space-y-3">
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Calendário de Horas</h4>
+              <div class="flex items-center gap-2 text-[10px] text-slate-500 flex-wrap justify-end">
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Dia</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-800"></span>Noite</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Extra</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-400"></span>Folga</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Falta</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-400">
+              <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+            </div>
+            <div id="indiv-report-calendar" class="grid grid-cols-7 gap-1"></div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Observações do Período</h4>
+            <div id="indiv-report-notes" class="space-y-1.5 text-xs"></div>
           </div>
         </div>
 
@@ -2741,21 +2748,86 @@
         `;
         renderReportAdditionals(nightMin, satMin, sunMin);
 
-        const tbody = document.getElementById('indiv-report-tbody');
-        tbody.innerHTML = recs.length === 0
-          ? '<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Nenhum registro concluído neste mês.</td></tr>'
-          : recs.map(r => {
-              const s = new Date(r.start);
-              const e = new Date(r.end);
-              const c = calculateRecordMetrics(r, comp);
-              return `<tr>
-                <td class="px-3 py-2.5 font-medium">${s.toLocaleDateString('pt-BR')}</td>
-                <td class="px-3 py-2.5">${r.shift === 'night' ? 'Noite' : 'Dia'}</td>
-                <td class="px-3 py-2.5 tabular-nums">${s.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}–${e.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</td>
-                <td class="px-3 py-2.5 font-semibold tabular-nums">${formatHours(c.netMin)}</td>
-                <td class="px-3 py-2.5 text-right font-semibold text-indigo-600 tabular-nums">${formatCurrency(c.gross, comp.currency)}</td>
-              </tr>`;
-            }).join('');
+        // Render Calendar Format Report
+        const calWrap = document.getElementById('indiv-report-calendar');
+        const y = viewDate.getFullYear();
+        const m = viewDate.getMonth();
+        const firstDow = new Date(y, m, 1).getDay();
+        const daysInM = new Date(y, m + 1, 0).getDate();
+        const calCells = [];
+        for (let i = 0; i < firstDow; i++) calCells.push('<div></div>');
+        for (let d = 1; d <= daysInM; d++) {
+          const isoPrefix = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const dayAll = allPeriodRecs.filter(r => r.start && r.start.startsWith(isoPrefix));
+          const hasAbs = dayAll.some(r => r.dayType === 'absence');
+          const hasOff = dayAll.some(r => r.dayType === 'off');
+          const dayWorked = dayAll.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
+          let dayNet = 0, dayOt = 0, dayNight = false;
+          dayWorked.forEach(r => {
+            const c = calculateRecordMetrics(r, comp);
+            dayNet += c.netMin;
+            dayOt += c.overtimeMin;
+            if (r.shift === 'night') dayNight = true;
+          });
+          const hasNote = dayAll.some(r => r.note && r.note.trim());
+
+          let cls = 'bg-slate-50/70 text-slate-400 border-slate-100';
+          let subHtml = '<span class="text-[10px] opacity-40">—</span>';
+          let dotCls = 'bg-indigo-500';
+
+          if (hasAbs) {
+            cls = 'bg-rose-50 text-rose-700 border-rose-200';
+            subHtml = '<span class="text-[9px] font-bold">Falta</span>';
+          } else if (hasOff && dayWorked.length === 0) {
+            cls = 'bg-slate-200/80 text-slate-700 border-slate-300';
+            subHtml = '<span class="text-[9px] font-semibold">Folga</span>';
+          } else if (dayWorked.length > 0) {
+            if (dayNight && dayOt > 0) {
+              cls = 'bg-slate-800 text-amber-300 border-2 border-amber-400';
+              dotCls = 'bg-amber-300';
+            } else if (dayNight) {
+              cls = 'bg-slate-800 text-white border-slate-900';
+              dotCls = 'bg-sky-400';
+            } else if (dayOt > 0) {
+              cls = 'bg-amber-50 text-amber-900 border-amber-300';
+              dotCls = 'bg-amber-600';
+            } else {
+              cls = 'bg-indigo-50 text-indigo-900 border-indigo-200';
+              dotCls = 'bg-indigo-600';
+            }
+            subHtml = `<span class="text-[10px] font-extrabold tabular-nums leading-tight">${formatHours(dayNet)}</span>${dayOt > 0 ? `<span class="text-[9px] font-semibold opacity-85 tabular-nums leading-none">+${formatHours(dayOt)}</span>` : ''}`;
+          }
+
+          calCells.push(`
+            <div class="rounded-xl border p-1.5 min-h-[54px] flex flex-col justify-between ${cls}">
+              <div class="flex items-center justify-between w-full">
+                <span class="text-[10px] font-bold tabular-nums">${d}</span>
+                ${hasNote ? `<span title="Possui observação" class="w-1.5 h-1.5 rounded-full ${dotCls}"></span>` : ''}
+              </div>
+              <div class="flex flex-col items-center justify-center text-center mt-0.5">${subHtml}</div>
+            </div>
+          `);
+        }
+        calWrap.innerHTML = calCells.join('');
+
+        // Render Notes List
+        const notesBox = document.getElementById('indiv-report-notes');
+        const notedRecs = allPeriodRecs
+          .filter(r => r.note && r.note.trim())
+          .sort((a, b) => (a.start || '').localeCompare(b.start || ''));
+        if (!notedRecs.length) {
+          notesBox.innerHTML = '<p class="text-slate-400">Nenhuma observação registrada neste período.</p>';
+        } else {
+          notesBox.innerHTML = notedRecs.map(r => {
+            const dt = new Date(r.start);
+            const dateStr = dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', weekday: 'short' });
+            const tag = r.dayType === 'absence' ? 'Falta' : r.dayType === 'off' ? 'Folga' : (r.shift === 'night' ? 'Noite' : 'Dia');
+            return `<div class="flex items-start gap-2 py-1.5 border-b border-slate-100 last:border-0">
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold text-[10px] shrink-0">${esc(dateStr)} · ${tag}</span>
+              <p class="text-slate-700 leading-snug">${esc(r.note)}</p>
+            </div>`;
+          }).join('');
+        }
       }
 
       function renderCompanyChart() {
