@@ -2282,7 +2282,7 @@
           const weightMin = useExactNightBreak ? (isNight ? nightScale : dayScale) : (isExtra ? extScale : normScale);
           if (weightMin <= 0) continue;
 
-          const dow = cur.getDay();
+          const dow = start.getDay();
           if (dow === 6) satMinRaw += weightMin;
           else if (dow === 0) sunMinRaw += weightMin;
           const dayPct = dow === 0 ? sunPct : dow === 6 ? satPct : 0;
