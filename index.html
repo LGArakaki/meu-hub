@@ -53,6 +53,7 @@
     html.dark-theme #modal-goal > div,
     html.dark-theme #modal-finance > div,
     html.dark-theme #modal-payslip-preview > div,
+    html.dark-theme #modal-daily-photo-source > div,
     html.dark-theme #modal-confirm > div { background-color: #111827 !important; color: #f1f5f9 !important; border-color: #1f2937 !important; }
     html.dark-theme header.bg-white,
     html.dark-theme .bg-white { background-color: #1e293b !important; color: #f1f5f9 !important; }
@@ -1112,7 +1113,8 @@
               Foto do relatório diário
             </span>
             <div class="flex items-center gap-1.5">
-              <button type="button" id="btn-rec-pick-photo" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">Anexar foto</button>
+              <button type="button" id="btn-rec-pick-camera" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1 transition"><i data-lucide="camera" class="w-3 h-3"></i><span>Câmera</span></button>
+              <button type="button" id="btn-rec-pick-photo" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">Galeria</button>
               <button type="button" id="btn-rec-del-photo" class="hidden px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">Remover</button>
             </div>
           </div>
@@ -1698,6 +1700,27 @@
     </div>
   </div>
   <input type="file" id="input-daily-report-photo" accept="image/*" class="hidden" />
+  <input type="file" id="input-daily-report-camera" accept="image/*" capture="environment" class="hidden" />
+  <div id="modal-daily-photo-source" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-xs rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-sm">Foto do Relatório Diário</h3>
+        <button type="button" data-close-modal="modal-daily-photo-source" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="grid grid-cols-1 gap-2.5">
+        <button type="button" id="btn-daily-photo-camera" class="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition accent-bg">
+          <i data-lucide="camera" class="w-4 h-4"></i>
+          <span>Abrir Câmera e Tirar Foto</span>
+        </button>
+        <button type="button" id="btn-daily-photo-gallery" class="w-full py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-2 transition">
+          <i data-lucide="image" class="w-4 h-4"></i>
+          <span>Escolher da Galeria</span>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal: Dependentes e Despesas -->
   <div id="modal-finance" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -6263,14 +6286,13 @@
         wrap.classList.toggle('hidden', dayType === 'off' || dayType === 'absence');
         prev.classList.add('hidden');
         btnDel.classList.add('hidden');
-        btnPick.textContent = 'Anexar foto';
+        btnPick.textContent = 'Galeria';
         if (rec && rec.id) {
           const photo = await getDailyReportPhoto(rec.id);
           if (photo && photo.dataUrl) {
             img.src = photo.dataUrl;
             prev.classList.remove('hidden');
             btnDel.classList.remove('hidden');
-            btnPick.textContent = 'Trocar foto';
           }
         }
       }
@@ -6297,6 +6319,11 @@
         document.getElementById('rec-daily-photo-wrap').classList.toggle('hidden', dt === 'off' || dt === 'absence');
       });
 
+      document.getElementById('btn-rec-pick-camera').addEventListener('click', () => {
+        pendingDailyPhotoRecordId = '__modal__';
+        document.getElementById('input-daily-report-camera').click();
+      });
+
       document.getElementById('btn-rec-pick-photo').addEventListener('click', () => {
         pendingDailyPhotoRecordId = '__modal__';
         document.getElementById('input-daily-report-photo').click();
@@ -6307,7 +6334,7 @@
         pendingModalPhotoRemoved = true;
         document.getElementById('rec-daily-photo-preview').classList.add('hidden');
         document.getElementById('btn-rec-del-photo').classList.add('hidden');
-        document.getElementById('btn-rec-pick-photo').textContent = 'Anexar foto';
+        document.getElementById('btn-rec-pick-photo').textContent = 'Galeria';
       });
 
       document.getElementById('rec-daily-photo-img').addEventListener('click', () => {
@@ -6327,7 +6354,8 @@
       document.getElementById('btn-preview-replace-photo').addEventListener('click', () => {
         if (!activePreviewPhotoRecordId) return;
         pendingDailyPhotoRecordId = activePreviewPhotoRecordId;
-        document.getElementById('input-daily-report-photo').click();
+        document.getElementById('modal-daily-photo-source').classList.remove('hidden');
+        lucide.createIcons();
       });
 
       document.getElementById('btn-preview-delete-photo').addEventListener('click', () => {
@@ -6346,7 +6374,8 @@
         if (attachBtn) {
           e.stopPropagation();
           pendingDailyPhotoRecordId = attachBtn.dataset.attachDailyPhoto;
-          document.getElementById('input-daily-report-photo').click();
+          document.getElementById('modal-daily-photo-source').classList.remove('hidden');
+          lucide.createIcons();
           return;
         }
         const viewBtn = e.target.closest('[data-view-daily-photo]');
@@ -6356,7 +6385,17 @@
         }
       });
 
-      document.getElementById('input-daily-report-photo').addEventListener('change', async (e) => {
+      document.getElementById('btn-daily-photo-camera').addEventListener('click', () => {
+        closeModal('modal-daily-photo-source');
+        document.getElementById('input-daily-report-camera').click();
+      });
+
+      document.getElementById('btn-daily-photo-gallery').addEventListener('click', () => {
+        closeModal('modal-daily-photo-source');
+        document.getElementById('input-daily-report-photo').click();
+      });
+
+      async function handleDailyReportFileSelection(e) {
         const file = e.target.files[0];
         e.target.value = '';
         if (!file) return;
@@ -6368,7 +6407,6 @@
             document.getElementById('rec-daily-photo-img').src = dataUrl;
             document.getElementById('rec-daily-photo-preview').classList.remove('hidden');
             document.getElementById('btn-rec-del-photo').classList.remove('hidden');
-            document.getElementById('btn-rec-pick-photo').textContent = 'Trocar foto';
           } else if (pendingDailyPhotoRecordId) {
             const rec = state.records.find(r => r.id === pendingDailyPhotoRecordId);
             if (rec) {
@@ -6383,7 +6421,10 @@
         } catch (err) {
           showToast('Não foi possível carregar a foto.', 'error');
         }
-      });
+      }
+
+      document.getElementById('input-daily-report-photo').addEventListener('change', handleDailyReportFileSelection);
+      document.getElementById('input-daily-report-camera').addEventListener('change', handleDailyReportFileSelection);
 
     })();
   </script>
