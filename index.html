@@ -86,6 +86,93 @@
       .no-print { display: none !important; }
       body { background: #fff !important; color: #000 !important; }
     }
+
+    /* ==================== APPLE LIQUID GLASS (OPTIONAL) ==================== */
+    html.liquid-glass body {
+      background:
+        radial-gradient(circle at 12% 8%, rgba(99, 102, 241, 0.20), transparent 42%),
+        radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.18), transparent 44%),
+        radial-gradient(circle at 50% 92%, rgba(236, 72, 153, 0.13), transparent 48%),
+        #eef2ff !important;
+      background-attachment: fixed !important;
+    }
+    html.liquid-glass.dark-theme body {
+      background:
+        radial-gradient(circle at 12% 8%, rgba(99, 102, 241, 0.30), transparent 45%),
+        radial-gradient(circle at 88% 18%, rgba(56, 189, 248, 0.20), transparent 46%),
+        radial-gradient(circle at 50% 92%, rgba(168, 85, 247, 0.16), transparent 50%),
+        #050816 !important;
+      background-attachment: fixed !important;
+    }
+    html.liquid-glass #app {
+      background: rgba(255, 255, 255, 0.34) !important;
+      backdrop-filter: blur(24px) saturate(185%) !important;
+      -webkit-backdrop-filter: blur(24px) saturate(185%) !important;
+      border-color: rgba(255, 255, 255, 0.65) !important;
+      box-shadow: 0 20px 50px -15px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+    }
+    html.liquid-glass.dark-theme #app {
+      background: rgba(15, 23, 42, 0.44) !important;
+      border-color: rgba(255, 255, 255, 0.14) !important;
+      box-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    }
+    html.liquid-glass header,
+    html.liquid-glass nav,
+    html.liquid-glass #side-drawer,
+    html.liquid-glass .bg-white,
+    html.liquid-glass .bg-slate-50,
+    html.liquid-glass .bg-slate-50\/70 {
+      background-color: rgba(255, 255, 255, 0.54) !important;
+      backdrop-filter: blur(20px) saturate(185%) !important;
+      -webkit-backdrop-filter: blur(20px) saturate(185%) !important;
+      border-color: rgba(255, 255, 255, 0.65) !important;
+      box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.82) !important;
+    }
+    html.liquid-glass.dark-theme header,
+    html.liquid-glass.dark-theme nav,
+    html.liquid-glass.dark-theme #side-drawer,
+    html.liquid-glass.dark-theme .bg-white,
+    html.liquid-glass.dark-theme .bg-slate-50,
+    html.liquid-glass.dark-theme .bg-slate-50\/70 {
+      background-color: rgba(15, 23, 42, 0.52) !important;
+      border-color: rgba(255, 255, 255, 0.13) !important;
+      box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+    }
+    html.liquid-glass .rounded-xl.bg-slate-100,
+    html.liquid-glass .rounded-xl.bg-indigo-50,
+    html.liquid-glass .company-tab-btn,
+    html.liquid-glass .fin-tab-btn,
+    html.liquid-glass button.p-2.rounded-xl,
+    html.liquid-glass button.p-2\.5.rounded-xl {
+      backdrop-filter: blur(14px) saturate(180%) !important;
+      -webkit-backdrop-filter: blur(14px) saturate(180%) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 4px 12px -4px rgba(15, 23, 42, 0.12) !important;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease !important;
+    }
+    html.liquid-glass.dark-theme .rounded-xl.bg-slate-100,
+    html.liquid-glass.dark-theme .company-tab-btn,
+    html.liquid-glass.dark-theme .fin-tab-btn,
+    html.liquid-glass.dark-theme button.p-2.rounded-xl,
+    html.liquid-glass.dark-theme button.p-2\.5.rounded-xl {
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 14px -4px rgba(0, 0, 0, 0.40) !important;
+    }
+    html.liquid-glass .tab-active,
+    html.liquid-glass .accent-bg {
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 8px 20px -6px rgba(79, 70, 229, 0.48) !important;
+    }
+    html.liquid-glass [id^="modal-"] > div {
+      background-color: rgba(255, 255, 255, 0.76) !important;
+      backdrop-filter: blur(28px) saturate(200%) !important;
+      -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.75) !important;
+      box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    }
+    html.liquid-glass.dark-theme [id^="modal-"] > div {
+      background-color: rgba(15, 23, 42, 0.74) !important;
+      border: 1px solid rgba(255, 255, 255, 0.16) !important;
+      box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+    }
+
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
@@ -1240,6 +1327,14 @@
           </div>
         </div>
 
+        <label class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer">
+          <div>
+            <p class="text-xs font-bold text-slate-800">Efeito Liquid Glass (Apple)</p>
+            <p class="text-[11px] text-slate-500">Telas, cartões e ícones translúcidos com brilho de vidro</p>
+          </div>
+          <input type="checkbox" id="global-liquid-glass" class="w-5 h-5 rounded accent-indigo-600 cursor-pointer shrink-0" />
+        </label>
+
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
           <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Backup Completo (Ponto + Finanças + Docs)</h4>
           <p class="text-[11px] text-slate-500">O backup criptografado (.mhbk) protege tudo com senha, incluindo holerites e documentos.</p>
@@ -2064,6 +2159,7 @@
         return {
           userName: '',
           theme: 'auto',
+          liquidGlass: false,
           accent: 'indigo',
           companies: [],
           records: [],
@@ -3673,6 +3769,7 @@
         closeDrawer();
         document.getElementById('global-user-name').value = state.userName || '';
         document.getElementById('global-theme').value = state.theme || 'auto';
+        document.getElementById('global-liquid-glass').checked = Boolean(state.liquidGlass);
         updatePinUI();
         applyTheme();
         document.getElementById('modal-general-settings').classList.remove('hidden');
@@ -3696,6 +3793,7 @@
         const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         const isDark = theme === 'dark' || (theme === 'auto' && prefersDark);
         document.documentElement.classList.toggle('dark-theme', isDark);
+        document.documentElement.classList.toggle('liquid-glass', Boolean(state.liquidGlass));
 
         const pal = ACCENT_PALETTES[state.accent] || ACCENT_PALETTES.indigo;
         const root = document.documentElement.style;
@@ -3723,6 +3821,10 @@
         state.theme = e.target.value;
         applyTheme();
       });
+      document.getElementById('global-liquid-glass').addEventListener('change', (e) => {
+        state.liquidGlass = e.target.checked;
+        applyTheme();
+      });
 
       document.querySelectorAll('#accent-picker [data-accent]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -3734,6 +3836,7 @@
       document.getElementById('btn-save-general-settings').addEventListener('click', () => {
         state.userName = document.getElementById('global-user-name').value.trim();
         state.theme = document.getElementById('global-theme').value;
+        state.liquidGlass = document.getElementById('global-liquid-glass').checked;
         saveState();
         applyTheme();
         closeModal('modal-general-settings');
