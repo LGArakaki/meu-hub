@@ -956,7 +956,7 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Hora extra (%)</label>
-              <input type="number" id="comp-ot-pct" min="0" step="1" value="25" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <input type="number" id="comp-ot-pct" min="0" step="any" value="25" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Jornada normal (h / min)</label>
@@ -967,7 +967,7 @@
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Adicional noturno (%)</label>
-              <input type="number" id="comp-night-pct" min="0" step="1" value="25" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <input type="number" id="comp-night-pct" min="0" step="any" value="25" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Bônus / hora (valor)</label>
@@ -975,11 +975,11 @@
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Adicional sábado (%)</label>
-              <input type="number" id="comp-sat-pct" min="0" step="1" value="0" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <input type="number" id="comp-sat-pct" min="0" step="any" value="0" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Adicional domingo (%)</label>
-              <input type="number" id="comp-sun-pct" min="0" step="1" value="35" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <input type="number" id="comp-sun-pct" min="0" step="any" value="35" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3 pt-1">
@@ -1010,8 +1010,12 @@
               <input type="number" id="comp-bonus-rent" min="0" step="any" value="0" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Ajuda de combustível</label>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Combustível fixo (mensal)</label>
               <input type="number" id="comp-bonus-fuel" min="0" step="any" value="0" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Combustível por dia trab.</label>
+              <input type="number" id="comp-bonus-fuel-daily" min="0" step="any" value="0" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Bônus por não faltar</label>
@@ -2326,6 +2330,7 @@
         const attendance = hasAbsence ? 0 : (Number(comp.bonusAttendance) || 0);
         return (Number(comp.bonusRent) || 0) +
                (Number(comp.bonusFuel) || 0) +
+               ((Number(comp.bonusFuelDaily) || 0) * completedWorkedCount) +
                attendance +
                (Number(comp.bonusOther) || 0);
       }
@@ -3117,6 +3122,7 @@
         document.getElementById('comp-bonus-hour').value = comp ? (comp.bonusPerHour || 0) : 0;
         document.getElementById('comp-bonus-rent').value = comp ? (comp.bonusRent || 0) : 0;
         document.getElementById('comp-bonus-fuel').value = comp ? (comp.bonusFuel || 0) : 0;
+        document.getElementById('comp-bonus-fuel-daily').value = comp ? (comp.bonusFuelDaily || 0) : 0;
         document.getElementById('comp-bonus-attendance').value = comp ? (comp.bonusAttendance || 0) : 0;
         document.getElementById('comp-bonus-other').value = comp ? (comp.bonusOther || 0) : 0;
         document.getElementById('comp-sat-pct').value = comp ? comp.satPct : 0;
@@ -3767,6 +3773,7 @@
           bonusPerHour: Number(document.getElementById('comp-bonus-hour').value) || 0,
           bonusRent: Number(document.getElementById('comp-bonus-rent').value) || 0,
           bonusFuel: Number(document.getElementById('comp-bonus-fuel').value) || 0,
+          bonusFuelDaily: Number(document.getElementById('comp-bonus-fuel-daily').value) || 0,
           bonusAttendance: Number(document.getElementById('comp-bonus-attendance').value) || 0,
           bonusOther: Number(document.getElementById('comp-bonus-other').value) || 0,
           satPct: Number(document.getElementById('comp-sat-pct').value) || 0,
