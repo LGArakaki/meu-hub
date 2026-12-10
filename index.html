@@ -52,6 +52,7 @@
     html.dark-theme #modal-goal-deposit > div,
     html.dark-theme #modal-goal > div,
     html.dark-theme #modal-finance > div,
+    html.dark-theme #modal-fin-categories > div,
     html.dark-theme #modal-payslip-preview > div,
     html.dark-theme #modal-daily-photo-source > div,
     html.dark-theme #modal-confirm > div { background-color: #111827 !important; color: #f1f5f9 !important; border-color: #1f2937 !important; }
@@ -669,9 +670,15 @@
 
       <!-- Fin Tab 2: Análise de Gastos -->
       <section id="fin-tab-categorias" class="hidden flex-1 p-4 sm:p-5 space-y-4 overflow-y-auto">
-        <div>
-          <h3 class="font-bold text-slate-900">Análise de Gastos</h3>
-          <p class="text-xs text-slate-500">Comparativo entre gastos fixos, variáveis e categorias</p>
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-slate-900">Análise de Gastos</h3>
+            <p class="text-xs text-slate-500">Fixos, variáveis, tetos por categoria e evolução</p>
+          </div>
+          <button type="button" id="btn-manage-fin-cats" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center gap-1.5 transition shrink-0">
+            <i data-lucide="tags" class="w-3.5 h-3.5"></i>
+            <span>Categorias &amp; Tetos</span>
+          </button>
         </div>
         <div id="fin-expenses-split-cards" class="grid grid-cols-3 gap-2"></div>
         <div class="bg-white border border-slate-200 rounded-2xl p-4">
@@ -680,6 +687,12 @@
           </div>
         </div>
         <div id="fin-category-breakdown" class="space-y-2"></div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Evolução (Últimos 6 meses)</h4>
+          <div class="relative h-52 w-full">
+            <canvas id="fin-history-chart"></canvas>
+          </div>
+        </div>
       </section>
 
       <!-- Fin Tab 3: Investimentos -->
@@ -1523,6 +1536,7 @@
             <select id="tx-type" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white">
               <option value="expense">Despesa</option>
               <option value="income">Receita Extra</option>
+              <option value="transfer">Transferência</option>
             </select>
           </div>
           <div>
@@ -1532,33 +1546,37 @@
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Descrição *</label>
-          <input type="text" id="tx-desc" required placeholder="Ex.: Supermercado, Venda..." class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          <input type="text" id="tx-desc" required placeholder="Ex.: Supermercado, Venda, Transferência..." class="w-full border border-slate-300 rounded-xl px-3 py-2" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Valor *</label>
             <input type="number" id="tx-amount" required min="0" step="any" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
           </div>
-          <div>
+          <div id="tx-inst-wrap">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Parcelas</label>
             <input type="number" id="tx-installments" min="1" max="48" value="1" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Categoria</label>
-            <select id="tx-category" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white">
-              <option value="Alimentação">Alimentação</option>
-              <option value="Moradia">Moradia</option>
-              <option value="Transporte">Transporte</option>
-              <option value="Saúde">Saúde</option>
-              <option value="Lazer">Lazer</option>
-              <option value="Outros">Outros</option>
-            </select>
+          <div id="tx-cat-wrap">
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold text-slate-600">Categoria</label>
+              <button type="button" id="btn-tx-toggle-new-cat" class="text-[11px] font-bold text-indigo-600 hover:underline">+ Nova</button>
+            </div>
+            <select id="tx-category" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"></select>
+            <div id="tx-new-cat-box" class="hidden flex gap-1 mt-1.5">
+              <input type="text" id="tx-new-cat-input" placeholder="Nome da categoria" class="flex-1 min-w-0 border border-slate-300 rounded-lg px-2 py-1 text-xs" />
+              <button type="button" id="btn-tx-save-new-cat" class="px-2 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold">OK</button>
+            </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Conta</label>
+            <label id="tx-account-label" class="block text-xs font-semibold text-slate-600 mb-1">Conta</label>
             <select id="tx-account" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"></select>
+          </div>
+          <div id="tx-to-account-wrap" class="hidden">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Conta destino</label>
+            <select id="tx-to-account" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"></select>
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -1642,12 +1660,13 @@
   <div id="modal-goal" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-        <h3 class="font-bold text-slate-900 text-base">Nova Meta Financeira</h3>
+        <h3 id="modal-goal-title" class="font-bold text-slate-900 text-base">Nova Meta Financeira</h3>
         <button type="button" data-close-modal="modal-goal" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <form id="form-goal" class="p-5 space-y-4 text-sm">
+      <form id="form-goal" class="p-5 space-y-3.5 text-sm">
+        <input type="hidden" id="goal-id" />
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Objetivo *</label>
           <input type="text" id="goal-name" required placeholder="Ex.: Reserva de Emergência" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
@@ -1662,6 +1681,21 @@
             <input type="number" id="goal-saved" min="0" step="any" value="0" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
           </div>
         </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Data para alcançar</label>
+            <input type="date" id="goal-target-date" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Guardar por</label>
+            <select id="goal-frequency" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white">
+              <option value="monthly">Mês</option>
+              <option value="weekly">Semana</option>
+              <option value="daily">Dia</option>
+            </select>
+          </div>
+        </div>
+        <div id="goal-plan-preview" class="hidden text-xs bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-xl px-3 py-2 font-medium"></div>
         <div class="flex justify-end gap-2">
           <button type="button" data-close-modal="modal-goal" class="px-4 py-2 rounded-xl font-semibold text-slate-600 bg-slate-100">Cancelar</button>
           <button type="submit" class="px-5 py-2 rounded-xl font-semibold text-white bg-indigo-600 hover:bg-indigo-700 accent-bg">Salvar</button>
@@ -1974,6 +2008,42 @@
   </div>
 
   <!-- Modal: Custom Confirmation (Replaces native confirm()) -->
+  <!-- Modal: Gerenciar Categorias & Tetos de Gasto -->
+  <div id="modal-fin-categories" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Categorias &amp; Tetos Mensais</h3>
+          <p class="text-[11px] text-slate-500">Personalize entradas, saídas e limites de gasto</p>
+        </div>
+        <button type="button" data-close-modal="modal-fin-categories" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+        <div class="space-y-2">
+          <h4 class="font-bold text-rose-700 uppercase tracking-wider">Categorias de Saída (Despesas) &amp; Teto</h4>
+          <div class="flex gap-2">
+            <input type="text" id="fin-new-exp-cat" placeholder="Nova categoria de saída..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50" />
+            <button type="button" id="btn-fin-add-exp-cat" class="px-3 py-2 rounded-xl bg-rose-600 text-white font-bold">+ Adicionar</button>
+          </div>
+          <div id="fin-cfg-exp-list" class="space-y-1.5"></div>
+        </div>
+        <div class="space-y-2 pt-3 border-t border-slate-200">
+          <h4 class="font-bold text-emerald-700 uppercase tracking-wider">Categorias de Entrada (Receitas)</h4>
+          <div class="flex gap-2">
+            <input type="text" id="fin-new-inc-cat" placeholder="Nova categoria de entrada..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50" />
+            <button type="button" id="btn-fin-add-inc-cat" class="px-3 py-2 rounded-xl bg-emerald-600 text-white font-bold">+ Adicionar</button>
+          </div>
+          <div id="fin-cfg-inc-list" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button type="button" data-close-modal="modal-fin-categories" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs accent-bg">Concluir</button>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
       <h3 id="confirm-title" class="font-bold text-slate-900 text-base">Confirmar ação</h3>
@@ -4383,7 +4453,7 @@
         monthTxs.forEach(t => {
           if (t.type === 'income') {
             if (!t.linkedPaymentId) extraIncome += Number(t.amount) || 0;
-          } else {
+          } else if (t.type === 'expense') {
             varExpense += Number(t.amount) || 0;
           }
         });
@@ -4407,8 +4477,9 @@
         // Accounts
         document.getElementById('fin-accounts-grid').innerHTML = (fin.accounts || []).map(acc => {
           let accBal = Number(acc.balance) || 0;
-          (fin.transactions || []).filter(t => t.accountId === acc.id).forEach(t => {
-            accBal += t.type === 'income' ? (Number(t.amount) || 0) : -(Number(t.amount) || 0);
+          (fin.transactions || []).forEach(t => {
+            if (t.accountId === acc.id) accBal += t.type === 'income' ? (Number(t.amount) || 0) : -(Number(t.amount) || 0);
+            if (t.type === 'transfer' && t.toAccountId === acc.id) accBal += (Number(t.amount) || 0);
           });
           return `<div class="bg-white border border-slate-200 rounded-xl p-2.5 flex items-start justify-between gap-1">
             <button type="button" data-edit-account="${acc.id}" class="text-left min-w-0 flex-1">
@@ -4427,13 +4498,14 @@
           ? '<p class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-2xl border border-slate-200">Nenhum lançamento neste mês.</p>'
           : monthTxs.map(t => {
               const isInc = t.type === 'income';
+              const isTr = t.type === 'transfer';
               return `<div class="bg-white border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-2">
                 <div class="min-w-0">
                   <p class="font-bold text-slate-900 text-xs truncate">${esc(t.desc)}</p>
-                  <p class="text-[11px] text-slate-500">${new Date(t.date + 'T12:00:00').toLocaleDateString('pt-BR')} · ${esc(t.category)}</p>
+                  <p class="text-[11px] text-slate-500">${new Date(t.date + 'T12:00:00').toLocaleDateString('pt-BR')} · ${isTr ? 'Transferência' : esc(t.category)}</p>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
-                  <span class="font-bold text-xs tabular-nums ${isInc ? 'text-emerald-600' : 'text-rose-600'}">${isInc ? '+' : '-'}${formatCurrency(t.amount, mainCurrency)}</span>
+                  <span class="font-bold text-xs tabular-nums ${isTr ? 'text-indigo-600' : (isInc ? 'text-emerald-600' : 'text-rose-600')}">${isTr ? '⇄ ' : (isInc ? '+' : '-')}${formatCurrency(t.amount, mainCurrency)}</span>
                   <button type="button" data-del-tx="${t.id}" class="p-1.5 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                 </div>
               </div>`;
@@ -4477,12 +4549,51 @@
           options: { responsive: true, maintainAspectRatio: false }
         });
 
-        document.getElementById('fin-category-breakdown').innerHTML = labels.map((l, i) => `
-          <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs">
-            <span class="font-semibold text-slate-800">${l}</span>
-            <span class="font-bold text-slate-900 tabular-nums">${formatCurrency(values[i], mainCurrency)}</span>
-          </div>
-        `).join('');
+        const budgets = (fin.budgets) || {};
+        document.getElementById('fin-category-breakdown').innerHTML = labels.map((l, i) => {
+          const spent = values[i];
+          const lim = Number(budgets[l]) || 0;
+          const pct = lim > 0 ? Math.min(100, Math.round((spent / lim) * 100)) : 0;
+          const barCls = lim > 0 ? (spent > lim ? 'bg-rose-500' : (pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500')) : '';
+          return `<div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 space-y-1.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-slate-800">${esc(l)}</span>
+              <span class="font-bold text-slate-900 tabular-nums">${formatCurrency(spent, mainCurrency)}${lim > 0 ? ` <span class="text-slate-400 font-normal">/ ${formatCurrency(lim, mainCurrency)}</span>` : ''}</span>
+            </div>
+            ${lim > 0 ? `<div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ${barCls} rounded-full" style="width:${pct}%"></div></div>` : ''}
+          </div>`;
+        }).join('');
+
+        // 6-month history chart
+        const hCanvas = document.getElementById('fin-history-chart');
+        if (hCanvas) {
+          const hLabels = [], hInc = [], hExp = [];
+          for (let offset = 5; offset >= 0; offset--) {
+            const dt = new Date(finViewDate.getFullYear(), finViewDate.getMonth() - offset, 1);
+            const ymStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+            hLabels.push(dt.toLocaleDateString('pt-BR', { month: 'short' }));
+            let mInc = 0, mExp = fixTotal;
+            state.payments.filter(p => p.date && p.date.startsWith(ymStr)).forEach(p => { mInc += Number(p.amount) || 0; });
+            (fin.transactions || []).filter(t => t.date && t.date.startsWith(ymStr)).forEach(t => {
+              if (t.type === 'income' && !t.linkedPaymentId) mInc += Number(t.amount) || 0;
+              else if (t.type === 'expense') mExp += Number(t.amount) || 0;
+            });
+            hInc.push(Math.round(mInc));
+            hExp.push(Math.round(mExp));
+          }
+          if (window._finHistoryChart) window._finHistoryChart.destroy();
+          window._finHistoryChart = new Chart(hCanvas.getContext('2d'), {
+            type: 'bar',
+            data: {
+              labels: hLabels,
+              datasets: [
+                { label: 'Entradas', data: hInc, backgroundColor: '#10b981', borderRadius: 4 },
+                { label: 'Saídas', data: hExp, backgroundColor: '#f43f5e', borderRadius: 4 }
+              ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+          });
+        }
       }
 
       function renderFinInvestments() {
@@ -4594,10 +4705,14 @@
                       </div>
                     </div>
                   `).join('');
+              const planHtml = computeGoalPlanHtml(g, mainCurrency);
               return `<div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <p class="font-bold text-slate-900 text-sm">${esc(g.name)}</p>
-                  <button type="button" data-del-goal="${g.id}" class="text-rose-500 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                <div class="flex items-center justify-between gap-2">
+                  <p class="font-bold text-slate-900 text-sm truncate">${esc(g.name)}</p>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-edit-goal="${g.id}" title="Editar meta" class="text-slate-400 hover:text-indigo-600 p-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                    <button type="button" data-del-goal="${g.id}" title="Excluir meta" class="text-rose-500 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
                 </div>
                 <div class="flex justify-between text-xs text-slate-500">
                   <span>${formatCurrency(g.saved, mainCurrency)} / ${formatCurrency(g.target, mainCurrency)}</span>
@@ -4606,6 +4721,7 @@
                 <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
                   <div class="h-full bg-indigo-600 rounded-full accent-bg" style="width:${pct}%"></div>
                 </div>
+                ${planHtml}
                 <div class="flex items-center justify-between pt-1">
                   <button type="button" data-open-goal-deposit="${g.id}" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition">+ Guardar valor</button>
                   <span class="text-[11px] text-slate-400">${deps.length} lançamento(s)</span>
@@ -4630,20 +4746,81 @@
       document.getElementById('btn-fin-next-month').addEventListener('click', () => { finViewDate = new Date(finViewDate.getFullYear(), finViewDate.getMonth() + 1, 1); renderFinanceHub(); });
       document.getElementById('fin-ponto-source').addEventListener('change', renderFinanceHub);
 
+      function ensureFinCategories() {
+        if (!state.finance) state.finance = { accounts: [], transactions: [], investments: [], goals: [] };
+        if (!state.finance.categories) {
+          state.finance.categories = {
+            expense: ['Alimentação', 'Moradia', 'Transporte', 'Saúde', 'Lazer', 'Outros'],
+            income: ['Salário / Hora', 'Bico / Extra', 'Venda', 'Reembolso', 'Outros']
+          };
+        }
+        if (!Array.isArray(state.finance.categories.expense)) state.finance.categories.expense = ['Alimentação', 'Moradia', 'Transporte', 'Saúde', 'Lazer', 'Outros'];
+        if (!Array.isArray(state.finance.categories.income)) state.finance.categories.income = ['Salário / Hora', 'Bico / Extra', 'Venda', 'Reembolso', 'Outros'];
+        if (!state.finance.budgets) state.finance.budgets = {};
+        return state.finance.categories;
+      }
+
+      function populateTxCategoryOptions() {
+        const cats = ensureFinCategories();
+        const type = document.getElementById('tx-type').value;
+        const isTr = type === 'transfer';
+        document.getElementById('tx-cat-wrap').classList.toggle('hidden', isTr);
+        document.getElementById('tx-inst-wrap').classList.toggle('hidden', isTr);
+        document.getElementById('tx-to-account-wrap').classList.toggle('hidden', !isTr);
+        document.getElementById('tx-account-label').textContent = isTr ? 'Conta origem' : 'Conta';
+        if (!isTr) {
+          const list = type === 'income' ? cats.income : cats.expense;
+          const sel = document.getElementById('tx-category');
+          const prev = sel.value;
+          sel.innerHTML = list.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+          if (list.includes(prev)) sel.value = prev;
+        }
+      }
+
+      document.getElementById('tx-type').addEventListener('change', populateTxCategoryOptions);
+      document.getElementById('btn-tx-toggle-new-cat').addEventListener('click', () => {
+        document.getElementById('tx-new-cat-box').classList.toggle('hidden');
+        document.getElementById('tx-new-cat-input').focus();
+      });
+      document.getElementById('btn-tx-save-new-cat').addEventListener('click', () => {
+        const inp = document.getElementById('tx-new-cat-input');
+        const name = inp.value.trim();
+        if (!name) return;
+        const cats = ensureFinCategories();
+        const type = document.getElementById('tx-type').value === 'income' ? 'income' : 'expense';
+        if (!cats[type].includes(name)) cats[type].push(name);
+        saveState();
+        populateTxCategoryOptions();
+        document.getElementById('tx-category').value = name;
+        inp.value = '';
+        document.getElementById('tx-new-cat-box').classList.add('hidden');
+        showToast('Categoria adicionada!', 'success');
+      });
+
       document.getElementById('btn-add-transaction-top').addEventListener('click', () => {
         document.getElementById('tx-date').value = new Date().toISOString().slice(0, 10);
         document.getElementById('tx-desc').value = '';
         document.getElementById('tx-amount').value = '';
         document.getElementById('tx-installments').value = '1';
-        const accSel = document.getElementById('tx-account');
-        accSel.innerHTML = ((state.finance && state.finance.accounts) || []).map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+        document.getElementById('tx-new-cat-box').classList.add('hidden');
+        const accsHtml = ((state.finance && state.finance.accounts) || []).map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+        document.getElementById('tx-account').innerHTML = accsHtml;
+        document.getElementById('tx-to-account').innerHTML = accsHtml;
+        populateTxCategoryOptions();
         document.getElementById('modal-transaction').classList.remove('hidden');
       });
 
       document.getElementById('form-transaction').addEventListener('submit', (e) => {
         e.preventDefault();
-        if (!state.finance) state.finance = { accounts: [], transactions: [], goals: [] };
-        const nInst = Math.max(1, Number(document.getElementById('tx-installments').value) || 1);
+        ensureFinCategories();
+        const type = document.getElementById('tx-type').value;
+        const accId = document.getElementById('tx-account').value;
+        const toAccId = document.getElementById('tx-to-account').value;
+        if (type === 'transfer' && accId === toAccId) {
+          showToast('Escolha contas diferentes para transferir.', 'warning');
+          return;
+        }
+        const nInst = type === 'transfer' ? 1 : Math.max(1, Number(document.getElementById('tx-installments').value) || 1);
         const baseDate = new Date(document.getElementById('tx-date').value + 'T12:00:00');
         const totalAmt = Number(document.getElementById('tx-amount').value) || 0;
         const perInst = totalAmt / nInst;
@@ -4653,12 +4830,13 @@
           const dt = new Date(baseDate.getFullYear(), baseDate.getMonth() + i, baseDate.getDate());
           state.finance.transactions.push({
             id: `tx_${Date.now()}_${i}`,
-            type: document.getElementById('tx-type').value,
+            type,
             date: dt.toISOString().slice(0, 10),
             desc: nInst > 1 ? `${descBase} (${i + 1}/${nInst})` : descBase,
             amount: Number(perInst.toFixed(2)),
-            category: document.getElementById('tx-category').value,
-            accountId: document.getElementById('tx-account').value
+            category: type === 'transfer' ? 'Transferência' : document.getElementById('tx-category').value,
+            accountId: accId,
+            toAccountId: type === 'transfer' ? toAccId : ''
           });
         }
         saveState();
@@ -4690,10 +4868,67 @@
         showToast('Conta salva!', 'success');
       });
 
+      function computeGoalPlanStats(target, saved, targetDate, frequency) {
+        const remaining = Math.max(0, (Number(target) || 0) - (Number(saved) || 0));
+        if (remaining <= 0) return { done: true, remaining: 0, daysLeft: 0, perPeriod: 0, unit: '' };
+        if (!targetDate) return null;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const end = new Date(targetDate + 'T00:00:00');
+        const daysLeft = Math.max(1, Math.ceil((end - today) / 86400000));
+        const freq = frequency || 'monthly';
+        let periods = daysLeft;
+        let unit = 'dia';
+        if (freq === 'weekly') { periods = Math.max(1, daysLeft / 7); unit = 'semana'; }
+        else if (freq === 'monthly') { periods = Math.max(1, daysLeft / 30.4375); unit = 'mês'; }
+        return { done: false, remaining, daysLeft, perPeriod: remaining / periods, unit, expired: end < today };
+      }
+
+      function computeGoalPlanHtml(g, curr) {
+        const st = computeGoalPlanStats(g.target, g.saved, g.targetDate, g.frequency);
+        if (!st) return '';
+        if (st.done) {
+          return `<div class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">Meta alcançada!</div>`;
+        }
+        const dateFmt = new Date(g.targetDate + 'T12:00:00').toLocaleDateString('pt-BR');
+        return `<div class="text-[11px] bg-indigo-50/80 border border-indigo-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+          <span class="text-indigo-900">Até <strong>${dateFmt}</strong> (${st.daysLeft}d)</span>
+          <span class="font-extrabold text-indigo-700 tabular-nums">${formatCurrency(Math.ceil(st.perPeriod), curr)} / ${st.unit}</span>
+        </div>`;
+      }
+
+      function updateGoalModalPreview() {
+        const curr = state.companies[0] ? state.companies[0].currency : '¥';
+        const st = computeGoalPlanStats(
+          document.getElementById('goal-target').value,
+          document.getElementById('goal-saved').value,
+          document.getElementById('goal-target-date').value,
+          document.getElementById('goal-frequency').value
+        );
+        const box = document.getElementById('goal-plan-preview');
+        if (!st) { box.classList.add('hidden'); return; }
+        box.classList.remove('hidden');
+        if (st.done) {
+          box.textContent = 'Você já atingiu o valor alvo desta meta!';
+        } else {
+          box.textContent = `Faltam ${formatCurrency(st.remaining, curr)} em ${st.daysLeft} dias → Guardar ${formatCurrency(Math.ceil(st.perPeriod), curr)} por ${st.unit}.`;
+        }
+      }
+
+      ['goal-target', 'goal-saved', 'goal-target-date', 'goal-frequency'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateGoalModalPreview);
+        document.getElementById(id).addEventListener('change', updateGoalModalPreview);
+      });
+
       document.getElementById('btn-open-add-goal').addEventListener('click', () => {
+        document.getElementById('modal-goal-title').textContent = 'Nova Meta Financeira';
+        document.getElementById('goal-id').value = '';
         document.getElementById('goal-name').value = '';
         document.getElementById('goal-target').value = '';
         document.getElementById('goal-saved').value = '0';
+        document.getElementById('goal-target-date').value = '';
+        document.getElementById('goal-frequency').value = 'monthly';
+        updateGoalModalPreview();
         document.getElementById('modal-goal').classList.remove('hidden');
       });
       document.getElementById('form-goal-deposit').addEventListener('submit', (e) => {
@@ -4717,19 +4952,119 @@
       document.getElementById('form-goal').addEventListener('submit', (e) => {
         e.preventDefault();
         if (!state.finance) state.finance = { accounts: [], transactions: [], goals: [] };
+        const gid = document.getElementById('goal-id').value;
         const initSaved = Number(document.getElementById('goal-saved').value) || 0;
-        const todayStr = new Date().toISOString().slice(0, 10);
-        state.finance.goals.push({
-          id: `g_${Date.now()}`,
-          name: document.getElementById('goal-name').value.trim(),
-          target: Number(document.getElementById('goal-target').value) || 1,
-          saved: initSaved,
-          deposits: initSaved > 0 ? [{ id: `gd_${Date.now()}`, date: todayStr, amount: initSaved, note: 'Valor inicial' }] : []
-        });
+        const targetVal = Number(document.getElementById('goal-target').value) || 1;
+        const targetDate = document.getElementById('goal-target-date').value;
+        const frequency = document.getElementById('goal-frequency').value || 'monthly';
+        const gName = document.getElementById('goal-name').value.trim();
+
+        if (gid) {
+          const g = (state.finance.goals || []).find(x => x.id === gid);
+          if (g) {
+            g.name = gName;
+            g.target = targetVal;
+            g.saved = initSaved;
+            g.targetDate = targetDate;
+            g.frequency = frequency;
+          }
+          showToast('Meta atualizada!', 'success');
+        } else {
+          const todayStr = new Date().toISOString().slice(0, 10);
+          state.finance.goals.push({
+            id: `g_${Date.now()}`,
+            name: gName,
+            target: targetVal,
+            saved: initSaved,
+            targetDate,
+            frequency,
+            deposits: initSaved > 0 ? [{ id: `gd_${Date.now()}`, date: todayStr, amount: initSaved, note: 'Valor inicial' }] : []
+          });
+          showToast('Meta criada!', 'success');
+        }
         saveState();
         closeModal('modal-goal');
         renderFinGoals();
-        showToast('Meta criada!', 'success');
+      });
+
+      function renderFinCategoriesModal() {
+        const cats = ensureFinCategories();
+        const budgets = state.finance.budgets || {};
+        document.getElementById('fin-cfg-exp-list').innerHTML = cats.expense.map(c => `
+          <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+            <span class="font-semibold text-slate-800 flex-1 truncate">${esc(c)}</span>
+            <input type="number" min="0" step="any" data-cat-budget="${esc(c)}" value="${budgets[c] || ''}" placeholder="Teto (opcional)" class="w-28 px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px]" />
+            ${cats.expense.length > 1 ? `<button type="button" data-del-fin-cat="expense:${esc(c)}" class="text-rose-500 hover:text-rose-700 font-bold px-1">×</button>` : ''}
+          </div>
+        `).join('');
+        document.getElementById('fin-cfg-inc-list').innerHTML = cats.income.map(c => `
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold">
+            ${esc(c)}
+            ${cats.income.length > 1 ? `<button type="button" data-del-fin-cat="income:${esc(c)}" class="text-emerald-700 font-bold ml-1">×</button>` : ''}
+          </span>
+        `).join('');
+
+        document.querySelectorAll('[data-cat-budget]').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const val = Number(inp.value);
+            if (val > 0) state.finance.budgets[inp.dataset.catBudget] = val;
+            else delete state.finance.budgets[inp.dataset.catBudget];
+            saveState();
+            renderFinCategories();
+          });
+        });
+        document.querySelectorAll('[data-del-fin-cat]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const [kind, ...rest] = btn.dataset.delFinCat.split(':');
+            const name = rest.join(':');
+            cats[kind] = cats[kind].filter(x => x !== name);
+            saveState();
+            renderFinCategoriesModal();
+            renderFinCategories();
+          });
+        });
+      }
+
+      document.getElementById('btn-manage-fin-cats').addEventListener('click', () => {
+        renderFinCategoriesModal();
+        document.getElementById('modal-fin-categories').classList.remove('hidden');
+        lucide.createIcons();
+      });
+      document.getElementById('btn-fin-add-exp-cat').addEventListener('click', () => {
+        const inp = document.getElementById('fin-new-exp-cat');
+        const name = inp.value.trim();
+        if (!name) return;
+        const cats = ensureFinCategories();
+        if (!cats.expense.includes(name)) cats.expense.push(name);
+        inp.value = '';
+        saveState(); renderFinCategoriesModal(); renderFinCategories();
+      });
+      document.getElementById('btn-fin-add-inc-cat').addEventListener('click', () => {
+        const inp = document.getElementById('fin-new-inc-cat');
+        const name = inp.value.trim();
+        if (!name) return;
+        const cats = ensureFinCategories();
+        if (!cats.income.includes(name)) cats.income.push(name);
+        inp.value = '';
+        saveState(); renderFinCategoriesModal();
+      });
+
+      document.getElementById('fin-goals-list').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-goal]');
+        if (editBtn) {
+          const g = (state.finance.goals || []).find(x => x.id === editBtn.dataset.editGoal);
+          if (g) {
+            document.getElementById('modal-goal-title').textContent = 'Editar Meta Financeira';
+            document.getElementById('goal-id').value = g.id;
+            document.getElementById('goal-name').value = g.name || '';
+            document.getElementById('goal-target').value = g.target || '';
+            document.getElementById('goal-saved').value = g.saved || 0;
+            document.getElementById('goal-target-date').value = g.targetDate || '';
+            document.getElementById('goal-frequency').value = g.frequency || 'monthly';
+            updateGoalModalPreview();
+            document.getElementById('modal-goal').classList.remove('hidden');
+          }
+        }
       });
 
       document.addEventListener('click', (e) => {
@@ -6220,7 +6555,7 @@
         let extraIncome = 0, varExp = 0;
         (fin.transactions || []).filter(t => t.date.startsWith(ym)).forEach(t => {
           if (t.type === 'income') { if (!t.linkedPaymentId) extraIncome += Number(t.amount) || 0; }
-          else varExp += Number(t.amount) || 0;
+          else if (t.type === 'expense') varExp += Number(t.amount) || 0;
         });
         const fixExp = (state.expenses || []).reduce((a, x) => a + (Number(x.amount) || 0), 0);
         const totalIncome = (pontoReceived > 0 ? pontoReceived : pontoEst) + extraIncome;
@@ -6229,8 +6564,9 @@
         let accountsBalance = 0;
         (fin.accounts || []).forEach(acc => {
           let b = Number(acc.balance) || 0;
-          (fin.transactions || []).filter(t => t.accountId === acc.id).forEach(t => {
-            b += t.type === 'income' ? (Number(t.amount) || 0) : -(Number(t.amount) || 0);
+          (fin.transactions || []).forEach(t => {
+            if (t.accountId === acc.id) b += t.type === 'income' ? (Number(t.amount) || 0) : -(Number(t.amount) || 0);
+            if (t.type === 'transfer' && t.toAccountId === acc.id) b += (Number(t.amount) || 0);
           });
           accountsBalance += b;
         });
