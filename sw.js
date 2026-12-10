@@ -1,6 +1,15 @@
-const CACHE_NAME = 'meu-hub-v27';
+const CACHE_NAME = 'meu-hub-v29';
 const CDN_CACHE = 'meu-hub-cdn-v1';
-const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
+const ASSETS = [
+  './',
+  './index.html',
+  './styles.css',
+  './calculations.js',
+  './storage.js',
+  './app.js',
+  './manifest.json',
+  './icon.svg'
+];
 const CDN_ORIGINS = [
   'https://cdn.tailwindcss.com/',
   'https://cdn.jsdelivr.net/',
