@@ -122,6 +122,7 @@ async function createUnifiedEncryptedBackup(pass) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   const report = {
     ok: true,
+    formatVersion: 'MHBK2',
     recordsCount: (state.records || []).length,
     docsCount: docMeta.length,
     pagesCount: totalPagesCount,
@@ -129,6 +130,18 @@ async function createUnifiedEncryptedBackup(pass) {
     totalBytes: fileBlob.size,
     validationStatus: 'VALIDADO (AES-GCM + SHA-256)'
   };
+  if (typeof saveBackupMeta === 'function') {
+    saveBackupMeta({
+      lastBackupAt: new Date().toISOString(),
+      formatVersion: 'MHBK2',
+      recordsCount: report.recordsCount,
+      docsCount: report.docsCount,
+      pagesCount: report.pagesCount,
+      payslipsCount: report.payslipsCount,
+      totalBytes: report.totalBytes,
+      validationStatus: report.validationStatus
+    });
+  }
   showToast(`Backup salvo (${report.recordsCount} pts, ${report.docsCount} docs, ${report.pagesCount} págs, ${report.payslipsCount} holerites, ${(report.totalBytes / 1024).toFixed(1)} KB)!`, 'success');
   return report;
 }
@@ -230,6 +243,7 @@ async function restoreUnifiedEncryptedBackup(file, pass) {
     const totalPagesRestored = restoredDocs.reduce((s, d) => s + (d.pages || []).filter(Boolean).length, 0);
     const report = {
       ok: true,
+      formatVersion: magic,
       recordsCount: (state.records || []).length,
       docsCount: savedDocsCount,
       pagesCount: totalPagesRestored,
@@ -237,9 +251,21 @@ async function restoreUnifiedEncryptedBackup(file, pass) {
       totalBytes: file.size,
       validationStatus: 'RESTAURAÇÃO CONFIRMADA'
     };
+    if (typeof saveBackupMeta === 'function') {
+      saveBackupMeta({
+        lastRestoreAt: new Date().toISOString(),
+        lastRestoreResult: `Sucesso (${magic}: ${report.recordsCount} pts, ${report.docsCount} docs, ${report.payslipsCount} holerites)`
+      });
+    }
     showToast(`Backup restaurado (${report.recordsCount} pts, ${report.docsCount} docs, ${report.pagesCount} págs, ${report.payslipsCount} holerites)!`, 'success');
     return report;
   } catch (err) {
+    if (typeof saveBackupMeta === 'function') {
+      saveBackupMeta({
+        lastRestoreAt: new Date().toISOString(),
+        lastRestoreResult: `Revertida: ${err && err.message ? err.message : 'erro de gravação'}`
+      });
+    }
     // Rollback to pre-restore snapshots
     state = prevStateSnapshot;
     if (!prevWasCorrupted) saveState(true);
@@ -256,8 +282,39 @@ function initBackupListeners() {
   document.getElementById('input-restore-enc-backup').addEventListener('change', (e) => {
     const f = e.target.files[0];
     e.target.value = '';
-    if (f) askEncryptedBackupPass(false, (p) => restoreUnifiedEncryptedBackup(f, p));
+    if (!f) return;
+    openConfirm(
+      'Restaurar Backup Criptografado',
+      `O arquivo "${f.name}" substituirá os dados e documentos atuais (com reversão automática em caso de erro). Deseja continuar?`,
+      () => askEncryptedBackupPass(false, (p) => restoreUnifiedEncryptedBackup(f, p))
+    );
   });
+
+  const btnDiag = document.getElementById('btn-open-backup-diag');
+  if (btnDiag) {
+    btnDiag.addEventListener('click', () => {
+      const meta = typeof getBackupMeta === 'function' ? getBackupMeta() : {};
+      const box = document.getElementById('backup-diag-content');
+      if (box) {
+        const fmtDt = (iso) => iso ? new Date(iso).toLocaleString('pt-BR') : 'Nenhum registro';
+        box.innerHTML = `
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><p class="text-[10px] text-slate-400 font-bold uppercase">Último backup</p><p class="font-bold text-slate-800 mt-0.5">${esc(fmtDt(meta.lastBackupAt))}</p></div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><p class="text-[10px] text-slate-400 font-bold uppercase">Formato</p><p class="font-bold text-slate-800 mt-0.5">${esc(meta.formatVersion || '--')}</p></div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><p class="text-[10px] text-slate-400 font-bold uppercase">Registros de Ponto</p><p class="font-bold text-slate-800 mt-0.5">${meta.recordsCount !== undefined ? meta.recordsCount : (state.records || []).length}</p></div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><p class="text-[10px] text-slate-400 font-bold uppercase">Documentos / Páginas</p><p class="font-bold text-slate-800 mt-0.5">${meta.docsCount ?? '--'} docs / ${meta.pagesCount ?? '--'} págs</p></div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><p class="text-[10px] text-slate-400 font-bold uppercase">Holerites / Fotos</p><p class="font-bold text-slate-800 mt-0.5">${meta.payslipsCount ?? '--'}</p></div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><p class="text-[10px] text-slate-400 font-bold uppercase">Armazenamento IDB</p><p class="font-bold ${(idbDocsTemporary || idbPayslipsTemporary) ? 'text-rose-600' : 'text-emerald-700'} mt-0.5">${(idbDocsTemporary || idbPayslipsTemporary) ? 'Temporário (risco)' : 'Persistente OK'}</p></div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs space-y-1 mt-2">
+            <p><span class="text-slate-400 font-bold uppercase text-[10px]">Validação:</span> <strong class="text-slate-800">${esc(meta.validationStatus || 'Aguardando primeiro backup')}</strong></p>
+            <p><span class="text-slate-400 font-bold uppercase text-[10px]">Última restauração:</span> <strong class="text-slate-800">${esc(meta.lastRestoreAt ? `${fmtDt(meta.lastRestoreAt)} · ${meta.lastRestoreResult || ''}` : 'Nenhuma restauração executada')}</strong></p>
+          </div>
+        `;
+      }
+      document.getElementById('modal-backup-diag').classList.remove('hidden');
+    });
+  }
 
   document.getElementById('btn-export-backup').addEventListener('click', () => {
     downloadFile(`backup_meu_hub_${toLocalDateStr()}.json`, JSON.stringify(state, null, 2), 'application/json');

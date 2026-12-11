@@ -367,3 +367,66 @@ function checkAndShowRecoveryModal() {
   };
 }
 checkAndShowRecoveryModal();
+
+
+// Acessibilidade: fechar modal aberto com tecla Escape (exceto bloqueio PIN)
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const openModals = Array.from(document.querySelectorAll('[id^="modal-"]:not(.hidden)')).filter(m => m.id !== 'modal-pin-lock');
+  if (openModals.length > 0) {
+    openModals[openModals.length - 1].classList.add('hidden');
+  }
+});
+
+// Registro do Service Worker e ciclo seguro de atualização
+let pendingSwWorker = null;
+function initServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'CDN_CACHE_WARNING' && Array.isArray(event.data.failedCdns) && event.data.failedCdns.length > 0) {
+      showToast('Alguns recursos externos não puderam ser salvos para uso offline.', 'info');
+    }
+  });
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    window.location.reload();
+  });
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
+    const showUpdateBanner = (worker) => {
+      pendingSwWorker = worker;
+      const banner = document.getElementById('sw-update-banner');
+      if (banner) banner.classList.remove('hidden');
+    };
+    if (reg.waiting && navigator.serviceWorker.controller) {
+      showUpdateBanner(reg.waiting);
+    }
+    reg.addEventListener('updatefound', () => {
+      const newWorker = reg.installing;
+      if (!newWorker) return;
+      newWorker.addEventListener('statechange', () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          showUpdateBanner(newWorker);
+        }
+      });
+    });
+  }).catch(() => {});
+
+  const btnNow = document.getElementById('btn-sw-update-now');
+  const btnLater = document.getElementById('btn-sw-update-later');
+  if (btnNow) {
+    btnNow.addEventListener('click', () => {
+      if (pendingSwWorker) pendingSwWorker.postMessage({ type: 'SKIP_WAITING' });
+      const banner = document.getElementById('sw-update-banner');
+      if (banner) banner.classList.add('hidden');
+    });
+  }
+  if (btnLater) {
+    btnLater.addEventListener('click', () => {
+      const banner = document.getElementById('sw-update-banner');
+      if (banner) banner.classList.add('hidden');
+    });
+  }
+}
+initServiceWorker();

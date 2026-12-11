@@ -673,6 +673,7 @@
             <div class="flex items-center gap-2">
               <button type="button" id="btn-open-fin-reconcile" class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg hover:bg-emerald-100">Conciliar CSV/OFX</button>
               <button type="button" id="btn-open-fin-history" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg hover:bg-indigo-100">Histórico</button>
+              <button type="button" id="btn-open-fin-trash" class="text-[11px] font-bold text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg hover:bg-slate-200">Lixeira</button>
               <span id="fin-tx-count" class="text-xs text-slate-500">0 itens</span>
             </div>
           </div>
@@ -1461,7 +1462,10 @@
         </label>
 
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Backup Completo (Ponto + Finanças + Docs)</h4>
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Backup Completo (Ponto + Finanças + Docs)</h4>
+            <button type="button" id="btn-open-backup-diag" class="text-[11px] font-bold text-indigo-600 hover:underline">Diagnóstico</button>
+          </div>
           <p class="text-[11px] text-slate-500">O backup criptografado (.mhbk) protege tudo com senha, incluindo holerites e documentos.</p>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" id="btn-export-enc-backup" class="py-2.5 px-3 rounded-xl font-semibold text-xs bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center gap-1.5 transition accent-bg">
@@ -2493,9 +2497,20 @@
             <input type="number" id="inv-ev-amount" required min="0.01" step="any" class="w-full px-3 py-2.5 rounded-xl border border-slate-200" />
           </div>
         </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Moeda</label>
+            <input type="text" id="inv-ev-currency" readonly class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-700" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Data *</label>
+            <input type="date" id="inv-ev-date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200" />
+          </div>
+        </div>
         <div>
-          <label class="block font-semibold text-slate-700 mb-1">Data *</label>
-          <input type="date" id="inv-ev-date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200" />
+          <label class="block font-semibold text-slate-700 mb-1">Conta de origem/destino</label>
+          <select id="inv-ev-account" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white"></select>
+          <p id="inv-ev-acc-hint" class="text-[10px] text-slate-500 mt-1"></p>
         </div>
         <div>
           <label class="block font-semibold text-slate-700 mb-1">Observação</label>
@@ -2756,8 +2771,48 @@
   <script src="backup.js"></script>
   <script src="dashboard.js"></script>
   <script src="ponto.js"></script>
-  <script src="financas.js?v=40"></script>
-  <script src="documentos.js?v=40"></script>
+  <!-- Banner de Atualização PWA -->
+  <div id="sw-update-banner" class="hidden fixed bottom-20 sm:bottom-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md bg-slate-900 text-white rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3">
+    <div class="text-xs">
+      <p class="font-bold">Nova versão do Meu Hub disponível</p>
+      <p class="text-[11px] text-slate-300">Seus dados locais serão preservados.</p>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" id="btn-sw-update-later" class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-slate-700 hover:bg-slate-600">Depois</button>
+      <button type="button" id="btn-sw-update-now" class="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-500 hover:bg-indigo-400">Atualizar agora</button>
+    </div>
+  </div>
+
+  <!-- Modal: Lixeira Recuperável -->
+  <div id="modal-fin-trash" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Lixeira Recuperável</h3>
+          <p class="text-[11px] text-slate-500">Restaure itens removidos ou exclua definitivamente com confirmação.</p>
+        </div>
+        <button type="button" data-close-modal="modal-fin-trash" aria-label="Fechar" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="fin-trash-list" class="space-y-2 overflow-y-auto flex-1 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Diagnóstico de Backup -->
+  <div id="modal-backup-diag" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Diagnóstico de Backup</h3>
+        <button type="button" data-close-modal="modal-backup-diag" aria-label="Fechar" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="backup-diag-content"></div>
+      <div class="flex justify-end pt-1">
+        <button type="button" data-close-modal="modal-backup-diag" class="btn-secondary">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="financas.js?v=41"></script>
+  <script src="documentos.js?v=41"></script>
   <script src="app.js"></script>
 </body>
 </html>

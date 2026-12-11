@@ -1314,11 +1314,26 @@
 
       document.getElementById('btn-delete-company').addEventListener('click', () => {
         const id = document.getElementById('comp-id').value;
-        openConfirm('Excluir empresa', 'Todos os registros e pagamentos dessa empresa também serão removidos. Continuar?', () => {
-          state.companies = state.companies.filter(c => c.id !== id);
-          state.records = state.records.filter(r => r.companyId !== id);
-          state.payments = state.payments.filter(p => p.companyId !== id);
-          saveState();
+        const comp = state.companies.find(c => c.id === id);
+        if (!comp) return;
+        openConfirm('Mover empresa para lixeira', `A empresa "${comp.name}" e seus registros serão movidos para a lixeira recuperável. Continuar?`, () => {
+          atomicStateUpdate((st) => {
+            if (!Array.isArray(st.trash)) st.trash = [];
+            const compRecs = st.records.filter(r => r.companyId === id);
+            const compPays = st.payments.filter(p => p.companyId === id);
+            st.trash.unshift({
+              id: `tr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              deletedAt: new Date().toISOString(),
+              entityType: 'company',
+              label: `Empresa: ${comp.name}`,
+              item: JSON.parse(JSON.stringify(comp)),
+              extra: { records: JSON.parse(JSON.stringify(compRecs)), payments: JSON.parse(JSON.stringify(compPays)) }
+            });
+            st.companies = st.companies.filter(c => c.id !== id);
+            st.records = st.records.filter(r => r.companyId !== id);
+            st.payments = st.payments.filter(p => p.companyId !== id);
+            logHistory(id, 'Lixeira', `Empresa "${comp.name}" movida para lixeira`, comp, id);
+          });
           closeModal('modal-company');
           if (activeCompanyId === id) {
             activeCompanyId = null;
@@ -1326,7 +1341,7 @@
             document.getElementById('view-home').classList.remove('hidden');
           }
           renderHome();
-          showToast('Empresa excluída.');
+          showToast('Empresa movida para a lixeira.', 'info');
         });
       });
 
@@ -1473,15 +1488,25 @@
 
       document.getElementById('btn-delete-record').addEventListener('click', () => {
         const id = document.getElementById('rec-id').value;
-        openConfirm('Excluir registro', 'Tem certeza que deseja excluir este registro de ponto?', () => {
-          const target = state.records.find(r => r.id === id);
-          if (target) logHistory(activeCompanyId, 'Exclusão', `Excluído registro de ${target.start.slice(0, 10)}`, target, id);
-          removeDailyReportPhoto(id);
-          state.records = state.records.filter(r => r.id !== id);
-          saveState();
+        openConfirm('Mover registro para lixeira', 'Deseja mover este registro de ponto para a lixeira recuperável?', () => {
+          atomicStateUpdate((st) => {
+            const target = st.records.find(r => r.id === id);
+            if (!target) return false;
+            if (!Array.isArray(st.trash)) st.trash = [];
+            st.trash.unshift({
+              id: `tr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              deletedAt: new Date().toISOString(),
+              entityType: 'ponto_record',
+              label: `Ponto ${(target.start || '').slice(0, 10)}`,
+              item: JSON.parse(JSON.stringify(target)),
+              extra: null
+            });
+            logHistory(activeCompanyId, 'Lixeira', `Movido para lixeira registro de ${(target.start || '').slice(0, 10)}`, target, id);
+            st.records = st.records.filter(r => r.id !== id);
+          });
           closeModal('modal-record');
           renderCompanyView();
-          showToast('Registro excluído.');
+          showToast('Registro movido para a lixeira.', 'info');
         });
       });
 

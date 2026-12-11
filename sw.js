@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meu-hub-v40';
+const CACHE_NAME = 'meu-hub-v41';
 const CDN_CACHE = 'meu-hub-cdn-v2';
 const ASSETS = [
   './',
@@ -11,9 +11,9 @@ const ASSETS = [
   './dashboard.js',
   './ponto.js',
   './financas.js',
-  './financas.js?v=40',
+  './financas.js?v=41',
   './documentos.js',
-  './documentos.js?v=40',
+  './documentos.js?v=41',
   './app.js',
   './manifest.json',
   './icon.svg'
@@ -62,13 +62,12 @@ self.addEventListener('install', (event) => {
       })
     ])
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== CDN_CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith('meu-hub-') && k !== CACHE_NAME && k !== CDN_CACHE).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();

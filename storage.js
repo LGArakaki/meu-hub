@@ -2,6 +2,8 @@
 
 const STORAGE_KEY = 'meu_ponto_empresas_v1';
 const CORRUPTED_BACKUP_KEY = 'meu_ponto_empresas_v1_corrupted_backup';
+const BACKUP_META_KEY = 'meu_hub_backup_meta';
+const CURRENT_SCHEMA_VERSION = '3.4';
 const IDB_NAME = 'meu_ponto_files_db';
 const IDB_STORE = 'payslips';
 const DOCS_DB_NAME = 'meu_ponto_docs_db';
@@ -20,6 +22,7 @@ let storageRecoveryState = {
 
 function getDefaultState() {
   return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     userName: '',
     theme: 'auto',
     liquidGlass: false,
@@ -44,8 +47,10 @@ function getDefaultState() {
       cardPurchases: [],
       cardInvoicePayments: [],
       emergencyReserve: { monthlyEssential: 0, targetMonths: 6, monthlyContribution: 0, entries: [] },
-      finHistory: []
+      finHistory: [],
+      trash: []
     },
+    trash: [],
     docAlertDays: 30,
     payments: [],
     paymentConferences: [],
@@ -62,6 +67,7 @@ function migrateState(parsed) {
   if (!Array.isArray(parsed.payments)) parsed.payments = [];
   if (!Array.isArray(parsed.paymentConferences)) parsed.paymentConferences = [];
   if (!Array.isArray(parsed.expenses)) parsed.expenses = [];
+  if (!Array.isArray(parsed.trash)) parsed.trash = [];
   if (!parsed.finance || typeof parsed.finance !== 'object') {
     parsed.finance = getDefaultState().finance;
   }
@@ -83,6 +89,8 @@ function migrateState(parsed) {
   }
   if (!Array.isArray(fin.emergencyReserve.entries)) fin.emergencyReserve.entries = [];
   if (!Array.isArray(fin.finHistory)) fin.finHistory = [];
+  if (!Array.isArray(fin.trash)) fin.trash = [];
+  parsed.schemaVersion = CURRENT_SCHEMA_VERSION;
   if (!parsed.docAlertDays) parsed.docAlertDays = 30;
   if (!fin.budgets || typeof fin.budgets !== 'object') fin.budgets = {};
 
@@ -129,6 +137,7 @@ function migrateState(parsed) {
       if (i.redeemedCapital === undefined) i.redeemedCapital = 0;
       if (i.yieldsReceived === undefined) i.yieldsReceived = 0;
       if (!Array.isArray(i.valuations)) i.valuations = [];
+      i.archived = Boolean(i.archived);
     });
     fin.otherAssets.forEach((o) => { if (o && !o.currency) o.currency = fin.baseCurrency; });
     fin.debts.forEach((d) => { if (d && !d.currency) d.currency = fin.baseCurrency; });
@@ -181,6 +190,14 @@ function esc(v) {
     .replace(/'/g, '&#39;');
 }
 
+function validateStateStructure(obj) {
+  if (!obj || typeof obj !== 'object') return false;
+  if (!Array.isArray(obj.companies) || !Array.isArray(obj.records)) return false;
+  if (!obj.finance || typeof obj.finance !== 'object') return false;
+  if (!Array.isArray(obj.finance.accounts) || !Array.isArray(obj.finance.transactions) || !Array.isArray(obj.finance.investments)) return false;
+  return true;
+}
+
 function saveState(forceOverwrite = false) {
   if (storageRecoveryState.corrupted && !forceOverwrite) {
     if (typeof showToast === 'function') {
@@ -188,22 +205,68 @@ function saveState(forceOverwrite = false) {
     }
     return false;
   }
+  if (!validateStateStructure(state)) {
+    if (typeof showToast === 'function') {
+      showToast('Gravação bloqueada: estrutura de dados incompleta detectada.', 'error');
+    }
+    return false;
+  }
   try {
     const serialized = JSON.stringify(state);
     localStorage.setItem(STORAGE_KEY, serialized);
     const verify = localStorage.getItem(STORAGE_KEY);
-    if (verify === null || verify.length !== serialized.length) {
-      throw new Error('Verificação de gravação falhou');
+    if (verify === null || verify !== serialized) {
+      throw new Error('Verificação integral de gravação falhou');
     }
     const lbl = document.getElementById('last-saved-label');
     if (lbl) lbl.textContent = `Salvo em ${new Date().toLocaleTimeString('pt-BR')}`;
     return true;
   } catch (e) {
+    const isQuota = e && (e.name === 'QuotaExceededError' || e.code === 22);
     if (typeof showToast === 'function') {
-      showToast('Falha ao salvar permanentemente no navegador! Faça um backup agora.', 'error');
+      showToast(
+        isQuota
+          ? 'Espaço local esgotado (QuotaExceeded)! Exporte um backup criptografado e libere espaço.'
+          : 'Falha ao salvar permanentemente no navegador! Faça um backup agora.',
+        'error'
+      );
     }
     return false;
   }
+}
+
+function atomicStateUpdate(mutatorFn) {
+  const snapshot = JSON.parse(JSON.stringify(state));
+  try {
+    const result = mutatorFn(state);
+    if (result === false) {
+      state = snapshot;
+      return false;
+    }
+    if (!saveState()) {
+      state = snapshot;
+      return false;
+    }
+    return true;
+  } catch (err) {
+    state = snapshot;
+    throw err;
+  }
+}
+
+function getBackupMeta() {
+  try {
+    return JSON.parse(localStorage.getItem(BACKUP_META_KEY)) || {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveBackupMeta(patch) {
+  try {
+    const prev = getBackupMeta();
+    localStorage.setItem(BACKUP_META_KEY, JSON.stringify({ ...prev, ...patch }));
+  } catch (e) {}
 }
 
 function logHistory(companyId, action, summary, snapshotBefore = null, recordId = null) {
@@ -230,14 +293,19 @@ function logFinHistory(action, summary, snapshotBefore = null, meta = {}) {
     at: new Date().toISOString(),
     origin: meta.origin || 'Minhas Finanças',
     type: meta.type || action,
+    entityType: meta.entityType || null,
+    entityId: meta.entityId || meta.refId || null,
+    prevValue: meta.prevValue !== undefined ? meta.prevValue : null,
+    newValue: meta.newValue !== undefined ? meta.newValue : null,
     amount: meta.amount !== undefined ? Number(meta.amount) : null,
     currency: meta.currency || null,
     refId: meta.refId || null,
+    note: meta.note || '',
     action,
     summary,
     snapshotBefore: snapshotBefore ? JSON.parse(JSON.stringify(snapshotBefore)) : null
   });
-  if (state.finance.finHistory.length > 200) state.finance.finHistory = state.finance.finHistory.slice(0, 200);
+  if (state.finance.finHistory.length > 300) state.finance.finHistory = state.finance.finHistory.slice(0, 300);
 }
 
 // ==================== INDEXEDDB (PAYSLIPS, FOTOS DIÁRIAS & DOCUMENTOS) ====================

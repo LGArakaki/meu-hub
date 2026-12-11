@@ -590,34 +590,48 @@
         showToast('Investimento adicionado!', 'success');
       });
 
+      function moveToFinTrash(entityType, label, item, extra = null) {
+        if (!state.finance) state.finance = getDefaultState().finance;
+        if (!Array.isArray(state.finance.trash)) state.finance.trash = [];
+        state.finance.trash.unshift({
+          id: `tr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          deletedAt: new Date().toISOString(),
+          entityType,
+          label,
+          item: JSON.parse(JSON.stringify(item)),
+          extra: extra ? JSON.parse(JSON.stringify(extra)) : null
+        });
+        logFinHistory('move_to_trash', `Movido para lixeira: ${label}`, item, {
+          origin: 'Lixeira',
+          type: 'archive',
+          entityType,
+          entityId: item.id,
+          refId: item.id
+        });
+      }
+
       document.addEventListener('click', (e) => {
         const delInv = e.target.closest('[data-del-inv]');
         if (delInv) {
-          state.finance.investments = (state.finance.investments || []).filter(x => x.id !== delInv.dataset.delInv);
-          saveState(); renderFinInvestments(); renderFinanceHub(); return;
+          const inv = (state.finance.investments || []).find(x => x.id === delInv.dataset.delInv);
+          if (!inv) return;
+          openConfirm('Mover investimento para lixeira', `Deseja mover "${inv.name}" para a lixeira recuperável?`, () => {
+            atomicStateUpdate((st) => {
+              const linkedEvents = (st.finance.investmentEvents || []).filter(ev => ev.investmentId === inv.id);
+              moveToFinTrash('investment', inv.name, inv, { investmentEvents: linkedEvents });
+              st.finance.investments = (st.finance.investments || []).filter(x => x.id !== inv.id);
+              st.finance.investmentEvents = (st.finance.investmentEvents || []).filter(ev => ev.investmentId !== inv.id);
+            });
+            renderFinInvestments(); renderFinanceHub();
+            showToast('Investimento movido para a lixeira.', 'info');
+          });
+          return;
         }
         const depInv = e.target.closest('[data-add-inv-deposit]');
         if (depInv) {
           const inv = (state.finance.investments || []).find(x => x.id === depInv.dataset.addInvDeposit);
-          if (inv) {
-            const cur = normalizeCurrencyCode(inv.currency || 'JPY');
-            const delta = cur === 'JPY' ? 10000 : 100;
-            const baseVal = getInvestmentCurrentValue(inv) + delta;
-            inv.currentValue = baseVal;
-            inv.amount = baseVal;
-            inv.investedCapital = (Number(inv.investedCapital) || 0) + delta;
-            logFinHistory('investment_aporte', `Aporte rápido em ${inv.name}`, inv, { origin: 'Investimentos', type: 'aporte', amount: delta, currency: cur, refId: inv.id });
-            if (!Array.isArray(state.finance.investmentEvents)) state.finance.investmentEvents = [];
-            state.finance.investmentEvents.push({
-              id: `iev_${Date.now()}`,
-              investmentId: inv.id,
-              kind: 'aporte',
-              amount: delta,
-              currency: cur,
-              date: toLocalDateStr(),
-              note: 'Aporte rápido'
-            });
-            saveState(); renderFinInvestments(); renderFinanceHub(); showToast('Aporte registrado!', 'success');
+          if (inv && typeof openInvEventModal === 'function') {
+            openInvEventModal(inv.id, 'aporte');
           }
         }
       });
@@ -1106,20 +1120,23 @@
           const id = delTx.dataset.delTx;
           const targetTx = (state.finance.transactions || []).find(t => t.id === id);
           if (!targetTx) return;
-          openConfirm('Excluir lançamento', `Deseja excluir "${targetTx.desc}"?`, () => {
-            logFinHistory('delete_tx', `Lançamento excluído: ${targetTx.desc}`, targetTx);
-            state.finance.transactions = state.finance.transactions.filter(t => t.id !== id);
-            saveState();
+          openConfirm('Mover lançamento para lixeira', `Deseja mover "${targetTx.desc}" para a lixeira recuperável?`, () => {
+            atomicStateUpdate((st) => {
+              moveToFinTrash('transaction', targetTx.desc, targetTx);
+              st.finance.transactions = st.finance.transactions.filter(t => t.id !== id);
+            });
             renderFinanceHub();
             const container = document.getElementById('toast-container');
             if (container) {
               const undoBar = document.createElement('div');
               undoBar.className = 'pointer-events-auto px-3.5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg flex items-center justify-between gap-3';
-              undoBar.innerHTML = '<span>Lançamento excluído.</span><button type="button" class="px-2.5 py-1 rounded-lg bg-indigo-500 text-white font-bold">Desfazer</button>';
+              undoBar.innerHTML = '<span>Movido para a lixeira.</span><button type="button" class="px-2.5 py-1 rounded-lg bg-indigo-500 text-white font-bold">Desfazer</button>';
               undoBar.querySelector('button').addEventListener('click', () => {
-                state.finance.transactions.push(targetTx);
-                logFinHistory('undo_delete_tx', `Desfeita exclusão: ${targetTx.desc}`, targetTx);
-                saveState();
+                atomicStateUpdate((st) => {
+                  st.finance.transactions.push(targetTx);
+                  st.finance.trash = (st.finance.trash || []).filter(tr => !(tr.entityType === 'transaction' && tr.item && tr.item.id === targetTx.id));
+                  logFinHistory('undo_delete_tx', `Desfeita remoção: ${targetTx.desc}`, targetTx, { entityType: 'transaction', entityId: targetTx.id });
+                });
                 renderFinanceHub();
                 undoBar.remove();
                 showToast('Lançamento restaurado!', 'success');
@@ -1132,8 +1149,17 @@
         }
         const delGoal = e.target.closest('[data-del-goal]');
         if (delGoal) {
-          state.finance.goals = state.finance.goals.filter(g => g.id !== delGoal.dataset.delGoal);
-          saveState(); renderFinGoals(); return;
+          const g = (state.finance.goals || []).find(x => x.id === delGoal.dataset.delGoal);
+          if (!g) return;
+          openConfirm('Mover meta para lixeira', `Deseja mover a meta "${g.name}" para a lixeira recuperável?`, () => {
+            atomicStateUpdate((st) => {
+              moveToFinTrash('goal', g.name, g);
+              st.finance.goals = st.finance.goals.filter(x => x.id !== g.id);
+            });
+            renderFinGoals();
+            showToast('Meta movida para a lixeira.', 'info');
+          });
+          return;
         }
         const openDep = e.target.closest('[data-open-goal-deposit]');
         if (openDep) {
@@ -1324,13 +1350,30 @@
       document.addEventListener('click', (e) => {
         const delOa = e.target.closest('[data-del-oa]');
         if (delOa) {
-          state.finance.otherAssets = (state.finance.otherAssets || []).filter(x => x.id !== delOa.dataset.delOa);
-          saveState(); renderFinInvestments(); if (typeof renderDashboard === 'function') renderDashboard(); return;
+          const oa = (state.finance.otherAssets || []).find(x => x.id === delOa.dataset.delOa);
+          if (!oa) return;
+          openConfirm('Mover ativo para lixeira', `Deseja mover "${oa.name}" para a lixeira recuperável?`, () => {
+            atomicStateUpdate((st) => {
+              moveToFinTrash('otherAsset', oa.name, oa);
+              st.finance.otherAssets = (st.finance.otherAssets || []).filter(x => x.id !== oa.id);
+            });
+            renderFinInvestments(); if (typeof renderDashboard === 'function') renderDashboard();
+            showToast('Ativo movido para a lixeira.', 'info');
+          });
+          return;
         }
         const delDebt = e.target.closest('[data-del-debt]');
         if (delDebt) {
-          state.finance.debts = (state.finance.debts || []).filter(x => x.id !== delDebt.dataset.delDebt);
-          saveState(); renderFinInvestments(); if (typeof renderDashboard === 'function') renderDashboard();
+          const d = (state.finance.debts || []).find(x => x.id === delDebt.dataset.delDebt);
+          if (!d) return;
+          openConfirm('Mover dívida para lixeira', `Deseja mover "${d.name}" para a lixeira recuperável?`, () => {
+            atomicStateUpdate((st) => {
+              moveToFinTrash('debt', d.name, d);
+              st.finance.debts = (st.finance.debts || []).filter(x => x.id !== d.id);
+            });
+            renderFinInvestments(); if (typeof renderDashboard === 'function') renderDashboard();
+            showToast('Dívida movida para a lixeira.', 'info');
+          });
         }
       });
 
@@ -1414,53 +1457,149 @@
         });
       });
 
+      let invEventSubmitting = false;
+      function syncInvEventFormMeta() {
+        const invId = document.getElementById('inv-ev-asset').value;
+        const kind = document.getElementById('inv-ev-kind').value;
+        const inv = (state.finance.investments || []).find(i => i.id === invId);
+        const cur = inv ? normalizeCurrencyCode(inv.currency || state.finance.baseCurrency || 'JPY') : 'JPY';
+        const curInp = document.getElementById('inv-ev-currency');
+        if (curInp) curInp.value = cur;
+        const accSel = document.getElementById('inv-ev-account');
+        const hintEl = document.getElementById('inv-ev-acc-hint');
+        if (accSel) {
+          const prevVal = accSel.value;
+          const accs = (state.finance.accounts || []).filter(a => !a.archived && normalizeCurrencyCode(a.currency) === cur);
+          const balSummary = computeAccountBalances(state.finance, cur, new Date());
+          accSel.innerHTML = `<option value="">Sem vínculo com conta</option>` + accs.map(a => {
+            const b = balSummary.perAccount[a.id] ? balSummary.perAccount[a.id].current : (Number(a.balance) || 0);
+            return `<option value="${esc(a.id)}">${esc(a.name)} (Saldo: ${formatCurrency(b, cur)})</option>`;
+          }).join('');
+          if (prevVal && accs.some(a => a.id === prevVal)) accSel.value = prevVal;
+          if (hintEl) {
+            hintEl.textContent = kind === 'aporte'
+              ? 'Se selecionar uma conta, o saldo disponível será validado e debitado atomicamente.'
+              : 'Opcional: selecione uma conta para creditar o resgate/rendimento.';
+          }
+        }
+      }
+
+      function openInvEventModal(preselectInvId = '', preselectKind = 'aporte') {
+        const invs = (state.finance && state.finance.investments) || [];
+        if (invs.length === 0) { showToast('Cadastre um investimento primeiro.', 'error'); return; }
+        const sel = document.getElementById('inv-ev-asset');
+        sel.innerHTML = invs.map(i => `<option value="${esc(i.id)}">${esc(i.name)} (${esc(normalizeCurrencyCode(i.currency))})</option>`).join('');
+        if (preselectInvId && invs.some(i => i.id === preselectInvId)) sel.value = preselectInvId;
+        document.getElementById('inv-ev-kind').value = preselectKind || 'aporte';
+        document.getElementById('inv-ev-amount').value = '';
+        document.getElementById('inv-ev-date').value = toLocalDateStr();
+        document.getElementById('inv-ev-note').value = '';
+        syncInvEventFormMeta();
+        document.getElementById('modal-inv-event').classList.remove('hidden');
+      }
+
+      const selInvEvAsset = document.getElementById('inv-ev-asset');
+      const selInvEvKind = document.getElementById('inv-ev-kind');
+      if (selInvEvAsset) selInvEvAsset.addEventListener('change', syncInvEventFormMeta);
+      if (selInvEvKind) selInvEvKind.addEventListener('change', syncInvEventFormMeta);
+
       const btnOpenInvEv = document.getElementById('btn-open-inv-event');
       if (btnOpenInvEv) {
-        btnOpenInvEv.addEventListener('click', () => {
-          const invs = (state.finance && state.finance.investments) || [];
-          if (invs.length === 0) { showToast('Cadastre um investimento primeiro.', 'error'); return; }
-          document.getElementById('inv-ev-asset').innerHTML = invs.map(i => `<option value="${esc(i.id)}">${esc(i.name)} (${esc(normalizeCurrencyCode(i.currency))})</option>`).join('');
-          document.getElementById('inv-ev-amount').value = '';
-          document.getElementById('inv-ev-date').value = toLocalDateStr();
-          document.getElementById('inv-ev-note').value = '';
-          document.getElementById('modal-inv-event').classList.remove('hidden');
-        });
+        btnOpenInvEv.addEventListener('click', () => openInvEventModal('', 'aporte'));
       }
 
       const formInvEv = document.getElementById('form-inv-event');
       if (formInvEv) {
         formInvEv.addEventListener('submit', (e) => {
           e.preventDefault();
-          const invId = document.getElementById('inv-ev-asset').value;
-          const kind = document.getElementById('inv-ev-kind').value;
-          const amt = Number(document.getElementById('inv-ev-amount').value) || 0;
-          const dt = document.getElementById('inv-ev-date').value;
-          const note = document.getElementById('inv-ev-note').value.trim();
-          const inv = (state.finance.investments || []).find(i => i.id === invId);
-          if (!inv || !(amt > 0)) return;
-          if (!Array.isArray(state.finance.investmentEvents)) state.finance.investmentEvents = [];
-          const cur = normalizeCurrencyCode(inv.currency || state.finance.baseCurrency || 'JPY');
-          state.finance.investmentEvents.push({ id: `iev_${Date.now()}`, investmentId: inv.id, kind, amount: amt, currency: cur, date: dt, note });
-          const curVal = getInvestmentCurrentValue(inv);
-          if (kind === 'resgate') {
-            inv.currentValue = Math.max(0, curVal - amt);
-            inv.amount = inv.currentValue;
-            inv.redeemedCapital = (Number(inv.redeemedCapital) || 0) + amt;
-          } else if (kind === 'rendimento') {
-            inv.currentValue = curVal + amt;
-            inv.amount = inv.currentValue;
-            inv.yieldsReceived = (Number(inv.yieldsReceived) || 0) + amt;
-          } else {
-            inv.currentValue = curVal + amt;
-            inv.amount = inv.currentValue;
-            inv.investedCapital = (Number(inv.investedCapital) || 0) + amt;
+          if (invEventSubmitting) return;
+          invEventSubmitting = true;
+          try {
+            const invId = document.getElementById('inv-ev-asset').value;
+            const kind = document.getElementById('inv-ev-kind').value;
+            const amt = Number(document.getElementById('inv-ev-amount').value) || 0;
+            const dt = document.getElementById('inv-ev-date').value || toLocalDateStr();
+            const accId = (document.getElementById('inv-ev-account') && document.getElementById('inv-ev-account').value) || '';
+            const note = document.getElementById('inv-ev-note').value.trim();
+            const inv = (state.finance.investments || []).find(i => i.id === invId);
+            if (!inv || !(amt > 0)) return;
+            const cur = normalizeCurrencyCode(inv.currency || state.finance.baseCurrency || 'JPY');
+            if (kind === 'resgate' && amt > getInvestmentCurrentValue(inv) + 0.01) {
+              showToast('Valor de resgate maior que o valor atual do investimento.', 'error');
+              return;
+            }
+            if (kind === 'aporte' && accId) {
+              const balSummary = computeAccountBalances(state.finance, cur, new Date());
+              const accCurBal = balSummary.perAccount[accId] ? balSummary.perAccount[accId].current : 0;
+              if (accCurBal < amt) {
+                showToast(`Saldo insuficiente na conta selecionada (${formatCurrency(accCurBal, cur)}).`, 'error');
+                return;
+              }
+            }
+            const ok = atomicStateUpdate((st) => {
+              const targetInv = (st.finance.investments || []).find(i => i.id === invId);
+              if (!targetInv) return false;
+              if (!Array.isArray(st.finance.investmentEvents)) st.finance.investmentEvents = [];
+              const evId = `iev_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+              const prevVal = getInvestmentCurrentValue(targetInv);
+              let newVal = prevVal;
+              if (kind === 'resgate') {
+                newVal = Math.max(0, prevVal - amt);
+                targetInv.redeemedCapital = (Number(targetInv.redeemedCapital) || 0) + amt;
+              } else if (kind === 'rendimento') {
+                newVal = prevVal + amt;
+                targetInv.yieldsReceived = (Number(targetInv.yieldsReceived) || 0) + amt;
+              } else {
+                newVal = prevVal + amt;
+                targetInv.investedCapital = (Number(targetInv.investedCapital) || 0) + amt;
+              }
+              targetInv.currentValue = newVal;
+              targetInv.amount = newVal;
+              st.finance.investmentEvents.push({
+                id: evId,
+                investmentId: targetInv.id,
+                kind,
+                amount: amt,
+                currency: cur,
+                accountId: accId || null,
+                date: dt,
+                note
+              });
+              if (accId) {
+                st.finance.transactions.push({
+                  id: `tx_iev_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                  type: kind === 'aporte' ? 'expense' : 'income',
+                  date: dt,
+                  desc: `${kind === 'aporte' ? 'Aporte' : (kind === 'resgate' ? 'Resgate' : 'Rendimento')}: ${targetInv.name}`,
+                  amount: amt,
+                  category: 'Investimentos',
+                  currency: cur,
+                  accountId: accId,
+                  invEventId: evId
+                });
+              }
+              logFinHistory(`investment_${kind}`, `${kind}: ${targetInv.name}`, null, {
+                origin: 'Investimentos',
+                type: kind,
+                entityType: 'investment',
+                entityId: targetInv.id,
+                prevValue: prevVal,
+                newValue: newVal,
+                amount: amt,
+                currency: cur,
+                refId: targetInv.id,
+                date: dt,
+                note
+              });
+            });
+            if (!ok) return;
+            closeModal('modal-inv-event');
+            renderFinInvestments();
+            renderFinanceHub();
+            showToast('Movimentação registrada!', 'success');
+          } finally {
+            invEventSubmitting = false;
           }
-          logFinHistory(`investment_${kind}`, `${kind}: ${inv.name}`, null, { origin: 'Investimentos', type: kind, amount: amt, currency: cur, refId: inv.id, date: dt });
-          saveState();
-          closeModal('modal-inv-event');
-          renderFinInvestments();
-          renderFinanceHub();
-          showToast('Movimentação registrada!', 'success');
         });
       }
 
@@ -1865,10 +2004,18 @@
         const delCard = e.target.closest('[data-del-card]');
         if (delCard) {
           const cid = delCard.dataset.delCard;
-          openConfirm('Excluir cartão', 'Remover este cartão e suas compras registradas?', () => {
-            state.finance.cards = (state.finance.cards || []).filter(c => c.id !== cid);
-            state.finance.cardPurchases = (state.finance.cardPurchases || []).filter(p => p.cardId !== cid);
-            saveState(); renderFinanceHub(); showToast('Cartão removido.');
+          const card = (state.finance.cards || []).find(c => c.id === cid);
+          if (!card) return;
+          openConfirm('Mover cartão para lixeira', `Deseja mover o cartão "${card.name}" e suas compras para a lixeira recuperável?`, () => {
+            atomicStateUpdate((st) => {
+              const linkedPurchases = (st.finance.cardPurchases || []).filter(p => p.cardId === cid);
+              const linkedPayments = (st.finance.cardInvoicePayments || []).filter(p => p.cardId === cid);
+              moveToFinTrash('card', card.name, card, { cardPurchases: linkedPurchases, cardInvoicePayments: linkedPayments });
+              st.finance.cards = (st.finance.cards || []).filter(c => c.id !== cid);
+              st.finance.cardPurchases = (st.finance.cardPurchases || []).filter(p => p.cardId !== cid);
+              st.finance.cardInvoicePayments = (st.finance.cardInvoicePayments || []).filter(p => p.cardId !== cid);
+            });
+            renderFinanceHub(); showToast('Cartão movido para a lixeira.', 'info');
           });
           return;
         }
@@ -1881,9 +2028,14 @@
           document.getElementById('inv-val-amount').value = getInvestmentCurrentValue(inv);
           document.getElementById('inv-val-date').value = toLocalDateStr();
           document.getElementById('inv-val-note').value = '';
+          const invested = Number(inv.investedCapital) || 0;
+          const redeemed = Number(inv.redeemedCapital) || 0;
           const hist = Array.isArray(inv.valuations) ? [...inv.valuations].reverse() : [];
           document.getElementById('inv-val-history').innerHTML = hist.length
-            ? hist.map(v => `<div>${v.date}: <strong>${formatCurrency(v.value, inv.currency)}</strong>${v.note ? ` · ${esc(v.note)}` : ''}</div>`).join('')
+            ? hist.map(v => {
+                const retPct = invested > 0 ? (((Number(v.value) + redeemed - invested) / invested) * 100).toFixed(1) : '0.0';
+                return `<div>${v.date}: <strong>${formatCurrency(v.value, inv.currency)}</strong> <span class="text-[10px] text-slate-500">(${retPct}%)</span>${v.note ? ` · ${esc(v.note)}` : ''}</div>`;
+              }).join('')
             : '<p>Nenhuma avaliação anterior.</p>';
           document.getElementById('modal-inv-valuation').classList.remove('hidden');
         }
@@ -2151,3 +2303,124 @@
           showToast(`${checked.length} lançamento(s) importado(s) após revisão!`, 'success');
         });
       }
+
+      // ==================== LIXEIRA RECUPERÁVEL (FINANÇAS + PONTO) ====================
+      function renderFinTrashModal() {
+        const listEl = document.getElementById('fin-trash-list');
+        if (!listEl) return;
+        const finTrash = (state.finance && Array.isArray(state.finance.trash))
+          ? state.finance.trash.map(t => ({ ...t, _scope: 'finance' }))
+          : [];
+        const pontoTrash = Array.isArray(state.trash)
+          ? state.trash.map(t => ({ ...t, _scope: 'ponto' }))
+          : [];
+        const all = [...finTrash, ...pontoTrash].sort((a, b) => (b.deletedAt || '').localeCompare(a.deletedAt || ''));
+        if (all.length === 0) {
+          listEl.innerHTML = '<p class="text-slate-400 text-center py-6">A lixeira está vazia.</p>';
+          return;
+        }
+        listEl.innerHTML = all.map(t => `
+          <div class="border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-bold text-slate-800 truncate">${esc(t.label || t.entityType)}</p>
+              <p class="text-[10px] text-slate-500">${esc(t.entityType)} · Removido em ${t.deletedAt ? new Date(t.deletedAt).toLocaleString('pt-BR') : '--'}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-trash-restore="${esc(t._scope)}:${esc(t.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px] hover:bg-emerald-700">Restaurar</button>
+              <button type="button" data-trash-purge="${esc(t._scope)}:${esc(t.id)}" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 font-bold text-[11px] hover:bg-rose-100">Excluir</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const btnOpenTrash = document.getElementById('btn-open-fin-trash');
+      if (btnOpenTrash) {
+        btnOpenTrash.addEventListener('click', () => {
+          renderFinTrashModal();
+          document.getElementById('modal-fin-trash').classList.remove('hidden');
+        });
+      }
+
+      document.addEventListener('click', (e) => {
+        const restBtn = e.target.closest('[data-trash-restore]');
+        if (restBtn) {
+          const [scope, trId] = restBtn.dataset.trashRestore.split(':');
+          if (scope === 'finance') {
+            const entry = (state.finance.trash || []).find(x => x.id === trId);
+            if (!entry) return;
+            atomicStateUpdate((st) => {
+              if (entry.entityType === 'transaction') st.finance.transactions.push(entry.item);
+              else if (entry.entityType === 'investment') {
+                st.finance.investments.push(entry.item);
+                if (entry.extra && Array.isArray(entry.extra.investmentEvents)) {
+                  st.finance.investmentEvents.push(...entry.extra.investmentEvents);
+                }
+              } else if (entry.entityType === 'goal') st.finance.goals.push(entry.item);
+              else if (entry.entityType === 'otherAsset') st.finance.otherAssets.push(entry.item);
+              else if (entry.entityType === 'debt') st.finance.debts.push(entry.item);
+              else if (entry.entityType === 'card') {
+                st.finance.cards.push(entry.item);
+                if (entry.extra && Array.isArray(entry.extra.cardPurchases)) st.finance.cardPurchases.push(...entry.extra.cardPurchases);
+                if (entry.extra && Array.isArray(entry.extra.cardInvoicePayments)) st.finance.cardInvoicePayments.push(...entry.extra.cardInvoicePayments);
+              }
+              st.finance.trash = (st.finance.trash || []).filter(x => x.id !== trId);
+              logFinHistory('restore_from_trash', `Restaurado da lixeira: ${entry.label}`, entry.item, {
+                origin: 'Lixeira',
+                type: 'restore',
+                entityType: entry.entityType,
+                entityId: entry.item && entry.item.id
+              });
+            });
+            renderFinTrashModal();
+            renderFinanceHub();
+            if (typeof renderDashboard === 'function') renderDashboard();
+            showToast('Item restaurado com sucesso!', 'success');
+          } else if (scope === 'ponto') {
+            const entry = (state.trash || []).find(x => x.id === trId);
+            if (!entry) return;
+            atomicStateUpdate((st) => {
+              if (entry.entityType === 'company') {
+                st.companies.push(entry.item);
+                if (entry.extra && Array.isArray(entry.extra.records)) st.records.push(...entry.extra.records);
+                if (entry.extra && Array.isArray(entry.extra.payments)) st.payments.push(...entry.extra.payments);
+              } else if (entry.entityType === 'ponto_record') {
+                st.records.push(entry.item);
+              }
+              st.trash = (st.trash || []).filter(x => x.id !== trId);
+            });
+            renderFinTrashModal();
+            if (typeof renderHome === 'function') renderHome();
+            if (typeof renderDashboard === 'function') renderDashboard();
+            showToast('Registro de ponto restaurado!', 'success');
+          }
+          return;
+        }
+        const purgeBtn = e.target.closest('[data-trash-purge]');
+        if (purgeBtn) {
+          const [scope, trId] = purgeBtn.dataset.trashPurge.split(':');
+          openConfirm('Exclusão definitiva', 'Esta ação apagará o item permanentemente e não poderá ser desfeita. Continuar?', () => {
+            atomicStateUpdate((st) => {
+              if (scope === 'finance') {
+                const entry = (st.finance.trash || []).find(x => x.id === trId);
+                st.finance.trash = (st.finance.trash || []).filter(x => x.id !== trId);
+                if (entry) {
+                  logFinHistory('permanent_delete', `Exclusão definitiva: ${entry.label}`, null, {
+                    origin: 'Lixeira',
+                    type: 'permanent_delete',
+                    entityType: entry.entityType,
+                    entityId: entry.item && entry.item.id
+                  });
+                }
+              } else {
+                const entry = (st.trash || []).find(x => x.id === trId);
+                if (entry && entry.entityType === 'ponto_record' && entry.item && typeof removeDailyReportPhoto === 'function') {
+                  removeDailyReportPhoto(entry.item.id);
+                }
+                st.trash = (st.trash || []).filter(x => x.id !== trId);
+              }
+            });
+            renderFinTrashModal();
+            showToast('Item excluído definitivamente.', 'info');
+          });
+        }
+      });
