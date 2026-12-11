@@ -25,6 +25,8 @@
       let docAll = [];
       let docActiveCat = 'Todos';
       let docViewerRec = null;
+      let docSelectMode = false;
+      let docSelectedIds = new Set();
       let activeManageDocId = null;
       let docViewerPageIdx = 0;
       let docViewerUrl = null;
@@ -96,6 +98,10 @@
 
         const q = (document.getElementById('doc-search-input').value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
         const isTrash = docActiveCat === 'Lixeira';
+        if (isTrash && docSelectMode) {
+          docSelectMode = false;
+          docSelectedIds.clear();
+        }
         const filtered = docAll.filter(r => {
           if (Boolean(r.del) !== isTrash) return false;
           if (!isTrash && docActiveCat !== 'Todos') {
@@ -111,6 +117,29 @@
 
         docThumbUrls.forEach(u => URL.revokeObjectURL(u));
         docThumbUrls = [];
+        const selectBtn = document.getElementById('btn-doc-select-mode');
+        const selectBar = document.getElementById('doc-selection-bar');
+        if (selectBtn) {
+          selectBtn.classList.toggle('hidden', isTrash);
+          selectBtn.setAttribute('aria-pressed', String(docSelectMode));
+          selectBtn.classList.toggle('bg-violet-600', docSelectMode);
+          selectBtn.classList.toggle('text-white', docSelectMode);
+          selectBtn.classList.toggle('border-violet-600', docSelectMode);
+          selectBtn.classList.toggle('bg-white', !docSelectMode);
+          selectBtn.classList.toggle('text-slate-700', !docSelectMode);
+          selectBtn.classList.toggle('border-slate-200', !docSelectMode);
+        }
+        if (selectBar) {
+          selectBar.classList.toggle('hidden', !docSelectMode || isTrash);
+          const validIds = new Set(docAll.filter(x => !x.del).map(x => x.id));
+          for (const id of [...docSelectedIds]) if (!validIds.has(id)) docSelectedIds.delete(id);
+          const selCount = docSelectedIds.size;
+          document.getElementById('doc-selection-count').textContent = `${selCount} selecionado(s)`;
+          document.getElementById('btn-doc-zip-download').disabled = selCount === 0;
+          document.getElementById('btn-doc-zip-share').disabled = selCount === 0;
+          const allVisibleSelected = filtered.length > 0 && filtered.every(x => docSelectedIds.has(x.id));
+          document.getElementById('btn-doc-select-all').textContent = allVisibleSelected ? 'Limpar' : 'Todos';
+        }
         const grid = document.getElementById('doc-cards-grid');
 
         if (filtered.length === 0) {
@@ -127,7 +156,8 @@
           const valWarnTxt = r.expired ? 'Documento vencido' : (r.val ? docValText(r.val) : '');
           const pageCount = (r.pages || []).filter(Boolean).length;
 
-          return `<div class="bg-white rounded-2xl border border-slate-200 p-2.5 flex flex-col gap-2 shadow-xs hover:shadow-md transition relative">
+          const isSel = docSelectMode && docSelectedIds.has(r.id);
+          return `<div class="bg-white rounded-2xl border p-2.5 flex flex-col gap-2 shadow-xs hover:shadow-md transition relative ${isSel ? 'border-violet-500 ring-2 ring-violet-500 bg-violet-50/30' : 'border-slate-200'}">
             <button type="button" data-open-doc="${r.id}" class="w-full text-left space-y-2">
               <div class="aspect-[4/3] w-full rounded-xl bg-slate-100 overflow-hidden border border-slate-200 flex items-center justify-center">
                 ${thumbUrl ? `<img src="${thumbUrl}" alt="${esc(docNameOf(r))}" class="w-full h-full object-cover" />` : '<i data-lucide="file-text" class="w-6 h-6 text-slate-400"></i>'}
@@ -143,9 +173,13 @@
                   <button type="button" data-doc-restore="${r.id}" class="py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-[10px] font-bold">Restaurar</button>
                   <button type="button" data-doc-purge="${r.id}" class="py-1.5 rounded-lg bg-rose-50 text-rose-600 text-[10px] font-bold">Apagar</button>
                 </div>`
-              : `<button type="button" data-doc-fav="${r.id}" class="absolute top-3.5 right-3.5 p-1.5 rounded-full bg-white/90 shadow ${r.fav ? 'text-amber-500' : 'text-slate-400'}" title="Favoritar">
-                  <i data-lucide="star" class="w-3.5 h-3.5"></i>
-                </button>`}
+              : (docSelectMode
+                  ? `<span class="absolute top-3.5 right-3.5 w-6 h-6 rounded-full flex items-center justify-center shadow border ${isSel ? 'bg-violet-600 border-violet-600 text-white' : 'bg-white/95 border-slate-300 text-transparent'}" aria-hidden="true">
+                      <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                    </span>`
+                  : `<button type="button" data-doc-fav="${r.id}" class="absolute top-3.5 right-3.5 p-1.5 rounded-full bg-white/90 shadow ${r.fav ? 'text-amber-500' : 'text-slate-400'}" title="Favoritar">
+                      <i data-lucide="star" class="w-3.5 h-3.5"></i>
+                    </button>`)}
           </div>`;
         }).join('');
         lucide.createIcons();
@@ -644,11 +678,177 @@
         // Fallback para navegadores sem Web Share de arquivos: baixa o PDF e abre opções diretas
         triggerPdfDownload(built.pdfBlob, built.fileName);
         const msg = encodeURIComponent(`Segue o documento em PDF: ${docNameOf(rec)} (${built.fileName})`);
+        document.getElementById('doc-share-modal-title').textContent = 'Compartilhar PDF';
         document.getElementById('link-share-whatsapp').href = `https://wa.me/?text=${msg}`;
         document.getElementById('link-share-line').href = `https://line.me/R/msg/text/?${msg}`;
         document.getElementById('link-share-email').href = `mailto:?subject=${encodeURIComponent(docNameOf(rec))}&body=${msg}`;
         document.getElementById('doc-share-fallback-info').textContent = `O arquivo "${built.fileName}" foi baixado. Anexe-o no aplicativo desejado:`;
         document.getElementById('modal-doc-share-options').classList.remove('hidden');
+        lucide.createIcons();
+      }
+
+      // Pure-JS PKZIP Generator (STORE + CRC32 + UTF-8) for offline multi-document export
+      const ZIP_CRC_TABLE = (() => {
+        const t = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          t[i] = c >>> 0;
+        }
+        return t;
+      })();
+
+      function zipCrc32(bytes) {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < bytes.length; i++) c = ZIP_CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      }
+
+      function makeZipBlob(entries) {
+        const enc = new TextEncoder();
+        const now = new Date();
+        const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() >> 1) & 31);
+        const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+        const localParts = [];
+        const cdParts = [];
+        let offset = 0;
+        let cdSize = 0;
+
+        for (const entry of entries) {
+          const nameBytes = enc.encode(entry.name);
+          const data = entry.data instanceof Uint8Array ? entry.data : new Uint8Array(entry.data);
+          const crc = zipCrc32(data);
+
+          const lh = new ArrayBuffer(30 + nameBytes.length);
+          const lv = new DataView(lh);
+          lv.setUint32(0, 0x04034b50, true);
+          lv.setUint16(4, 20, true);
+          lv.setUint16(6, 0x0800, true); // UTF-8 filename
+          lv.setUint16(8, 0, true);      // STORE
+          lv.setUint16(10, dosTime, true);
+          lv.setUint16(12, dosDate, true);
+          lv.setUint32(14, crc, true);
+          lv.setUint32(18, data.length, true);
+          lv.setUint32(22, data.length, true);
+          lv.setUint16(26, nameBytes.length, true);
+          lv.setUint16(28, 0, true);
+          new Uint8Array(lh, 30).set(nameBytes);
+
+          localParts.push(new Uint8Array(lh), data);
+
+          const cd = new ArrayBuffer(46 + nameBytes.length);
+          const cv = new DataView(cd);
+          cv.setUint32(0, 0x02014b50, true);
+          cv.setUint16(4, 20, true);
+          cv.setUint16(6, 20, true);
+          cv.setUint16(8, 0x0800, true);
+          cv.setUint16(10, 0, true);
+          cv.setUint16(12, dosTime, true);
+          cv.setUint16(14, dosDate, true);
+          cv.setUint32(16, crc, true);
+          cv.setUint32(20, data.length, true);
+          cv.setUint32(24, data.length, true);
+          cv.setUint16(28, nameBytes.length, true);
+          cv.setUint16(30, 0, true);
+          cv.setUint16(32, 0, true);
+          cv.setUint16(34, 0, true);
+          cv.setUint16(36, 0, true);
+          cv.setUint32(38, 0, true);
+          cv.setUint32(42, offset, true);
+          new Uint8Array(cd, 46).set(nameBytes);
+
+          const cdBytes = new Uint8Array(cd);
+          cdParts.push(cdBytes);
+          cdSize += cdBytes.length;
+          offset += 30 + nameBytes.length + data.length;
+        }
+
+        const eocd = new ArrayBuffer(22);
+        const ev = new DataView(eocd);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(4, 0, true);
+        ev.setUint16(6, 0, true);
+        ev.setUint16(8, entries.length, true);
+        ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, cdSize, true);
+        ev.setUint32(16, offset, true);
+        ev.setUint16(20, 0, true);
+
+        return new Blob([...localParts, ...cdParts, new Uint8Array(eocd)], { type: 'application/zip' });
+      }
+
+      async function buildDocsZipBlob(recs, frontOnly = false) {
+        const entries = [];
+        const usedNames = new Set();
+        for (const rec of recs) {
+          const validPages = (rec.pages || []).filter(Boolean);
+          if (!validPages.length) continue;
+          const targetRec = frontOnly ? { ...rec, pages: [validPages[0]] } : rec;
+          const built = await buildDocPdfBlob(targetRec, targetRec.mode === 'card');
+          if (!built) continue;
+          let uniqueName = built.fileName;
+          if (usedNames.has(uniqueName)) {
+            const dotIdx = uniqueName.lastIndexOf('.');
+            const base = dotIdx > 0 ? uniqueName.slice(0, dotIdx) : uniqueName;
+            const ext = dotIdx > 0 ? uniqueName.slice(dotIdx) : '.pdf';
+            let counter = 2;
+            while (usedNames.has(`${base}_${counter}${ext}`)) counter++;
+            uniqueName = `${base}_${counter}${ext}`;
+          }
+          usedNames.add(uniqueName);
+          entries.push({ name: uniqueName, data: new Uint8Array(await built.pdfBlob.arrayBuffer()) });
+        }
+        if (!entries.length) return null;
+        const zipBlob = makeZipBlob(entries);
+        const stamp = docStamp();
+        const zipName = `documentos_meu_hub_${stamp.slice(0, 8)}_${stamp.slice(8, 12)}.zip`;
+        return { zipBlob, zipName, count: entries.length };
+      }
+
+      async function exportDocsZip(recs, frontOnly = false) {
+        showToast('Gerando arquivo ZIP...', 'info');
+        const built = await buildDocsZipBlob(recs, frontOnly);
+        if (!built) { showToast('Nenhum documento válido selecionado.', 'error'); return; }
+        triggerPdfDownload(built.zipBlob, built.zipName);
+        docSelectMode = false;
+        docSelectedIds.clear();
+        renderDocsHub();
+        showToast(`ZIP com ${built.count} documento(s) baixado!`, 'success');
+      }
+
+      async function shareDocsZip(recs, frontOnly = false) {
+        showToast('Preparando pacote ZIP...', 'info');
+        const built = await buildDocsZipBlob(recs, frontOnly);
+        if (!built) { showToast('Nenhum documento válido selecionado.', 'error'); return; }
+        lastSharedPdf = { pdfBlob: built.zipBlob, fileName: built.zipName };
+        const zipFile = new File([built.zipBlob], built.zipName, { type: 'application/zip' });
+        if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [zipFile] }))) {
+          try {
+            await navigator.share({
+              title: `Documentos (${built.count})`,
+              text: `Pacote ZIP com ${built.count} documento(s) em PDF do Meu Hub.`,
+              files: [zipFile]
+            });
+            docSelectMode = false;
+            docSelectedIds.clear();
+            renderDocsHub();
+            showToast('Pacote ZIP compartilhado!', 'success');
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        triggerPdfDownload(built.zipBlob, built.zipName);
+        const msg = encodeURIComponent(`Segue o pacote ZIP com ${built.count} documento(s) em PDF: ${built.zipName}`);
+        document.getElementById('doc-share-modal-title').textContent = 'Compartilhar ZIP';
+        document.getElementById('link-share-whatsapp').href = `https://wa.me/?text=${msg}`;
+        document.getElementById('link-share-line').href = `https://line.me/R/msg/text/?${msg}`;
+        document.getElementById('link-share-email').href = `mailto:?subject=${encodeURIComponent(`Documentos (${built.count}) - Meu Hub`)}&body=${msg}`;
+        document.getElementById('doc-share-fallback-info').textContent = `O pacote "${built.zipName}" (${built.count} PDFs) foi baixado. Anexe-o no aplicativo desejado:`;
+        document.getElementById('modal-doc-share-options').classList.remove('hidden');
+        docSelectMode = false;
+        docSelectedIds.clear();
+        renderDocsHub();
         lucide.createIcons();
       }
 
@@ -792,8 +992,20 @@
         await docsTx('readwrite', s => s.put(docViewerRec));
         document.getElementById('btn-doc-viewer-fav').classList.toggle('text-amber-400', Boolean(docViewerRec.fav));
       });
+      function getSelectedDocRecords() {
+        return docAll.filter(r => !r.del && docSelectedIds.has(r.id));
+      }
+
       function openPdfPageChoiceModal(actionMode) {
         pendingPdfAction = actionMode;
+        if (actionMode === 'zip-download' || actionMode === 'zip-share') {
+          document.getElementById('card-pdf-choice-title').textContent = actionMode === 'zip-share' ? 'Compartilhar pacote ZIP' : 'Gerar pacote ZIP';
+          document.getElementById('card-pdf-choice-desc').textContent = 'Alguns documentos selecionados possuem frente e verso ou mais de uma página. Como deseja gerar os PDFs dentro do ZIP?';
+          document.getElementById('btn-card-pdf-both').textContent = 'Frente e Verso / Todas as páginas';
+          document.getElementById('btn-card-pdf-front').textContent = 'Só Frente (1ª página de cada)';
+          document.getElementById('modal-card-pdf-choice').classList.remove('hidden');
+          return;
+        }
         const isCard = docViewerRec.mode === 'card';
         const modeLabel = docViewerRec.mode === 'a5' ? 'A5' : (isCard ? 'Cartão em folha A4' : 'A4');
         document.getElementById('card-pdf-choice-title').textContent = actionMode === 'share' ? `Compartilhar PDF (${modeLabel})` : `Gerar PDF (${modeLabel})`;
@@ -804,6 +1016,54 @@
         document.getElementById('btn-card-pdf-front').textContent = isCard ? 'Só Frente (1 folha A4)' : 'Apenas a 1ª página (Frente)';
         document.getElementById('modal-card-pdf-choice').classList.remove('hidden');
       }
+
+      document.getElementById('btn-doc-select-mode').addEventListener('click', () => {
+        if (docActiveCat === 'Lixeira') docActiveCat = 'Todos';
+        docSelectMode = !docSelectMode;
+        if (!docSelectMode) docSelectedIds.clear();
+        renderDocsHub();
+      });
+      document.getElementById('btn-doc-select-cancel').addEventListener('click', () => {
+        docSelectMode = false;
+        docSelectedIds.clear();
+        renderDocsHub();
+      });
+      document.getElementById('btn-doc-select-all').addEventListener('click', () => {
+        const q = (document.getElementById('doc-search-input').value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const visible = docAll.filter(r => {
+          if (r.del) return false;
+          if (docActiveCat !== 'Todos') {
+            if (docActiveCat === '★ Favoritos' && !r.fav) return false;
+            else if (docActiveCat === '⚠ Vencidos' && !(r.expired || (r.val && docDaysTo(r.val) < 0))) return false;
+            else if (docActiveCat !== '★ Favoritos' && docActiveCat !== '⚠ Vencidos' && (r.cat || 'Outros') !== docActiveCat) return false;
+          }
+          const nm = docNameOf(r).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+          const tx = (r.texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+          return nm.includes(q) || tx.replace(/\s/g, '').includes(q.replace(/\s/g, ''));
+        });
+        const allSelected = visible.length > 0 && visible.every(r => docSelectedIds.has(r.id));
+        if (allSelected) visible.forEach(r => docSelectedIds.delete(r.id));
+        else visible.forEach(r => docSelectedIds.add(r.id));
+        renderDocsHub();
+      });
+      document.getElementById('btn-doc-zip-download').addEventListener('click', () => {
+        const recs = getSelectedDocRecords();
+        if (!recs.length) return;
+        if (recs.some(r => (r.pages || []).filter(Boolean).length >= 2)) {
+          openPdfPageChoiceModal('zip-download');
+          return;
+        }
+        exportDocsZip(recs, false);
+      });
+      document.getElementById('btn-doc-zip-share').addEventListener('click', () => {
+        const recs = getSelectedDocRecords();
+        if (!recs.length) return;
+        if (recs.some(r => (r.pages || []).filter(Boolean).length >= 2)) {
+          openPdfPageChoiceModal('zip-share');
+          return;
+        }
+        shareDocsZip(recs, false);
+      });
 
       document.getElementById('btn-doc-v-pdf').addEventListener('click', () => {
         if (!docViewerRec) return;
@@ -825,6 +1085,12 @@
       });
       document.getElementById('btn-card-pdf-both').addEventListener('click', () => {
         closeModal('modal-card-pdf-choice');
+        if (pendingPdfAction === 'zip-download' || pendingPdfAction === 'zip-share') {
+          const recs = getSelectedDocRecords();
+          if (pendingPdfAction === 'zip-share') shareDocsZip(recs, false);
+          else exportDocsZip(recs, false);
+          return;
+        }
         if (!docViewerRec) return;
         const isCard = docViewerRec.mode === 'card';
         if (pendingPdfAction === 'share') shareDocPdf(docViewerRec, isCard);
@@ -832,6 +1098,12 @@
       });
       document.getElementById('btn-card-pdf-front').addEventListener('click', () => {
         closeModal('modal-card-pdf-choice');
+        if (pendingPdfAction === 'zip-download' || pendingPdfAction === 'zip-share') {
+          const recs = getSelectedDocRecords();
+          if (pendingPdfAction === 'zip-share') shareDocsZip(recs, true);
+          else exportDocsZip(recs, true);
+          return;
+        }
         if (!docViewerRec) return;
         const pages = (docViewerRec.pages || []).filter(Boolean);
         if (!pages.length) return;
@@ -963,7 +1235,14 @@
         if (catBtn) { docActiveCat = catBtn.dataset.docCat; renderDocsHub(); return; }
         const openBtn = e.target.closest('[data-open-doc]');
         if (openBtn) {
-          const rec = docAll.find(x => x.id === openBtn.dataset.openDoc);
+          const id = openBtn.dataset.openDoc;
+          if (docSelectMode) {
+            if (docSelectedIds.has(id)) docSelectedIds.delete(id);
+            else docSelectedIds.add(id);
+            renderDocsHub();
+            return;
+          }
+          const rec = docAll.find(x => x.id === id);
           if (rec) openDocViewer(rec);
           return;
         }

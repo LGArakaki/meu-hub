@@ -859,10 +859,33 @@
             <i data-lucide="image-plus" class="w-4 h-4 text-indigo-600"></i>
             <span>Galeria</span>
           </button>
+          <button type="button" id="btn-doc-select-mode" title="Selecionar vários documentos" aria-pressed="false" class="px-3 py-2 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 shrink-0 transition">
+            <i data-lucide="check-square" class="w-4 h-4 text-violet-600"></i>
+            <span>Selecionar</span>
+          </button>
         </div>
 
         <!-- Category Chips -->
         <div id="doc-category-chips" class="flex gap-1.5 overflow-x-auto pb-1"></div>
+
+        <!-- Multi-Select ZIP Action Bar -->
+        <div id="doc-selection-bar" class="hidden bg-violet-50 border border-violet-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span id="doc-selection-count" class="font-bold text-violet-900">0 selecionado(s)</span>
+            <button type="button" id="btn-doc-select-all" class="px-2.5 py-1 rounded-lg bg-white border border-violet-200 text-violet-700 font-semibold hover:bg-violet-100 transition">Todos</button>
+            <button type="button" id="btn-doc-select-cancel" class="px-2.5 py-1 rounded-lg text-slate-600 font-semibold hover:bg-white/70 transition">Cancelar</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btn-doc-zip-download" disabled class="px-3 py-2 rounded-xl bg-white border border-violet-300 text-violet-800 font-bold flex items-center gap-1.5 disabled:opacity-40 transition">
+              <i data-lucide="file-archive" class="w-3.5 h-3.5"></i>
+              <span>Baixar ZIP</span>
+            </button>
+            <button type="button" id="btn-doc-zip-share" disabled class="px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold flex items-center gap-1.5 disabled:opacity-40 transition">
+              <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+              <span>Enviar ZIP</span>
+            </button>
+          </div>
+        </div>
 
         <!-- Validity Alerts -->
         <div id="doc-venc-banner" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-3 space-y-1.5 text-xs">
@@ -2186,7 +2209,7 @@
   <div id="modal-doc-share-options" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-xs rounded-3xl p-5 space-y-3 shadow-2xl text-sm">
       <div class="flex items-center justify-between">
-        <h3 class="font-bold text-slate-900 text-base">Compartilhar PDF</h3>
+        <h3 id="doc-share-modal-title" class="font-bold text-slate-900 text-base">Compartilhar PDF</h3>
         <button type="button" data-close-modal="modal-doc-share-options" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <p id="doc-share-fallback-info" class="text-xs text-slate-500">O PDF foi gerado e baixado no aparelho. Escolha por onde deseja enviar:</p>
@@ -2194,7 +2217,7 @@
         <a id="link-share-whatsapp" href="#" target="_blank" rel="noopener" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-center">WhatsApp</a>
         <a id="link-share-line" href="#" target="_blank" rel="noopener" class="w-full py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-center">LINE</a>
         <a id="link-share-email" href="#" class="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-center">E-mail</a>
-        <button type="button" id="btn-share-download-again" class="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800">Baixar PDF novamente</button>
+        <button type="button" id="btn-share-download-again" class="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800">Baixar arquivo novamente</button>
       </div>
     </div>
   </div>
