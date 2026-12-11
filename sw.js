@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meu-hub-v29';
+const CACHE_NAME = 'meu-hub-v30';
 const CDN_CACHE = 'meu-hub-cdn-v1';
 const ASSETS = [
   './',
@@ -6,6 +6,11 @@ const ASSETS = [
   './styles.css',
   './calculations.js',
   './storage.js',
+  './backup.js',
+  './dashboard.js',
+  './ponto.js',
+  './financas.js',
+  './documentos.js',
   './app.js',
   './manifest.json',
   './icon.svg'
@@ -55,6 +60,11 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        if (event.request.mode === 'navigate') return caches.match('./index.html');
+        return Response.error();
+      })
   );
 });

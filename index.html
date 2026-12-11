@@ -488,9 +488,14 @@
               <h1 class="text-xl font-bold tracking-tight truncate">Minhas Finanças</h1>
             </div>
           </div>
-          <button id="btn-add-transaction-top" type="button" title="Novo lançamento" aria-label="Novo lançamento" class="p-2.5 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white rounded-xl backdrop-blur-sm shrink-0">
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-open-fx-rates" type="button" title="Moedas e Cotações" aria-label="Moedas e Cotações" class="p-2.5 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white rounded-xl backdrop-blur-sm shrink-0">
+              <i data-lucide="coins" class="w-5 h-5"></i>
+            </button>
+            <button id="btn-add-transaction-top" type="button" title="Novo lançamento" aria-label="Novo lançamento" class="p-2.5 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white rounded-xl backdrop-blur-sm shrink-0">
             <i data-lucide="plus" class="w-5 h-5"></i>
           </button>
+          </div>
         </div>
         <div class="mt-4 grid grid-cols-4 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm text-[11px]">
           <button type="button" data-main-nav="view-dashboard" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
@@ -549,15 +554,15 @@
         <div class="grid grid-cols-3 gap-2.5">
           <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
             <p class="text-[11px] font-medium text-emerald-700">Receitas</p>
-            <p id="fin-stat-income" class="text-base font-extrabold text-emerald-700 mt-0.5 tabular-nums truncate">¥0</p>
+            <p id="fin-stat-income" class="money-val text-base font-extrabold text-emerald-700 mt-0.5 tabular-nums truncate">¥0</p>
           </div>
           <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3">
             <p class="text-[11px] font-medium text-rose-700">Despesas</p>
-            <p id="fin-stat-expense" class="text-base font-extrabold text-rose-700 mt-0.5 tabular-nums truncate">¥0</p>
+            <p id="fin-stat-expense" class="money-val text-base font-extrabold text-rose-700 mt-0.5 tabular-nums truncate">¥0</p>
           </div>
           <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3">
             <p class="text-[11px] font-medium text-slate-500">Saldo</p>
-            <p id="fin-stat-balance" class="text-base font-extrabold text-slate-900 mt-0.5 tabular-nums truncate">¥0</p>
+            <p id="fin-stat-balance" class="money-val text-base font-extrabold text-slate-900 mt-0.5 tabular-nums truncate">¥0</p>
           </div>
         </div>
 
@@ -569,7 +574,7 @@
           </div>
           <div class="bg-white border border-slate-200 rounded-2xl p-3">
             <p class="text-[11px] font-medium text-slate-500">Patrimônio investido</p>
-            <p id="fin-stat-invested" class="text-sm font-extrabold text-indigo-600 mt-0.5 tabular-nums truncate">¥0</p>
+            <p id="fin-stat-invested" class="money-val text-sm font-extrabold text-indigo-600 mt-0.5 tabular-nums truncate">¥0</p>
           </div>
         </div>
 
@@ -1480,7 +1485,16 @@
           <label class="block text-xs font-semibold text-slate-600 mb-1">Descrição *</label>
           <input type="text" id="tx-desc" required placeholder="Ex.: Supermercado, Venda, Transferência..." class="w-full border border-slate-300 rounded-xl px-3 py-2" />
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Moeda</label>
+            <select id="tx-currency" class="w-full border border-slate-300 rounded-xl px-2 py-2 bg-white text-xs">
+              <option value="JPY">JPY (¥)</option>
+              <option value="BRL">BRL (R$)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+            </select>
+          </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Valor *</label>
             <input type="number" id="tx-amount" required min="0" step="any" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
@@ -1534,9 +1548,20 @@
           <label class="block text-xs font-semibold text-slate-600 mb-1">Nome da conta *</label>
           <input type="text" id="acc-name" required placeholder="Ex.: Banco MUFG, Carteira" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Saldo inicial</label>
-          <input type="number" id="acc-balance" step="any" value="0" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Moeda</label>
+            <select id="acc-currency" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 bg-white text-xs">
+              <option value="JPY">JPY (¥)</option>
+              <option value="BRL">BRL (R$)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Saldo inicial</label>
+            <input type="number" id="acc-balance" step="any" value="0" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
         </div>
         <div class="flex justify-end gap-2">
           <button type="button" data-close-modal="modal-account" class="px-4 py-2 rounded-xl font-semibold text-slate-600 bg-slate-100">Cancelar</button>
@@ -1576,9 +1601,20 @@
             <input type="number" id="inv-rate" min="0" step="0.1" value="6" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
           </div>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Valor investido *</label>
-          <input type="number" id="inv-amount" required min="0" step="any" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Moeda</label>
+            <select id="inv-currency" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 bg-white text-xs">
+              <option value="JPY">JPY (¥)</option>
+              <option value="BRL">BRL (R$)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Valor investido *</label>
+            <input type="number" id="inv-amount" required min="0" step="any" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" data-close-modal="modal-investment" class="px-4 py-2 rounded-xl font-semibold text-slate-600 bg-slate-100">Cancelar</button>
@@ -1599,9 +1635,20 @@
       </div>
       <form id="form-goal" class="p-5 space-y-3.5 text-sm">
         <input type="hidden" id="goal-id" />
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Objetivo *</label>
-          <input type="text" id="goal-name" required placeholder="Ex.: Reserva de Emergência" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Objetivo *</label>
+            <input type="text" id="goal-name" required placeholder="Ex.: Reserva de Emergência" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Moeda</label>
+            <select id="goal-currency" class="w-full border border-slate-300 rounded-xl px-2 py-2 bg-white text-xs">
+              <option value="JPY">JPY (¥)</option>
+              <option value="BRL">BRL (R$)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+            </select>
+          </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -1744,13 +1791,20 @@
           <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600">Despesas Fixas Mensais</h4>
           <form id="form-add-expense" class="grid grid-cols-12 gap-2">
             <input type="text" id="exp-name" required placeholder="Ex.: Aluguel, Luz" class="col-span-5 border border-slate-300 rounded-xl px-3 py-2 text-xs" />
-            <select id="exp-category" class="col-span-3 border border-slate-300 rounded-xl px-2 py-2 text-xs bg-white">
+            <select id="exp-category" class="col-span-4 border border-slate-300 rounded-xl px-2 py-2 text-xs bg-white">
               <option value="Moradia">Moradia</option>
               <option value="Transporte">Transporte</option>
               <option value="Saúde">Saúde</option>
               <option value="Outros">Outros</option>
             </select>
-            <input type="number" id="exp-amount" required min="0" step="any" placeholder="Valor" class="col-span-2 border border-slate-300 rounded-xl px-2 py-2 text-xs" />
+            <select id="exp-currency" class="col-span-3 border border-slate-300 rounded-xl px-2 py-2 text-xs bg-white">
+              <option value="JPY">JPY (¥)</option>
+              <option value="BRL">BRL (R$)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+            </select>
+            <input type="number" id="exp-amount" required min="0" step="any" placeholder="Valor" class="col-span-5 border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            <input type="number" id="exp-due-day" min="1" max="31" placeholder="Dia venc. (opcional)" class="col-span-5 border border-slate-300 rounded-xl px-2 py-2 text-xs" />
             <button type="submit" class="col-span-2 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center">
               <i data-lucide="plus" class="w-4 h-4"></i>
             </button>
@@ -1866,7 +1920,7 @@
   <div id="modal-pin-config" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-3.5 shadow-2xl text-sm">
       <h3 id="pin-cfg-title" class="font-bold text-slate-900 text-base">Ativar PIN</h3>
-      <p class="text-xs text-slate-500">Sem o PIN não é possível entrar no app. Guarde um backup antes.</p>
+      <p class="text-xs text-slate-500">O PIN funciona como <strong>bloqueio de tela</strong> do aplicativo (não criptografa o armazenamento local do navegador). Para proteger dados em arquivo, use o Backup Criptografado (.mhbk).</p>
       <div id="pin-old-wrap" class="hidden">
         <label class="block text-xs font-semibold text-slate-600 mb-1">PIN atual</label>
         <input type="password" inputmode="numeric" maxlength="6" id="pin-old-input" autocomplete="off" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
@@ -1976,6 +2030,61 @@
     </div>
   </div>
 
+  <!-- Modal: Moeda-base e Cotações Manuais -->
+  <div id="modal-fx-rates" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Moedas &amp; Cotações</h3>
+          <p class="text-[11px] text-slate-500">Sem cotação cadastrada, valores são exibidos separados por moeda.</p>
+        </div>
+        <button type="button" data-close-modal="modal-fx-rates" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Moeda-base para consolidação patrimonial</label>
+          <select id="fx-base-currency" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white">
+            <option value="JPY">JPY (¥)</option>
+              <option value="BRL">BRL (R$)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+          </select>
+        </div>
+        <form id="form-fx-rate" class="space-y-2.5 pt-2 border-t border-slate-200">
+          <h4 class="font-bold text-indigo-700 uppercase tracking-wider">Registrar Cotação Manual</h4>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-1">De</label>
+              <select id="fx-from" class="w-full border border-slate-300 rounded-xl px-2 py-2 bg-white"><option value="JPY">JPY (¥)</option>
+              <option value="BRL">BRL (R$)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option></select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-1">Para</label>
+              <select id="fx-to" class="w-full border border-slate-300 rounded-xl px-2 py-2 bg-white"><option value="JPY">JPY (¥)</option>
+              <option value="BRL">BRL (R$)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option></select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-1">Taxa *</label>
+              <input type="number" id="fx-rate-val" required min="0.000001" step="any" placeholder="Ex.: 30.5" class="w-full border border-slate-300 rounded-xl px-2 py-2" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="date" id="fx-date" required class="border border-slate-300 rounded-xl px-2.5 py-2" />
+            <input type="text" id="fx-source" required placeholder="Origem (ex.: Banco, Wise)" class="border border-slate-300 rounded-xl px-2.5 py-2" />
+          </div>
+          <button type="submit" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold accent-bg">Salvar Cotação</button>
+        </form>
+        <div id="fx-rates-list" class="space-y-1.5 pt-2 border-t border-slate-200"></div>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
       <h3 id="confirm-title" class="font-bold text-slate-900 text-base">Confirmar ação</h3>
@@ -1987,8 +2096,17 @@
     </div>
   </div>
 
+  <script>
+    if (typeof window.lucide === 'undefined') { window.lucide = { createIcons: function () {} }; }
+    if (typeof window.Chart === 'undefined') { window.Chart = function () { return { destroy: function () {}, update: function () {} }; }; }
+  </script>
   <script src="calculations.js"></script>
   <script src="storage.js"></script>
+  <script src="backup.js"></script>
+  <script src="dashboard.js"></script>
+  <script src="ponto.js"></script>
+  <script src="financas.js"></script>
+  <script src="documentos.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

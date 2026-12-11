@@ -1,0 +1,211 @@
+// Meu Hub - Backup Criptografado (.mhbk) e JSON
+
+const MHBK_MAGIC_V1 = 'MHBK1';
+const MHBK_MAGIC_V2 = 'MHBK2';
+const te = new TextEncoder();
+const td = new TextDecoder();
+
+async function deriveAesKey(pass, salt) {
+  const base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' },
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+function askEncryptedBackupPass(isCreate, onRun) {
+  document.getElementById('enc-pass-title').textContent = isCreate ? 'Criar Backup Criptografado' : 'Restaurar Backup Criptografado';
+  document.getElementById('enc-pass-help').textContent = isCreate
+    ? 'Use 8 ou mais caracteres. Sem essa senha não é possível recuperar o arquivo.'
+    : 'Digite a senha usada ao gerar este backup (.mhbk).';
+  document.getElementById('enc-pass-2-wrap').classList.toggle('hidden', !isCreate);
+  document.getElementById('enc-pass-1').value = '';
+  document.getElementById('enc-pass-2').value = '';
+  document.getElementById('enc-pass-msg').textContent = '';
+  document.getElementById('btn-enc-pass-ok').disabled = false;
+
+  document.getElementById('btn-enc-pass-ok').onclick = async () => {
+    const p1 = document.getElementById('enc-pass-1').value;
+    const p2 = document.getElementById('enc-pass-2').value;
+    if (isCreate && p1.length < 8) { document.getElementById('enc-pass-msg').textContent = 'A senha precisa ter 8+ caracteres.'; return; }
+    if (isCreate && p1 !== p2) { document.getElementById('enc-pass-msg').textContent = 'As senhas não conferem.'; return; }
+    document.getElementById('btn-enc-pass-ok').disabled = true;
+    document.getElementById('enc-pass-msg').textContent = 'Processando...';
+    try {
+      await onRun(p1);
+      closeModal('modal-enc-pass');
+    } catch (err) {
+      document.getElementById('btn-enc-pass-ok').disabled = false;
+      document.getElementById('enc-pass-msg').textContent = isCreate
+        ? 'Erro ao gerar backup.'
+        : (err && err.message && err.message.startsWith('Integridade') ? err.message : 'Senha incorreta ou arquivo inválido/corrompido.');
+    }
+  };
+  document.getElementById('modal-enc-pass').classList.remove('hidden');
+}
+
+async function createUnifiedEncryptedBackup(pass) {
+  const allDocs = (await docsTx('readonly', s => s.getAll())) || [];
+  const allPayslips = await listAllPayslipRecords();
+
+  const blobs = [];
+  const docMeta = allDocs.map(r => ({
+    ...r,
+    pages: Array.from(r.pages || [], b => {
+      if (!b) return 0;
+      blobs.push(b);
+      return b.size;
+    })
+  }));
+
+  const payload = {
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    state,
+    payslips: allPayslips,
+    docs: docMeta
+  };
+  const jsonBytes = te.encode(JSON.stringify(payload));
+  const bodyBuf = await new Blob([new Uint32Array([jsonBytes.length]), jsonBytes, ...blobs]).arrayBuffer();
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bodyBuf));
+  const fullPlain = await new Blob([digest, bodyBuf]).arrayBuffer();
+
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await deriveAesKey(pass, salt), fullPlain);
+  const fileBlob = new Blob([MHBK_MAGIC_V2, salt, iv, cipher], { type: 'application/octet-stream' });
+
+  const url = URL.createObjectURL(fileBlob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `meu-hub-backup_${new Date().toISOString().slice(0, 10)}.mhbk`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  showToast(`Backup criptografado salvo (${allDocs.length} docs, ${allPayslips.length} anexos)!`, 'success');
+}
+
+async function restoreUnifiedEncryptedBackup(file, pass) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  if (buf.byteLength < 38) throw new Error('Arquivo corrompido ou incompleto.');
+  const magic = td.decode(buf.slice(0, 5));
+  if (magic !== MHBK_MAGIC_V1 && magic !== MHBK_MAGIC_V2) {
+    throw new Error('Formato de arquivo inválido.');
+  }
+
+  const salt = buf.slice(5, 21);
+  const iv = buf.slice(21, 33);
+  const cipher = buf.slice(33);
+  const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await deriveAesKey(pass, salt), cipher);
+
+  let plainBuf = decrypted;
+  if (magic === MHBK_MAGIC_V2) {
+    if (decrypted.byteLength < 36) throw new Error('Integridade do backup inválida.');
+    const expectedHash = new Uint8Array(decrypted.slice(0, 32));
+    plainBuf = decrypted.slice(32);
+    const actualHash = new Uint8Array(await crypto.subtle.digest('SHA-256', plainBuf));
+    for (let i = 0; i < 32; i++) {
+      if (expectedHash[i] !== actualHash[i]) throw new Error('Integridade do arquivo comprometida.');
+    }
+  }
+
+  if (plainBuf.byteLength < 4) throw new Error('Conteúdo corrompido.');
+  const jsonLen = new DataView(plainBuf).getUint32(0, true);
+  if (4 + jsonLen > plainBuf.byteLength) throw new Error('Cabeçalho de backup inválido.');
+  const info = JSON.parse(td.decode(plainBuf.slice(4, 4 + jsonLen)));
+  if (!info || !info.state || !Array.isArray(info.state.companies)) {
+    throw new Error('Estrutura de dados inválida.');
+  }
+
+  let pos = 4 + jsonLen;
+  const restoredDocs = [];
+  if (Array.isArray(info.docs)) {
+    for (const d of info.docs) {
+      const pages = [];
+      for (const sz of (d.pages || [])) {
+        if (!sz) {
+          pages.push(null);
+          continue;
+        }
+        if (pos + sz > plainBuf.byteLength) throw new Error('Arquivo de documentos truncado ou corrompido.');
+        pages.push(new Blob([plainBuf.slice(pos, pos + sz)], { type: 'image/jpeg' }));
+        pos += sz;
+      }
+      restoredDocs.push({ ...d, pages });
+    }
+  }
+
+  // Safe non-destructive state swap with rollback if localStorage save fails
+  const prevStateSnapshot = JSON.parse(JSON.stringify(state));
+  state = migrateState(info.state);
+  if (!saveState()) {
+    state = prevStateSnapshot;
+    throw new Error('Falha ao gravar dados no navegador.');
+  }
+
+  if (Array.isArray(info.payslips)) {
+    for (const ps of info.payslips) {
+      await savePayslipRecord(ps);
+    }
+  }
+  for (const rec of restoredDocs) {
+    memoryDocsFallback = [...memoryDocsFallback.filter(x => x.id !== rec.id), rec];
+    await docsTx('readwrite', s => s.put(rec));
+  }
+
+  if (typeof applyTheme === 'function') applyTheme();
+  if (typeof renderHome === 'function') renderHome();
+  if (typeof renderDashboard === 'function') renderDashboard();
+  if (!document.getElementById('view-finance-hub').classList.contains('hidden') && typeof renderFinanceHub === 'function') renderFinanceHub();
+  if (!document.getElementById('view-docs-hub').classList.contains('hidden') && typeof loadAndRenderDocs === 'function') loadAndRenderDocs();
+  showToast('Backup completo restaurado com integridade verificada!', 'success');
+}
+
+function initBackupListeners() {
+  document.getElementById('btn-export-enc-backup').addEventListener('click', () => {
+    askEncryptedBackupPass(true, createUnifiedEncryptedBackup);
+  });
+  document.getElementById('input-restore-enc-backup').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (f) askEncryptedBackupPass(false, (p) => restoreUnifiedEncryptedBackup(f, p));
+  });
+
+  document.getElementById('btn-export-backup').addEventListener('click', () => {
+    downloadFile(`backup_meu_hub_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(state, null, 2), 'application/json');
+    showToast('Backup JSON baixado!', 'success');
+  });
+
+  document.getElementById('input-restore-backup').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (!parsed || !Array.isArray(parsed.companies)) throw new Error('Formato inválido');
+        openConfirm('Restaurar backup JSON', 'Isso substituirá os dados principais atuais pelos dados do arquivo (documentos no IndexedDB serão preservados). Continuar?', () => {
+          const prev = JSON.parse(JSON.stringify(state));
+          state = migrateState(parsed);
+          if (!saveState()) {
+            state = prev;
+            return;
+          }
+          closeModal('modal-general-settings');
+          if (typeof applyTheme === 'function') applyTheme();
+          if (typeof renderHome === 'function') renderHome();
+          if (typeof renderDashboard === 'function') renderDashboard();
+          showToast('Backup JSON restaurado com sucesso!', 'success');
+        });
+      } catch (err) {
+        showToast('Arquivo de backup inválido ou corrompido.', 'error');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+}
