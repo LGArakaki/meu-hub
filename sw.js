@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meu-hub-v34';
+const CACHE_NAME = 'meu-hub-v35';
 const CDN_CACHE = 'meu-hub-cdn-v1';
 const ASSETS = [
   './',

@@ -1487,7 +1487,11 @@
 
       // Payments
       document.getElementById('btn-open-add-payment').addEventListener('click', () => {
-        document.getElementById('pay-date').value = new Date().toISOString().slice(0, 10);
+        const payComp = state.companies.find(c => c.id === activeCompanyId);
+        const calcPayDt = (payComp && payComp.paymentDay && typeof getCompanyPaymentDate === 'function')
+          ? getCompanyPaymentDate(payComp, viewDate)
+          : null;
+        document.getElementById('pay-date').value = calcPayDt ? toLocalDateStr(calcPayDt) : new Date().toISOString().slice(0, 10);
         document.getElementById('pay-amount').value = '';
         document.getElementById('pay-note').value = '';
         const accs = (state.finance && state.finance.accounts) ? state.finance.accounts : [];
@@ -2094,9 +2098,13 @@
             const already = (state.payments || []).some(p => p.companyId === compId && p.date && p.date.startsWith(period));
             if (!already) {
               const payId = `pay_${Date.now()}`;
-              const payDate = `${period}-28`;
-              state.payments.push({ id: payId, companyId: compId, date: payDate, amount: metrics.netReceived, note: `Conferência ${period}` });
               const comp = state.companies.find(c => c.id === compId);
+              const [pY, pM] = period.split('-').map(Number);
+              const calcConfDt = (comp && comp.paymentDay && typeof getCompanyPaymentDate === 'function')
+                ? getCompanyPaymentDate(comp, new Date(pY, (pM || 1) - 1, 15))
+                : null;
+              const payDate = calcConfDt ? toLocalDateStr(calcConfDt) : `${period}-28`;
+              state.payments.push({ id: payId, companyId: compId, date: payDate, amount: metrics.netReceived, note: `Conferência ${period}` });
               if (state.finance && Array.isArray(state.finance.transactions)) {
                 state.finance.transactions.push({
                   id: `tx_pay_${Date.now()}`,
