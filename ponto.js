@@ -85,6 +85,7 @@
         });
 
         lucide.createIcons();
+        if (typeof renderPaymentConferencesList === 'function') renderPaymentConferencesList();
         renderPayslipsList();
       }
 
@@ -504,23 +505,21 @@
           });
           dataHours.push(Number((dayMin / 60).toFixed(2)));
           const dow = dt.getDay();
-          bgColors.push(dow === 0 || dow === 6 ? '#f59e0b' : '#4f46e5');
+          bgColors.push(dow === 0 || dow === 6 ? '#F59E0B' : '#0891B2');
         }
 
         const ctx = document.getElementById('company-daily-chart').getContext('2d');
         if (companyDailyChartInstance) companyDailyChartInstance.destroy();
+        const themeOpts = typeof getChartThemeOptions === 'function'
+          ? getChartThemeOptions({ plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, title: { display: true, text: 'Horas' } }, x: {} } })
+          : { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, title: { display: true, text: 'Horas' } } } };
         companyDailyChartInstance = new Chart(ctx, {
           type: 'bar',
           data: {
             labels,
             datasets: [{ label: 'Horas trabalhadas', data: dataHours, backgroundColor: bgColors, borderRadius: 6 }]
           },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: { y: { beginAtZero: true, title: { display: true, text: 'Horas' } } }
-          }
+          options: themeOpts
         });
       }
 
@@ -1885,3 +1884,232 @@
       document.getElementById('input-daily-report-photo').addEventListener('change', handleDailyReportFileSelection);
       document.getElementById('input-daily-report-camera').addEventListener('change', handleDailyReportFileSelection);
 
+
+
+      // ==================== CONFERÊNCIA DE PAGAMENTO (HOLERITE vs ESTIMATIVA) ====================
+      function getEstimatedGrossForCompanyPeriod(compId, ym) {
+        const comp = state.companies.find(c => c.id === compId);
+        if (!comp || !ym) return 0;
+        const [yy, mm] = ym.split('-').map(Number);
+        const refDt = new Date(yy, (mm || 1) - 1, 15);
+        const allRecs = getCompanyRecordsForPeriod(comp.id, refDt);
+        const hasAbs = allRecs.some(r => r.dayType === 'absence');
+        const recs = allRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
+        let est = 0;
+        recs.forEach(r => { est += calculateRecordMetrics(r, comp).gross; });
+        est += getMonthlyBonuses(comp, recs.length, hasAbs);
+        return est;
+      }
+
+      function updateConferenceModalPreview() {
+        const compId = document.getElementById('conf-company').value;
+        const ym = document.getElementById('conf-period').value;
+        const comp = state.companies.find(c => c.id === compId);
+        const curr = comp ? comp.currency : '¥';
+        const est = getEstimatedGrossForCompanyPeriod(compId, ym);
+        document.getElementById('conf-estimated-val').textContent = formatCurrency(est, curr);
+
+        const metrics = computePaymentConferenceMetrics(
+          est,
+          document.getElementById('conf-bruto').value,
+          document.getElementById('conf-discounts').value,
+          document.getElementById('conf-net').value
+        );
+        const lines = [];
+        if (metrics.diffBrutoVsEstimated !== null) {
+          const sign = metrics.diffBrutoVsEstimated >= 0 ? '+' : '';
+          lines.push(`<div>Bruto holerite − Estimativa: <strong class="${Math.abs(metrics.diffBrutoVsEstimated) < 1 ? 'text-emerald-700' : 'text-amber-700'}">${sign}${formatCurrency(metrics.diffBrutoVsEstimated, curr)}</strong></div>`);
+        }
+        if (metrics.expectedNet !== null) {
+          lines.push(`<div>Líquido esperado (Bruto − Descontos): <strong>${formatCurrency(metrics.expectedNet, curr)}</strong></div>`);
+        } else {
+          lines.push('<div class="text-slate-600">Informe bruto e descontos para validar o líquido esperado.</div>');
+        }
+        if (metrics.diffNetVsExpectedNet !== null) {
+          const sign2 = metrics.diffNetVsExpectedNet >= 0 ? '+' : '';
+          lines.push(`<div>Líquido recebido − Esperado: <strong class="${Math.abs(metrics.diffNetVsExpectedNet) < 1 ? 'text-emerald-700' : 'text-rose-700'}">${sign2}${formatCurrency(metrics.diffNetVsExpectedNet, curr)}</strong></div>`);
+        } else if (metrics.diffNetVsEstimated !== null) {
+          const sign3 = metrics.diffNetVsEstimated >= 0 ? '+' : '';
+          lines.push(`<div>Líquido recebido − Estimativa bruta: <strong>${sign3}${formatCurrency(metrics.diffNetVsEstimated, curr)}</strong></div>`);
+        }
+        document.getElementById('conf-live-diff').innerHTML = lines.join('');
+      }
+
+      function openPaymentConferenceModal(defaultCompId = null) {
+        if (!state.companies || state.companies.length === 0) {
+          showToast('Cadastre uma empresa primeiro.', 'error');
+          return;
+        }
+        const sel = document.getElementById('conf-company');
+        sel.innerHTML = state.companies.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+        sel.value = (defaultCompId && state.companies.some(c => c.id === defaultCompId)) ? defaultCompId : state.companies[0].id;
+        const dt = typeof viewDate !== 'undefined' ? viewDate : new Date();
+        document.getElementById('conf-id').value = '';
+        document.getElementById('conf-period').value = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+        document.getElementById('conf-bruto').value = '';
+        document.getElementById('conf-discounts').value = '';
+        document.getElementById('conf-net').value = '';
+        document.getElementById('conf-status').value = 'conferido';
+        document.getElementById('conf-notes').value = '';
+        document.getElementById('conf-payslip-file').value = '';
+        document.getElementById('conf-register-payment').checked = false;
+        updateConferenceModalPreview();
+        document.getElementById('modal-payment-conference').classList.remove('hidden');
+        lucide.createIcons();
+      }
+
+      function renderPaymentConferencesList() {
+        const container = document.getElementById('payment-conferences-list');
+        if (!container) return;
+        const comp = state.companies.find(c => c.id === activeCompanyId);
+        const curr = comp ? comp.currency : '¥';
+        const list = (state.paymentConferences || [])
+          .filter(cf => cf.companyId === activeCompanyId)
+          .sort((a, b) => (b.period || '').localeCompare(a.period || ''));
+        if (list.length === 0) {
+          container.innerHTML = '<p class="text-center py-3 text-xs text-slate-500 bg-slate-50 rounded-xl border border-slate-200">Nenhuma conferência registrada para esta empresa.</p>';
+          return;
+        }
+        const statusMeta = {
+          conferido: { label: 'Conferido', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200', icon: 'check-circle-2' },
+          divergente: { label: 'Divergente', cls: 'bg-amber-50 text-amber-800 border-amber-200', icon: 'alert-triangle' },
+          pendente: { label: 'Pendente', cls: 'bg-slate-100 text-slate-700 border-slate-200', icon: 'clock' }
+        };
+        container.innerHTML = list.map(cf => {
+          const st = statusMeta[cf.status] || statusMeta.pendente;
+          const diff = cf.diffNetVsExpectedNet !== null && cf.diffNetVsExpectedNet !== undefined ? cf.diffNetVsExpectedNet : (cf.diffBrutoVsEstimated ?? 0);
+          return `<div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-1.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-slate-900">${esc(cf.period)}</span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-bold ${st.cls}">
+                  <i data-lucide="${st.icon}" class="w-3 h-3"></i>${st.label}
+                </span>
+              </div>
+              <button type="button" data-del-conf="${esc(cf.id)}" class="p-1 text-rose-500 hover:bg-rose-50 rounded-lg" title="Excluir conferência"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] pt-1">
+              <div><span class="text-slate-500">Estimado:</span> <strong class="money-val">${formatCurrency(cf.estimatedGross, curr)}</strong></div>
+              <div><span class="text-slate-500">Bruto:</span> <strong class="money-val">${cf.holeriteBruto !== null ? formatCurrency(cf.holeriteBruto, curr) : '--'}</strong></div>
+              <div><span class="text-slate-500">Descontos:</span> <strong class="money-val text-rose-600">${cf.discounts !== null ? formatCurrency(cf.discounts, curr) : '--'}</strong></div>
+              <div><span class="text-slate-500">Líquido:</span> <strong class="money-val text-emerald-700">${formatCurrency(cf.netReceived, curr)}</strong></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-500">
+              <span>Diferença: <strong class="money-val">${diff >= 0 ? '+' : ''}${formatCurrency(diff, curr)}</strong>${cf.payslipId ? ' · Holerite anexado' : ''}</span>
+              ${cf.notes ? `<span class="truncate max-w-[55%]">${esc(cf.notes)}</span>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+        lucide.createIcons();
+      }
+
+      ['conf-company', 'conf-period', 'conf-bruto', 'conf-discounts', 'conf-net'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('input', updateConferenceModalPreview);
+          el.addEventListener('change', updateConferenceModalPreview);
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        const openBtn = e.target.closest('[data-open-conference]');
+        if (openBtn) {
+          openPaymentConferenceModal(activeCompanyId);
+          return;
+        }
+        if (e.target.closest('#btn-open-company-conference')) {
+          openPaymentConferenceModal(activeCompanyId);
+          return;
+        }
+        const delBtn = e.target.closest('[data-del-conf]');
+        if (delBtn) {
+          state.paymentConferences = (state.paymentConferences || []).filter(c => c.id !== delBtn.dataset.delConf);
+          saveState();
+          renderPaymentConferencesList();
+          showToast('Conferência removida.');
+        }
+      });
+
+      const formConf = document.getElementById('form-payment-conference');
+      if (formConf) {
+        formConf.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const compId = document.getElementById('conf-company').value;
+          const period = document.getElementById('conf-period').value;
+          const est = getEstimatedGrossForCompanyPeriod(compId, period);
+          const metrics = computePaymentConferenceMetrics(
+            est,
+            document.getElementById('conf-bruto').value,
+            document.getElementById('conf-discounts').value,
+            document.getElementById('conf-net').value
+          );
+          if (metrics.netReceived === null) {
+            showToast('Informe o valor líquido recebido.', 'error');
+            return;
+          }
+
+          let payslipId = null;
+          const fileInp = document.getElementById('conf-payslip-file');
+          const file = fileInp && fileInp.files ? fileInp.files[0] : null;
+          if (file) {
+            const dataUrl = await new Promise((res, rej) => {
+              const r = new FileReader();
+              r.onload = () => res(r.result);
+              r.onerror = rej;
+              r.readAsDataURL(file);
+            });
+            payslipId = `ps_${Date.now()}`;
+            await savePayslipRecord({
+              id: payslipId,
+              companyId: compId,
+              name: `Holerite ${period} - ${file.name}`,
+              type: file.type,
+              size: file.size,
+              dataUrl,
+              createdAt: new Date().toISOString()
+            });
+          }
+
+          if (!Array.isArray(state.paymentConferences)) state.paymentConferences = [];
+          state.paymentConferences.push({
+            id: `conf_${Date.now()}`,
+            companyId: compId,
+            period,
+            ...metrics,
+            status: document.getElementById('conf-status').value,
+            notes: document.getElementById('conf-notes').value.trim(),
+            payslipId,
+            createdAt: new Date().toISOString()
+          });
+
+          if (document.getElementById('conf-register-payment').checked) {
+            const already = (state.payments || []).some(p => p.companyId === compId && p.date && p.date.startsWith(period));
+            if (!already) {
+              const payId = `pay_${Date.now()}`;
+              const payDate = `${period}-28`;
+              state.payments.push({ id: payId, companyId: compId, date: payDate, amount: metrics.netReceived, note: `Conferência ${period}` });
+              const comp = state.companies.find(c => c.id === compId);
+              if (state.finance && Array.isArray(state.finance.transactions)) {
+                state.finance.transactions.push({
+                  id: `tx_pay_${Date.now()}`,
+                  type: 'income',
+                  date: payDate,
+                  desc: `Pagamento ${comp ? comp.name : 'Ponto'} (${period})`,
+                  amount: metrics.netReceived,
+                  category: 'Salário / Hora',
+                  currency: normalizeCurrencyCode(comp ? comp.currency : 'JPY'),
+                  accountId: (state.finance.accounts && state.finance.accounts[0]) ? state.finance.accounts[0].id : '',
+                  linkedPaymentId: payId
+                });
+              }
+            }
+          }
+
+          saveState();
+          closeModal('modal-payment-conference');
+          if (typeof renderCompanyView === 'function' && activeCompanyId === compId) renderCompanyView();
+          if (typeof renderFinanceHub === 'function' && !document.getElementById('view-finance-hub').classList.contains('hidden')) renderFinanceHub();
+          if (typeof renderDashboard === 'function') renderDashboard();
+          showToast('Conferência salva!', 'success');
+        });
+      }

@@ -1,164 +1,310 @@
 html, body { overflow-x: hidden; max-width: 100%; }
 .hidden { display: none !important; }
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
-    .tab-active { background-color: #4f46e5; color: #ffffff; }
-    :root {
-      --accent-primary: #4f46e5;
-      --accent-hover: #4338ca;
-      --accent-grad-from: #4f46e5;
-      --accent-grad-via: #4338ca;
-      --accent-grad-to: #6d28d9;
-      --accent-soft: #eef2ff;
-      --accent-soft-text: #4338ca;
-    }
-    .accent-bg { background-color: var(--accent-primary) !important; }
-    .accent-bg:hover { background-color: var(--accent-hover) !important; }
-    .accent-text { color: var(--accent-primary) !important; }
-    .accent-grad { background-image: linear-gradient(to bottom right, var(--accent-grad-from), var(--accent-grad-via), var(--accent-grad-to)) !important; }
-    .tab-active { background-color: var(--accent-primary) !important; color: #ffffff !important; }
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-    html.dark-theme body { background-color: #0b1120 !important; color: #f1f5f9 !important; }
-    html.dark-theme #app,
-    html.dark-theme #side-drawer,
-    html.dark-theme #modal-company > div,
-    html.dark-theme #modal-record > div,
-    html.dark-theme #modal-payment > div,
-    html.dark-theme #modal-general-settings > div,
-    html.dark-theme #modal-doc-mode > div,
-    html.dark-theme #modal-doc-manage > div,
-    html.dark-theme #modal-doc-meta > div,
-    html.dark-theme #modal-doc-sig > div,
-    html.dark-theme #modal-doc-ocr > div,
-    html.dark-theme #modal-pin-config > div,
-    html.dark-theme #modal-card-pdf-choice > div,
-    html.dark-theme #modal-enc-pass > div,
-    html.dark-theme #modal-pin-lock > div,
-    html.dark-theme #modal-doc-link-ponto > div,
-    html.dark-theme #modal-transaction > div,
-    html.dark-theme #modal-account > div,
-    html.dark-theme #modal-investment > div,
-    html.dark-theme #modal-goal-deposit > div,
-    html.dark-theme #modal-goal > div,
-    html.dark-theme #modal-finance > div,
-    html.dark-theme #modal-fin-categories > div,
-    html.dark-theme #modal-payslip-preview > div,
-    html.dark-theme #modal-daily-photo-source > div,
-    html.dark-theme #modal-confirm > div { background-color: #111827 !important; color: #f1f5f9 !important; border-color: #1f2937 !important; }
-    html.dark-theme header.bg-white,
-    html.dark-theme .bg-white { background-color: #1e293b !important; color: #f1f5f9 !important; }
-    html.dark-theme .bg-slate-50,
-    html.dark-theme .bg-slate-50\/70 { background-color: #0f172a !important; }
-    html.dark-theme .bg-slate-100 { background-color: #1e293b !important; color: #e2e8f0 !important; }
-    html.dark-theme .text-slate-900,
-    html.dark-theme .text-slate-800 { color: #f8fafc !important; }
-    html.dark-theme .text-slate-700,
-    html.dark-theme .text-slate-600 { color: #cbd5e1 !important; }
-    html.dark-theme .text-slate-500,
-    html.dark-theme .text-slate-400 { color: #94a3b8 !important; }
-    html.dark-theme .border-slate-200,
-    html.dark-theme .border-slate-200\/80,
-    html.dark-theme .border-slate-200\/90,
-    html.dark-theme .border-slate-100,
-    html.dark-theme .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
-    html.dark-theme input,
-    html.dark-theme select { background-color: #0f172a !important; color: #f8fafc !important; border-color: #334155 !important; }
-    html.dark-theme .bg-indigo-50 { background-color: rgba(79, 70, 229, 0.18) !important; }
-    html.dark-theme .text-indigo-600,
-    html.dark-theme .text-indigo-700 { color: #a5b4fc !important; }
-    html.dark-theme .bg-emerald-50,
-    html.dark-theme .bg-emerald-50\/80 { background-color: rgba(16, 185, 129, 0.14) !important; border-color: rgba(16, 185, 129, 0.35) !important; }
-    html.dark-theme .bg-rose-50 { background-color: rgba(244, 63, 94, 0.14) !important; border-color: rgba(244, 63, 94, 0.35) !important; }
-    html.dark-theme .bg-amber-50 { background-color: rgba(245, 158, 11, 0.14) !important; border-color: rgba(245, 158, 11, 0.35) !important; }
-    body.privacy-masked .money-val { filter: blur(6px); user-select: none; }
-    @media print {
-      .no-print { display: none !important; }
-      body { background: #fff !important; color: #000 !important; }
-    }
+:root {
+  /* Paleta Tema Claro (Meu Hub v3.2) */
+  --bg-main: #F4F6FA;
+  --bg-secondary: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #EAF0F7;
+  --text-primary: #172033;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --border-color: #D8E0EA;
 
-    /* ==================== APPLE LIQUID GLASS (OPTIONAL) ==================== */
-    html.liquid-glass body {
-      background:
-        radial-gradient(circle at 12% 8%, rgba(99, 102, 241, 0.20), transparent 42%),
-        radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.18), transparent 44%),
-        radial-gradient(circle at 50% 92%, rgba(236, 72, 153, 0.13), transparent 48%),
-        #eef2ff !important;
-      background-attachment: fixed !important;
-    }
-    html.liquid-glass.dark-theme body {
-      background:
-        radial-gradient(circle at 12% 8%, rgba(99, 102, 241, 0.30), transparent 45%),
-        radial-gradient(circle at 88% 18%, rgba(56, 189, 248, 0.20), transparent 46%),
-        radial-gradient(circle at 50% 92%, rgba(168, 85, 247, 0.16), transparent 50%),
-        #050816 !important;
-      background-attachment: fixed !important;
-    }
-    html.liquid-glass #app {
-      background: rgba(255, 255, 255, 0.34) !important;
-      backdrop-filter: blur(24px) saturate(185%) !important;
-      -webkit-backdrop-filter: blur(24px) saturate(185%) !important;
-      border-color: rgba(255, 255, 255, 0.65) !important;
-      box-shadow: 0 20px 50px -15px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
-    }
-    html.liquid-glass.dark-theme #app {
-      background: rgba(15, 23, 42, 0.44) !important;
-      border-color: rgba(255, 255, 255, 0.14) !important;
-      box-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
-    }
-    html.liquid-glass header,
-    html.liquid-glass nav,
-    html.liquid-glass #side-drawer,
-    html.liquid-glass .bg-white,
-    html.liquid-glass .bg-slate-50,
-    html.liquid-glass .bg-slate-50\/70 {
-      background-color: rgba(255, 255, 255, 0.54) !important;
-      backdrop-filter: blur(20px) saturate(185%) !important;
-      -webkit-backdrop-filter: blur(20px) saturate(185%) !important;
-      border-color: rgba(255, 255, 255, 0.65) !important;
-      box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.82) !important;
-    }
-    html.liquid-glass.dark-theme header,
-    html.liquid-glass.dark-theme nav,
-    html.liquid-glass.dark-theme #side-drawer,
-    html.liquid-glass.dark-theme .bg-white,
-    html.liquid-glass.dark-theme .bg-slate-50,
-    html.liquid-glass.dark-theme .bg-slate-50\/70 {
-      background-color: rgba(15, 23, 42, 0.52) !important;
-      border-color: rgba(255, 255, 255, 0.13) !important;
-      box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
-    }
-    html.liquid-glass .rounded-xl.bg-slate-100,
-    html.liquid-glass .rounded-xl.bg-indigo-50,
-    html.liquid-glass .company-tab-btn,
-    html.liquid-glass .fin-tab-btn,
-    html.liquid-glass button.p-2.rounded-xl,
-    html.liquid-glass button.p-2\.5.rounded-xl {
-      backdrop-filter: blur(14px) saturate(180%) !important;
-      -webkit-backdrop-filter: blur(14px) saturate(180%) !important;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 4px 12px -4px rgba(15, 23, 42, 0.12) !important;
-      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease !important;
-    }
-    html.liquid-glass.dark-theme .rounded-xl.bg-slate-100,
-    html.liquid-glass.dark-theme .company-tab-btn,
-    html.liquid-glass.dark-theme .fin-tab-btn,
-    html.liquid-glass.dark-theme button.p-2.rounded-xl,
-    html.liquid-glass.dark-theme button.p-2\.5.rounded-xl {
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 14px -4px rgba(0, 0, 0, 0.40) !important;
-    }
-    html.liquid-glass .tab-active,
-    html.liquid-glass .accent-bg {
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 8px 20px -6px rgba(79, 70, 229, 0.48) !important;
-    }
-    html.liquid-glass [id^="modal-"] > div {
-      background-color: rgba(255, 255, 255, 0.76) !important;
-      backdrop-filter: blur(28px) saturate(200%) !important;
-      -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
-      border: 1px solid rgba(255, 255, 255, 0.75) !important;
-      box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
-    }
-    html.liquid-glass.dark-theme [id^="modal-"] > div {
-      background-color: rgba(15, 23, 42, 0.74) !important;
-      border: 1px solid rgba(255, 255, 255, 0.16) !important;
-      box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
-    }
+  /* Cores de destaque */
+  --brand-primary: #3B82F6;
+  --brand-primary-hover: #2563EB;
+  --brand-cyan: #06B6D4;
+  --color-success: #16A34A;
+  --color-warning: #F59E0B;
+  --color-danger: #DC2626;
+  --color-invest: #8B5CF6;
+  --color-docs: #6366F1;
 
+  /* Identidade por módulo */
+  --mod-inicio: #3B82F6;
+  --mod-ponto: #0891B2;
+  --mod-financas: #16A34A;
+  --mod-docs: #8B5CF6;
+
+  --accent-primary: #3B82F6;
+  --accent-hover: #2563EB;
+  --accent-grad-from: #2563EB;
+  --accent-grad-via: #3B82F6;
+  --accent-grad-to: #0891B2;
+  --accent-soft: #EAF0F7;
+  --accent-soft-text: #1D4ED8;
+}
+
+html.dark-theme {
+  --bg-main: #101827;
+  --bg-secondary: #172235;
+  --bg-card: #1E2D42;
+  --bg-elevated: #26374E;
+  --text-primary: #F1F5F9;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --border-color: #35465C;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  background-color: var(--bg-main) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Acessibilidade e foco por teclado */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--brand-primary) !important;
+  outline-offset: 2px !important;
+}
+
+/* Padronização de Botões (WCAG 2.2 AA & Toque Mobile) */
+.btn-primary,
+.btn-secondary,
+.btn-success,
+.btn-warning,
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 42px;
+  padding: 0.55rem 1rem;
+  border-radius: 0.75rem;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  transition: background-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+  cursor: pointer;
+}
+.btn-primary { background-color: #3B82F6 !important; color: #FFFFFF !important; }
+.btn-primary:hover:not(:disabled) { background-color: #2563EB !important; }
+.btn-secondary { background-color: var(--bg-elevated) !important; color: var(--text-primary) !important; border: 1px solid var(--border-color) !important; }
+.btn-secondary:hover:not(:disabled) { filter: brightness(0.96); }
+.btn-success { background-color: #15803D !important; color: #FFFFFF !important; }
+.btn-success:hover:not(:disabled) { background-color: #166534 !important; }
+.btn-warning { background-color: #B45309 !important; color: #FFFFFF !important; }
+.btn-warning:hover:not(:disabled) { background-color: #92400E !important; }
+.btn-danger { background-color: #B91C1C !important; color: #FFFFFF !important; }
+.btn-danger:hover:not(:disabled) { background-color: #991B1B !important; }
+
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.btn-success:active:not(:disabled),
+.btn-warning:active:not(:disabled),
+.btn-danger:active:not(:disabled) { transform: scale(0.98); }
+
+button:disabled,
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-success:disabled,
+.btn-warning:disabled,
+.btn-danger:disabled {
+  opacity: 0.55 !important;
+  cursor: not-allowed !important;
+  pointer-events: none;
+}
+
+.is-loading {
+  opacity: 0.72 !important;
+  pointer-events: none;
+  position: relative;
+}
+
+.accent-bg { background-color: var(--accent-primary) !important; color: #FFFFFF !important; }
+.accent-bg:hover { background-color: var(--accent-hover) !important; }
+.accent-text { color: var(--accent-primary) !important; }
+.accent-grad { background-image: linear-gradient(to bottom right, var(--accent-grad-from), var(--accent-grad-via), var(--accent-grad-to)) !important; }
+.tab-active { background-color: var(--accent-primary) !important; color: #FFFFFF !important; }
+
+/* Identidade visual limpa por módulo (indicadores, ícones e seleções sem saturar a tela) */
+.hub-header {
+  background: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+  border-bottom: 1px solid var(--border-color) !important;
+}
+.hub-header[data-module="inicio"] { border-top: 4px solid var(--mod-inicio); --mod-color: var(--mod-inicio); }
+.hub-header[data-module="ponto"] { border-top: 4px solid var(--mod-ponto); --mod-color: var(--mod-ponto); }
+.hub-header[data-module="financas"] { border-top: 4px solid var(--mod-financas); --mod-color: var(--mod-financas); }
+.hub-header[data-module="docs"] { border-top: 4px solid var(--mod-docs); --mod-color: var(--mod-docs); }
+
+.hub-header .hub-icon-btn {
+  background-color: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-color) !important;
+}
+.hub-header .hub-icon-btn:hover { filter: brightness(0.95); }
+.hub-header .hub-greeting { color: var(--text-muted) !important; }
+.hub-header .hub-mod-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--mod-color, var(--brand-primary));
+}
+.hub-nav-bar {
+  background-color: var(--bg-elevated) !important;
+  border: 1px solid var(--border-color) !important;
+}
+.hub-nav-item {
+  color: var(--text-secondary) !important;
+  min-height: 38px;
+}
+.hub-nav-item:hover {
+  background-color: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+}
+.hub-nav-item.is-active {
+  background-color: var(--mod-color, var(--brand-primary)) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px -2px rgba(16, 24, 39, 0.25);
+}
+
+/* Superfícies e Tipografia - Tema Claro */
+#app {
+  background-color: var(--bg-secondary) !important;
+  border-color: var(--border-color) !important;
+}
+main.bg-slate-50\/70,
+.bg-slate-50,
+.bg-slate-50\/70 { background-color: var(--bg-main) !important; }
+.bg-white { background-color: var(--bg-card) !important; }
+.bg-slate-100 { background-color: var(--bg-elevated) !important; }
+.text-slate-900, .text-slate-800 { color: var(--text-primary) !important; }
+.text-slate-700, .text-slate-600 { color: var(--text-secondary) !important; }
+.text-slate-500, .text-slate-400 { color: var(--text-muted) !important; }
+.border-slate-200,
+.border-slate-200\/80,
+.border-slate-200\/90,
+.border-slate-100,
+.border-slate-300 { border-color: var(--border-color) !important; }
+
+/* Tema Escuro (#101827, #172235, #1E2D42, #26374E, #F1F5F9, #CBD5E1, #94A3B8, #35465C) */
+html.dark-theme body { background-color: var(--bg-main) !important; color: var(--text-primary) !important; }
+html.dark-theme #app,
+html.dark-theme #side-drawer { background-color: var(--bg-secondary) !important; color: var(--text-primary) !important; border-color: var(--border-color) !important; }
+html.dark-theme [id^="modal-"] > div {
+  background-color: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-color) !important;
+}
+html.dark-theme header.bg-white,
+html.dark-theme .bg-white { background-color: var(--bg-card) !important; color: var(--text-primary) !important; }
+html.dark-theme .bg-slate-50,
+html.dark-theme .bg-slate-50\/70,
+html.dark-theme .bg-slate-50\/60 { background-color: var(--bg-secondary) !important; }
+html.dark-theme .bg-slate-100 { background-color: var(--bg-elevated) !important; color: var(--text-primary) !important; }
+html.dark-theme .text-slate-900,
+html.dark-theme .text-slate-800 { color: var(--text-primary) !important; }
+html.dark-theme .text-slate-700,
+html.dark-theme .text-slate-600 { color: var(--text-secondary) !important; }
+html.dark-theme .text-slate-500,
+html.dark-theme .text-slate-400 { color: var(--text-muted) !important; }
+html.dark-theme .border-slate-200,
+html.dark-theme .border-slate-200\/80,
+html.dark-theme .border-slate-200\/90,
+html.dark-theme .border-slate-100,
+html.dark-theme .border-slate-300,
+html.dark-theme .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: var(--border-color) !important; }
+html.dark-theme input,
+html.dark-theme select,
+html.dark-theme textarea {
+  background-color: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-color) !important;
+}
+html.dark-theme input::placeholder,
+html.dark-theme textarea::placeholder { color: var(--text-muted) !important; }
+html.dark-theme .bg-indigo-50,
+html.dark-theme .bg-indigo-50\/80,
+html.dark-theme .bg-indigo-50\/70 { background-color: rgba(59, 130, 246, 0.16) !important; border-color: rgba(59, 130, 246, 0.38) !important; }
+html.dark-theme .text-indigo-600,
+html.dark-theme .text-indigo-700,
+html.dark-theme .text-indigo-800,
+html.dark-theme .text-indigo-900 { color: #93C5FD !important; }
+html.dark-theme .bg-emerald-50,
+html.dark-theme .bg-emerald-50\/80 { background-color: rgba(22, 163, 74, 0.16) !important; border-color: rgba(22, 163, 74, 0.40) !important; }
+html.dark-theme .text-emerald-600,
+html.dark-theme .text-emerald-700,
+html.dark-theme .text-emerald-800,
+html.dark-theme .text-emerald-900 { color: #86EFAC !important; }
+html.dark-theme .bg-rose-50,
+html.dark-theme .bg-rose-50\/60 { background-color: rgba(220, 38, 38, 0.16) !important; border-color: rgba(220, 38, 38, 0.40) !important; }
+html.dark-theme .text-rose-500,
+html.dark-theme .text-rose-600,
+html.dark-theme .text-rose-700 { color: #FCA5A5 !important; }
+html.dark-theme .bg-amber-50 { background-color: rgba(245, 158, 11, 0.16) !important; border-color: rgba(245, 158, 11, 0.40) !important; }
+html.dark-theme .text-amber-600,
+html.dark-theme .text-amber-700,
+html.dark-theme .text-amber-800 { color: #FCD34D !important; }
+html.dark-theme .bg-cyan-50 { background-color: rgba(8, 145, 178, 0.16) !important; border-color: rgba(8, 145, 178, 0.40) !important; }
+html.dark-theme .text-cyan-700,
+html.dark-theme .text-cyan-800 { color: #67E8F9 !important; }
+html.dark-theme .bg-violet-50 { background-color: rgba(139, 92, 246, 0.16) !important; border-color: rgba(139, 92, 246, 0.40) !important; }
+html.dark-theme .text-violet-700,
+html.dark-theme .text-violet-800 { color: #C4B5FD !important; }
+
+body.privacy-masked .money-val { filter: blur(6px); user-select: none; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff !important; color: #000 !important; }
+}
+
+/* ==================== APPLE LIQUID GLASS (OPTIONAL) ==================== */
+html.liquid-glass body {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(59, 130, 246, 0.18), transparent 42%),
+    radial-gradient(circle at 88% 18%, rgba(6, 182, 212, 0.16), transparent 44%),
+    radial-gradient(circle at 50% 92%, rgba(139, 92, 246, 0.12), transparent 48%),
+    var(--bg-main) !important;
+  background-attachment: fixed !important;
+}
+html.liquid-glass.dark-theme body {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(59, 130, 246, 0.24), transparent 45%),
+    radial-gradient(circle at 88% 18%, rgba(6, 182, 212, 0.18), transparent 46%),
+    radial-gradient(circle at 50% 92%, rgba(139, 92, 246, 0.15), transparent 50%),
+    var(--bg-main) !important;
+  background-attachment: fixed !important;
+}
+html.liquid-glass #app {
+  background: rgba(255, 255, 255, 0.55) !important;
+  backdrop-filter: blur(22px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+}
+html.liquid-glass.dark-theme #app {
+  background: rgba(23, 34, 53, 0.65) !important;
+}
+html.liquid-glass header,
+html.liquid-glass nav,
+html.liquid-glass #side-drawer,
+html.liquid-glass .bg-white,
+html.liquid-glass .bg-slate-50,
+html.liquid-glass .bg-slate-50\/70 {
+  background-color: rgba(255, 255, 255, 0.68) !important;
+  backdrop-filter: blur(18px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+}
+html.liquid-glass.dark-theme header,
+html.liquid-glass.dark-theme nav,
+html.liquid-glass.dark-theme #side-drawer,
+html.liquid-glass.dark-theme .bg-white,
+html.liquid-glass.dark-theme .bg-slate-50,
+html.liquid-glass.dark-theme .bg-slate-50\/70 {
+  background-color: rgba(30, 45, 66, 0.68) !important;
+}
+html.liquid-glass [id^="modal-"] > div {
+  background-color: rgba(255, 255, 255, 0.86) !important;
+  backdrop-filter: blur(24px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
+}
+html.liquid-glass.dark-theme [id^="modal-"] > div {
+  background-color: rgba(30, 45, 66, 0.88) !important;
+}

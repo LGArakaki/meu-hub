@@ -37,9 +37,12 @@ function getDefaultState() {
       otherAssets: [],
       debts: [],
       goals: [],
-      budgets: {}
+      budgets: {},
+      netWorthSnapshots: [],
+      investmentEvents: []
     },
     payments: [],
+    paymentConferences: [],
     expenses: []
   };
 }
@@ -51,6 +54,7 @@ function migrateState(parsed) {
   if (!Array.isArray(parsed.history)) parsed.history = [];
   if (!Array.isArray(parsed.dependents)) parsed.dependents = [];
   if (!Array.isArray(parsed.payments)) parsed.payments = [];
+  if (!Array.isArray(parsed.paymentConferences)) parsed.paymentConferences = [];
   if (!Array.isArray(parsed.expenses)) parsed.expenses = [];
   if (!parsed.finance || typeof parsed.finance !== 'object') {
     parsed.finance = getDefaultState().finance;
@@ -63,6 +67,8 @@ function migrateState(parsed) {
   if (!Array.isArray(fin.debts)) fin.debts = [];
   if (!Array.isArray(fin.goals)) fin.goals = [];
   if (!Array.isArray(fin.fxRates)) fin.fxRates = [];
+  if (!Array.isArray(fin.netWorthSnapshots)) fin.netWorthSnapshots = [];
+  if (!Array.isArray(fin.investmentEvents)) fin.investmentEvents = [];
   if (!fin.budgets || typeof fin.budgets !== 'object') fin.budgets = {};
 
   const defaultCurr = typeof normalizeCurrencyCode === 'function'

@@ -301,28 +301,59 @@ function convertCurrencyMap(currMap, baseCurrency = 'JPY', fxRates = [], refDate
   return { ok: true, total, baseCurrency: base, usedRates, missing: [], hasStaleRates };
 }
 
+function toLocalDateStr(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function computeAccountBalances(fin = {}, baseCurrency = 'JPY', refDate = new Date()) {
+  const base = normalizeCurrencyCode(fin.baseCurrency || baseCurrency || 'JPY');
+  const todayStr = toLocalDateStr(refDate);
+  const endOfMonthDate = new Date(refDate.getFullYear(), refDate.getMonth() + 1, 0);
+  const endOfMonthStr = toLocalDateStr(endOfMonthDate);
+
+  const currentByCurr = {};
+  const monthEndByCurr = {};
+  const perAccount = {};
+
+  (fin.accounts || []).forEach((acc) => {
+    const accCurr = normalizeCurrencyCode(acc.currency || base);
+    let curBal = Number(acc.balance) || 0;
+    let endBal = Number(acc.balance) || 0;
+
+    (fin.transactions || []).forEach((t) => {
+      const tDate = t.date ? String(t.date).slice(0, 10) : '';
+      const applyTo = (bal) => {
+        let next = bal;
+        if (t.accountId === acc.id) {
+          if (t.type === 'income') next += (Number(t.amount) || 0);
+          else next -= (Number(t.amount) || 0);
+        }
+        if (t.type === 'transfer' && t.toAccountId === acc.id) {
+          const credit = t.toAmount !== undefined && t.toAmount !== null ? Number(t.toAmount) : Number(t.amount);
+          next += (credit || 0);
+        }
+        return next;
+      };
+      if (!tDate || tDate <= todayStr) curBal = applyTo(curBal);
+      if (!tDate || tDate <= endOfMonthStr) endBal = applyTo(endBal);
+    });
+
+    perAccount[acc.id] = { current: curBal, monthEnd: endBal, currency: accCurr };
+    currentByCurr[accCurr] = (currentByCurr[accCurr] || 0) + curBal;
+    monthEndByCurr[accCurr] = (monthEndByCurr[accCurr] || 0) + endBal;
+  });
+
+  return { baseCurrency: base, todayStr, endOfMonthStr, currentByCurr, monthEndByCurr, perAccount };
+}
+
 function computeNetWorthSummary(fin = {}, baseCurrency = 'JPY', refDate = new Date()) {
   const base = normalizeCurrencyCode(fin.baseCurrency || baseCurrency || 'JPY');
   const fxRates = Array.isArray(fin.fxRates) ? fin.fxRates : [];
-  const endOfMonth = new Date(refDate.getFullYear(), refDate.getMonth() + 1, 0).toISOString().slice(0, 10);
-
-  const accountsByCurr = {};
-  (fin.accounts || []).forEach((acc) => {
-    const accCurr = normalizeCurrencyCode(acc.currency || base);
-    let b = Number(acc.balance) || 0;
-    (fin.transactions || []).forEach((t) => {
-      if (t.date && t.date > endOfMonth) return; // Parcelas futuras são deduzidas em installmentsByCurr sem dupla contagem
-      if (t.accountId === acc.id) {
-        if (t.type === 'income') b += (Number(t.amount) || 0);
-        else b -= (Number(t.amount) || 0); // expense or transfer out
-      }
-      if (t.type === 'transfer' && t.toAccountId === acc.id) {
-        const credit = t.toAmount !== undefined && t.toAmount !== null ? Number(t.toAmount) : Number(t.amount);
-        b += (credit || 0);
-      }
-    });
-    accountsByCurr[accCurr] = (accountsByCurr[accCurr] || 0) + b;
-  });
+  const accBalances = computeAccountBalances(fin, base, refDate);
+  const endOfMonth = accBalances.endOfMonthStr;
+  const accountsByCurr = accBalances.monthEndByCurr;
+  const currentAccountsByCurr = accBalances.currentByCurr;
 
   const investmentsByCurr = {};
   (fin.investments || []).forEach((inv) => {
@@ -343,7 +374,7 @@ function computeNetWorthSummary(fin = {}, baseCurrency = 'JPY', refDate = new Da
     debtsByCurr[cur] = (debtsByCurr[cur] || 0) + Math.max(0, rem || 0);
   });
 
-  // Future installments (expense transactions dated after end of current month)
+  // Future installments (expense transactions dated after end of reference month)
   const installmentsByCurr = {};
   (fin.transactions || []).forEach((t) => {
     if (t.type === 'expense' && t.date && t.date > endOfMonth) {
@@ -374,12 +405,140 @@ function computeNetWorthSummary(fin = {}, baseCurrency = 'JPY', refDate = new Da
   return {
     baseCurrency: base,
     accountsByCurr,
+    currentAccountsByCurr,
+    perAccount: accBalances.perAccount,
     investmentsByCurr,
     otherAssetsByCurr,
     debtsByCurr,
     installmentsByCurr,
     netWorthByCurr,
     netWorthFx
+  };
+}
+
+function computeNetWorthEvolution(fin = {}, baseCurrency = 'JPY', refDate = new Date(), mode = 'monthly') {
+  const base = normalizeCurrencyCode(fin.baseCurrency || baseCurrency || 'JPY');
+  const fxRates = Array.isArray(fin.fxRates) ? fin.fxRates : [];
+  const snapshots = Array.isArray(fin.netWorthSnapshots) ? fin.netWorthSnapshots : [];
+  const invEvents = Array.isArray(fin.investmentEvents) ? fin.investmentEvents : [];
+
+  const points = [];
+  if (mode === 'annual') {
+    const curYear = refDate.getFullYear();
+    for (let offset = 3; offset >= 0; offset--) {
+      const y = curYear - offset;
+      const dt = offset === 0 ? new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate()) : new Date(y, 11, 31);
+      const ym = `${y}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      const snap = snapshots.find(s => s.ym === ym) || (offset > 0 ? snapshots.filter(s => s.ym && s.ym.startsWith(`${y}-`)).sort((a, b) => b.ym.localeCompare(a.ym))[0] : null);
+      const nw = computeNetWorthSummary(fin, base, dt);
+      const val = snap && snap.totalBase !== undefined
+        ? Number(snap.totalBase)
+        : (nw.netWorthFx.ok ? nw.netWorthFx.total : (nw.netWorthByCurr[base] || 0));
+      points.push({
+        key: String(y),
+        label: String(y),
+        value: val,
+        ok: snap ? true : nw.netWorthFx.ok,
+        fromSnapshot: Boolean(snap)
+      });
+    }
+  } else {
+    for (let offset = 5; offset >= 0; offset--) {
+      const dt = new Date(refDate.getFullYear(), refDate.getMonth() - offset + 1, 0);
+      const ym = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      const snap = snapshots.find(s => s.ym === ym);
+      const nw = computeNetWorthSummary(fin, base, dt);
+      const val = snap && snap.totalBase !== undefined
+        ? Number(snap.totalBase)
+        : (nw.netWorthFx.ok ? nw.netWorthFx.total : (nw.netWorthByCurr[base] || 0));
+      points.push({
+        key: ym,
+        label: dt.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }),
+        value: val,
+        ok: snap ? true : nw.netWorthFx.ok,
+        fromSnapshot: Boolean(snap)
+      });
+    }
+  }
+
+  // Separate contributions (aportes), yields (rendimentos), and FX variation
+  const aportesByCurr = {};
+  const yieldsByCurr = {};
+  invEvents.forEach((ev) => {
+    const cur = normalizeCurrencyCode(ev.currency || base);
+    const amt = Number(ev.amount) || 0;
+    if (ev.kind === 'aporte') aportesByCurr[cur] = (aportesByCurr[cur] || 0) + amt;
+    else if (ev.kind === 'resgate') aportesByCurr[cur] = (aportesByCurr[cur] || 0) - amt;
+    else if (ev.kind === 'rendimento') yieldsByCurr[cur] = (yieldsByCurr[cur] || 0) + amt;
+  });
+
+  const currentNw = computeNetWorthSummary(fin, base, refDate);
+  const currentVal = points.length ? points[points.length - 1].value : 0;
+  const prevVal = points.length > 1 ? points[points.length - 2].value : currentVal;
+  const absDelta = currentVal - prevVal;
+  const pctDelta = Math.abs(prevVal) > 0.0001 ? ((absDelta / Math.abs(prevVal)) * 100) : 0;
+
+  // FX variation: compare current FX vs oldest recorded rate for non-base currencies
+  let fxVariationBase = 0;
+  let hasFxVariation = false;
+  Object.entries(currentNw.netWorthByCurr).forEach(([curr, val]) => {
+    if (curr === base || Math.abs(val) < 0.0001) return;
+    const curFx = findFxRate(curr, base, fxRates, refDate);
+    const matching = fxRates.filter(r =>
+      (normalizeCurrencyCode(r.from) === curr && normalizeCurrencyCode(r.to) === base) ||
+      (normalizeCurrencyCode(r.from) === base && normalizeCurrencyCode(r.to) === curr)
+    ).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    if (curFx && matching.length >= 2) {
+      const oldest = matching[0];
+      const oldRate = normalizeCurrencyCode(oldest.from) === curr ? Number(oldest.rate) : (1 / Number(oldest.rate));
+      if (oldRate > 0) {
+        fxVariationBase += val * (curFx.rate - oldRate);
+        hasFxVariation = true;
+      }
+    }
+  });
+
+  return {
+    baseCurrency: base,
+    mode,
+    points,
+    currentVal,
+    prevVal,
+    absDelta,
+    pctDelta,
+    aportesByCurr,
+    yieldsByCurr,
+    aportesFx: convertCurrencyMap(aportesByCurr, base, fxRates, refDate),
+    yieldsFx: convertCurrencyMap(yieldsByCurr, base, fxRates, refDate),
+    fxVariationBase,
+    hasFxVariation
+  };
+}
+
+function computePaymentConferenceMetrics(estimatedGross, holeriteBruto, discounts, netReceived) {
+  const est = Number(estimatedGross) || 0;
+  const hasBruto = holeriteBruto !== '' && holeriteBruto !== null && holeriteBruto !== undefined && !isNaN(Number(holeriteBruto));
+  const hasDisc = discounts !== '' && discounts !== null && discounts !== undefined && !isNaN(Number(discounts));
+  const hasNet = netReceived !== '' && netReceived !== null && netReceived !== undefined && !isNaN(Number(netReceived));
+
+  const bruto = hasBruto ? Number(holeriteBruto) : null;
+  const disc = hasDisc ? Number(discounts) : null;
+  const net = hasNet ? Number(netReceived) : null;
+
+  const expectedNet = (bruto !== null && disc !== null) ? (bruto - disc) : null;
+  const diffBrutoVsEstimated = bruto !== null ? (bruto - est) : null;
+  const diffNetVsExpectedNet = (net !== null && expectedNet !== null) ? (net - expectedNet) : null;
+  const diffNetVsEstimated = net !== null ? (net - est) : null;
+
+  return {
+    estimatedGross: est,
+    holeriteBruto: bruto,
+    discounts: disc,
+    expectedNet,
+    netReceived: net,
+    diffBrutoVsEstimated,
+    diffNetVsExpectedNet,
+    diffNetVsEstimated
   };
 }
 
@@ -455,7 +614,11 @@ if (typeof module !== 'undefined' && module.exports) {
     isFxRateStale,
     findFxRate,
     convertCurrencyMap,
+    toLocalDateStr,
+    computeAccountBalances,
     computeNetWorthSummary,
+    computeNetWorthEvolution,
+    computePaymentConferenceMetrics,
     toLocalInputValue,
     getPeriodRange,
     buildRateSnapshot

@@ -72,7 +72,7 @@ let confirmCallback = null;
       });
 
       const ACCENT_PALETTES = {
-        indigo:  { primary: '#4f46e5', hover: '#4338ca', from: '#4f46e5', via: '#4338ca', to: '#6d28d9' },
+        indigo:  { primary: '#3B82F6', hover: '#2563EB', from: '#2563EB', via: '#3B82F6', to: '#0891B2' },
         emerald: { primary: '#059669', hover: '#047857', from: '#059669', via: '#047857', to: '#0f766e' },
         rose:    { primary: '#e11d48', hover: '#be123c', from: '#e11d48', via: '#be123c', to: '#9f1239' },
         amber:   { primary: '#d97706', hover: '#b45309', from: '#d97706', via: '#b45309', to: '#c2410c' },
@@ -111,6 +111,27 @@ let confirmCallback = null;
       document.getElementById('global-theme').addEventListener('change', (e) => {
         state.theme = e.target.value;
         applyTheme();
+        if (typeof refreshThemeCharts === 'function') refreshThemeCharts();
+      });
+      document.addEventListener('click', (e) => {
+        const tBtn = e.target.closest('[data-toggle-theme]');
+        if (!tBtn) return;
+        const isDarkNow = document.documentElement.classList.contains('dark-theme');
+        state.theme = isDarkNow ? 'light' : 'dark';
+        const sel = document.getElementById('global-theme');
+        if (sel) sel.value = state.theme;
+        saveState();
+        applyTheme();
+        if (typeof refreshThemeCharts === 'function') refreshThemeCharts();
+        showToast(state.theme === 'dark' ? 'Tema escuro ativado' : 'Tema claro ativado', 'info');
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const openModals = Array.from(document.querySelectorAll('[id^="modal-"]:not(.hidden)'))
+          .filter(m => m.id !== 'modal-pin-lock' && m.id !== 'modal-data-recovery');
+        if (openModals.length > 0) {
+          openModals[openModals.length - 1].classList.add('hidden');
+        }
       });
       document.getElementById('global-liquid-glass').addEventListener('change', (e) => {
         state.liquidGlass = e.target.checked;

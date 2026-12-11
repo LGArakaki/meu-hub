@@ -2,8 +2,43 @@
 
       let finViewDate = new Date();
       let activeFinTab = 'resumo';
+      let finEvoMode = 'monthly';
       let finCategoryChartInstance = null;
       let finInvestmentChartInstance = null;
+      let finEvolutionChartInstance = null;
+
+      function getChartThemeOptions(extra = {}) {
+        const isDark = document.documentElement.classList.contains('dark-theme');
+        const textColor = isDark ? '#CBD5E1' : '#475569';
+        const gridColor = isDark ? 'rgba(53, 70, 92, 0.55)' : 'rgba(216, 224, 234, 0.8)';
+        const tooltipBg = isDark ? '#1E2D42' : '#172033';
+        return {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: textColor, boxWidth: 12, font: { size: 11, weight: '600' } } },
+            tooltip: { backgroundColor: tooltipBg, titleColor: '#F1F5F9', bodyColor: '#F1F5F9', padding: 10, cornerRadius: 8 },
+            ...(extra.plugins || {})
+          },
+          ...(extra.scales ? {
+            scales: Object.fromEntries(Object.entries(extra.scales).map(([k, v]) => [k, {
+              ...v,
+              ticks: { color: textColor, ...(v.ticks || {}) },
+              grid: { color: gridColor, ...(v.grid || {}) }
+            }]))
+          } : {})
+        };
+      }
+
+      function refreshThemeCharts() {
+        if (!document.getElementById('view-finance-hub').classList.contains('hidden')) {
+          if (activeFinTab === 'categorias') renderFinCategories();
+          if (activeFinTab === 'investimentos') renderFinInvestments();
+        }
+        if (typeof renderCompanyChart === 'function' && !document.getElementById('view-company').classList.contains('hidden')) {
+          renderCompanyChart();
+        }
+      }
 
       function openFinanceHub() {
         showMainView('view-finance-hub');
@@ -106,18 +141,43 @@
           ? formatCurrency(invFx.total, baseCurr)
           : formatMultiCurrency(investedByCurr, baseCurr);
 
+        // Saldos temporais consistentes (Atual hoje vs Fechamento mensal vs Previsto)
+        const accBals = computeAccountBalances(fin, baseCurr, finViewDate);
+        const projectedByCurr = { ...accBals.monthEndByCurr };
+        if (srcMode !== 'received') {
+          state.companies.forEach(comp => {
+            const cur = normalizeCurrencyCode(comp.currency || baseCurr);
+            const allRecs = getCompanyRecordsForPeriod(comp.id, finViewDate);
+            const hasAbs = allRecs.some(r => r.dayType === 'absence');
+            const recs = allRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
+            let compEst = 0;
+            recs.forEach(r => { compEst += calculateRecordMetrics(r, comp).gross; });
+            compEst += getMonthlyBonuses(comp, recs.length, hasAbs);
+            const compRec = state.payments.filter(p => p.companyId === comp.id && p.date && p.date.startsWith(ymPrefix)).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+            projectedByCurr[cur] = (projectedByCurr[cur] || 0) + Math.max(0, compEst - compRec);
+          });
+        }
+        (state.expenses || []).forEach(x => {
+          const cur = normalizeCurrencyCode(x.currency || baseCurr);
+          projectedByCurr[cur] = (projectedByCurr[cur] || 0) - (Number(x.amount) || 0);
+        });
+        const balCurEl = document.getElementById('fin-bal-current');
+        const balEndEl = document.getElementById('fin-bal-monthend');
+        const balProjEl = document.getElementById('fin-bal-projected');
+        if (balCurEl) balCurEl.textContent = formatMultiCurrency(accBals.currentByCurr, baseCurr);
+        if (balEndEl) balEndEl.textContent = formatMultiCurrency(accBals.monthEndByCurr, baseCurr);
+        if (balProjEl) balProjEl.textContent = formatMultiCurrency(projectedByCurr, baseCurr);
+
         // Accounts
         document.getElementById('fin-accounts-grid').innerHTML = (fin.accounts || []).map(acc => {
           const accCurr = normalizeCurrencyCode(acc.currency || baseCurr);
-          let accBal = Number(acc.balance) || 0;
-          (fin.transactions || []).forEach(t => {
-            if (t.accountId === acc.id) accBal += t.type === 'income' ? (Number(t.amount) || 0) : -(Number(t.amount) || 0);
-            if (t.type === 'transfer' && t.toAccountId === acc.id) accBal += (t.toAmount !== undefined && t.toAmount !== null ? Number(t.toAmount) : Number(t.amount)) || 0;
-          });
+          const info = accBals.perAccount[acc.id] || { current: Number(acc.balance) || 0, monthEnd: Number(acc.balance) || 0 };
+          const hasDiff = Math.abs(info.monthEnd - info.current) > 0.01;
           return `<div class="bg-white border border-slate-200 rounded-xl p-2.5 flex items-start justify-between gap-1">
             <button type="button" data-edit-account="${esc(acc.id)}" class="text-left min-w-0 flex-1">
               <p class="text-[11px] text-slate-500 truncate">${esc(acc.name)} · <span class="font-bold">${esc(accCurr)}</span></p>
-              <p class="text-xs font-bold text-slate-900 mt-0.5 tabular-nums money-val">${formatCurrency(accBal, accCurr)}</p>
+              <p class="text-xs font-bold text-slate-900 mt-0.5 tabular-nums money-val">${formatCurrency(info.current, accCurr)}</p>
+              ${hasDiff ? `<p class="text-[10px] text-slate-500 tabular-nums money-val">Fech.: ${formatCurrency(info.monthEnd, accCurr)}</p>` : ''}
             </button>
             <button type="button" data-del-account="${esc(acc.id)}" title="Excluir conta" aria-label="Excluir conta" class="p-1 text-slate-400 hover:text-rose-600 rounded-lg shrink-0">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -153,68 +213,150 @@
       }
 
       function renderFinCategories() {
-        const fin = state.finance || { transactions: [] };
-        const mainCurrency = state.companies[0] ? state.companies[0].currency : '¥';
+        const fin = state.finance || { transactions: [], fxRates: [] };
+        const fxRates = Array.isArray(fin.fxRates) ? fin.fxRates : [];
+        const baseCurr = normalizeCurrencyCode(fin.baseCurrency || (state.companies[0] ? state.companies[0].currency : 'JPY'));
         const ymPrefix = `${finViewDate.getFullYear()}-${String(finViewDate.getMonth() + 1).padStart(2, '0')}`;
-        const catTotals = {};
-        (fin.transactions || []).filter(t => t.type === 'expense' && t.date.startsWith(ymPrefix)).forEach(t => {
-          catTotals[t.category] = (catTotals[t.category] || 0) + (Number(t.amount) || 0);
+
+        const catByCurr = {};
+        const varByCurr = {};
+        const fixByCurr = {};
+        const addCatCurr = (cat, cur, val) => {
+          if (!catByCurr[cat]) catByCurr[cat] = {};
+          catByCurr[cat][cur] = (catByCurr[cat][cur] || 0) + val;
+        };
+
+        (fin.transactions || []).filter(t => t.type === 'expense' && t.date && t.date.startsWith(ymPrefix)).forEach(t => {
+          const cur = normalizeCurrencyCode(t.currency || baseCurr);
+          const amt = Number(t.amount) || 0;
+          addCatCurr(t.category || 'Outros', cur, amt);
+          varByCurr[cur] = (varByCurr[cur] || 0) + amt;
         });
         (state.expenses || []).forEach(x => {
-          catTotals[x.category] = (catTotals[x.category] || 0) + (Number(x.amount) || 0);
+          const cur = normalizeCurrencyCode(x.currency || baseCurr);
+          const amt = Number(x.amount) || 0;
+          addCatCurr(x.category || 'Outros', cur, amt);
+          fixByCurr[cur] = (fixByCurr[cur] || 0) + amt;
         });
-        let varTotal = 0;
-        (fin.transactions || []).filter(t => t.type === 'expense' && t.date.startsWith(ymPrefix)).forEach(t => { varTotal += Number(t.amount) || 0; });
-        const fixTotal = (state.expenses || []).reduce((acc, x) => acc + (Number(x.amount) || 0), 0);
+
+        const totalExpByCurr = {};
+        new Set([...Object.keys(varByCurr), ...Object.keys(fixByCurr)]).forEach(c => {
+          totalExpByCurr[c] = (varByCurr[c] || 0) + (fixByCurr[c] || 0);
+        });
+
+        const fixFx = convertCurrencyMap(fixByCurr, baseCurr, fxRates, finViewDate);
+        const varFx = convertCurrencyMap(varByCurr, baseCurr, fxRates, finViewDate);
+        const totFx = convertCurrencyMap(totalExpByCurr, baseCurr, fxRates, finViewDate);
+
+        const fixText = (Object.keys(fixByCurr).length > 1 && fixFx.ok) ? formatCurrency(fixFx.total, baseCurr) : formatMultiCurrency(fixByCurr, baseCurr);
+        const varText = (Object.keys(varByCurr).length > 1 && varFx.ok) ? formatCurrency(varFx.total, baseCurr) : formatMultiCurrency(varByCurr, baseCurr);
+        const totText = (Object.keys(totalExpByCurr).length > 1 && totFx.ok) ? formatCurrency(totFx.total, baseCurr) : formatMultiCurrency(totalExpByCurr, baseCurr);
+
         document.getElementById('fin-expenses-split-cards').innerHTML = `
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><p class="text-[10px] text-slate-500">Fixos</p><p class="text-xs font-bold text-slate-900 mt-0.5 tabular-nums">${formatCurrency(fixTotal, mainCurrency)}</p></div>
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><p class="text-[10px] text-slate-500">Variáveis</p><p class="text-xs font-bold text-rose-600 mt-0.5 tabular-nums">${formatCurrency(varTotal, mainCurrency)}</p></div>
-          <div class="bg-rose-50 border border-rose-200 rounded-xl p-2.5"><p class="text-[10px] text-rose-700">Total Gastos</p><p class="text-xs font-bold text-rose-700 mt-0.5 tabular-nums">${formatCurrency(fixTotal + varTotal, mainCurrency)}</p></div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><p class="text-[10px] text-slate-500">Fixos</p><p class="text-xs font-bold text-slate-900 mt-0.5 tabular-nums money-val truncate">${fixText}</p></div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><p class="text-[10px] text-slate-500">Variáveis</p><p class="text-xs font-bold text-rose-600 mt-0.5 tabular-nums money-val truncate">${varText}</p></div>
+          <div class="bg-rose-50 border border-rose-200 rounded-xl p-2.5"><p class="text-[10px] text-rose-700">Total Gastos</p><p class="text-xs font-bold text-rose-700 mt-0.5 tabular-nums money-val truncate">${totText}</p></div>
         `;
 
-        const labels = Object.keys(catTotals);
-        const values = Object.values(catTotals);
-        const colors = ['#4f46e5', '#f59e0b', '#10b981', '#e11d48', '#8b5cf6', '#64748b'];
+        const noticeEl = document.getElementById('fin-cat-fx-notice');
+        const hasMultiExp = Object.keys(totalExpByCurr).filter(c => Math.abs(totalExpByCurr[c]) > 0.0001).length > 1;
+        if (noticeEl) {
+          if (hasMultiExp && totFx.ok) {
+            const dates = totFx.usedRates.map(u => u.date).filter(Boolean).join(', ');
+            noticeEl.className = 'text-[11px] rounded-xl px-3 py-2 border bg-indigo-50 border-indigo-200 text-indigo-800';
+            noticeEl.textContent = `Valores convertidos para ${baseCurr}${dates ? ` (cotação de ${dates})` : ''}.${totFx.hasStaleRates ? ' ⚠ Há cotação com mais de 30 dias.' : ''}`;
+            noticeEl.classList.remove('hidden');
+          } else if (hasMultiExp && !totFx.ok) {
+            noticeEl.className = 'text-[11px] rounded-xl px-3 py-2 border bg-amber-50 border-amber-200 text-amber-800';
+            noticeEl.textContent = `Moedas separadas: gráfico exibindo apenas ${baseCurr}. Cadastre cotação para ${totFx.missing.join(', ')} para consolidar.`;
+            noticeEl.classList.remove('hidden');
+          } else {
+            noticeEl.classList.add('hidden');
+          }
+        }
 
+        const catEntries = Object.entries(catByCurr);
+        const chartLabels = [];
+        const chartValues = [];
+        catEntries.forEach(([cat, cMap]) => {
+          if (totFx.ok) {
+            const conv = convertCurrencyMap(cMap, baseCurr, fxRates, finViewDate);
+            if (conv.ok && conv.total > 0) {
+              chartLabels.push(cat);
+              chartValues.push(Number(conv.total.toFixed(baseCurr === 'JPY' ? 0 : 2)));
+            }
+          } else if ((cMap[baseCurr] || 0) > 0) {
+            chartLabels.push(`${cat} (${baseCurr})`);
+            chartValues.push(cMap[baseCurr]);
+          }
+        });
+
+        const colors = ['#3B82F6', '#F59E0B', '#16A34A', '#DC2626', '#8B5CF6', '#06B6D4', '#64748B'];
         const ctx = document.getElementById('fin-category-chart').getContext('2d');
         if (finCategoryChartInstance) finCategoryChartInstance.destroy();
         finCategoryChartInstance = new Chart(ctx, {
           type: 'doughnut',
-          data: { labels: labels.length ? labels : ['Sem despesas'], datasets: [{ data: values.length ? values : [1], backgroundColor: labels.length ? colors : ['#e2e8f0'] }] },
-          options: { responsive: true, maintainAspectRatio: false }
+          data: {
+            labels: chartLabels.length ? chartLabels : ['Sem despesas'],
+            datasets: [{ data: chartValues.length ? chartValues : [1], backgroundColor: chartLabels.length ? colors : ['#D8E0EA'] }]
+          },
+          options: getChartThemeOptions()
         });
 
-        const budgets = (fin.budgets) || {};
-        document.getElementById('fin-category-breakdown').innerHTML = labels.map((l, i) => {
-          const spent = values[i];
-          const lim = Number(budgets[l]) || 0;
-          const pct = lim > 0 ? Math.min(100, Math.round((spent / lim) * 100)) : 0;
-          const barCls = lim > 0 ? (spent > lim ? 'bg-rose-500' : (pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500')) : '';
+        const budgets = fin.budgets || {};
+        document.getElementById('fin-category-breakdown').innerHTML = catEntries.map(([cat, cMap]) => {
+          const conv = convertCurrencyMap(cMap, baseCurr, fxRates, finViewDate);
+          const hasMultiCat = Object.keys(cMap).filter(k => cMap[k] > 0).length > 1 || (Object.keys(cMap)[0] && Object.keys(cMap)[0] !== baseCurr);
+          const displayMain = conv.ok ? formatCurrency(conv.total, baseCurr) : formatMultiCurrency(cMap, baseCurr);
+          const origLabel = hasMultiCat && conv.ok ? `Original: ${formatMultiCurrency(cMap, baseCurr)}` : '';
+          const spentForBudget = conv.ok ? conv.total : (cMap[baseCurr] || 0);
+          const lim = Number(budgets[cat]) || 0;
+          const pct = lim > 0 ? Math.min(100, Math.round((spentForBudget / lim) * 100)) : 0;
+          const barCls = lim > 0 ? (spentForBudget > lim ? 'bg-rose-500' : (pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500')) : '';
           return `<div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 space-y-1.5 text-xs">
-            <div class="flex items-center justify-between">
-              <span class="font-semibold text-slate-800">${esc(l)}</span>
-              <span class="font-bold text-slate-900 tabular-nums">${formatCurrency(spent, mainCurrency)}${lim > 0 ? ` <span class="text-slate-400 font-normal">/ ${formatCurrency(lim, mainCurrency)}</span>` : ''}</span>
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <span class="font-semibold text-slate-800">${esc(cat)}</span>
+                ${origLabel ? `<p class="text-[10px] text-slate-500 truncate">${esc(origLabel)} → Convertido (${esc(baseCurr)})</p>` : ''}
+              </div>
+              <span class="font-bold text-slate-900 tabular-nums money-val shrink-0">${displayMain}${lim > 0 ? ` <span class="text-slate-400 font-normal">/ ${formatCurrency(lim, baseCurr)}</span>` : ''}</span>
             </div>
             ${lim > 0 ? `<div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ${barCls} rounded-full" style="width:${pct}%"></div></div>` : ''}
           </div>`;
         }).join('');
 
-        // 6-month history chart
+        // 6-month history chart (sem somar moedas diferentes sem cotação)
         const hCanvas = document.getElementById('fin-history-chart');
         if (hCanvas) {
           const hLabels = [], hInc = [], hExp = [];
+          let anyUnconverted = false;
           for (let offset = 5; offset >= 0; offset--) {
             const dt = new Date(finViewDate.getFullYear(), finViewDate.getMonth() - offset, 1);
             const ymStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
             hLabels.push(dt.toLocaleDateString('pt-BR', { month: 'short' }));
-            let mInc = 0, mExp = fixTotal;
-            state.payments.filter(p => p.date && p.date.startsWith(ymStr)).forEach(p => { mInc += Number(p.amount) || 0; });
-            (fin.transactions || []).filter(t => t.date && t.date.startsWith(ymStr)).forEach(t => {
-              if (t.type === 'income' && !t.linkedPaymentId) mInc += Number(t.amount) || 0;
-              else if (t.type === 'expense') mExp += Number(t.amount) || 0;
+            const mIncByCurr = {};
+            const mExpByCurr = { ...fixByCurr };
+            state.payments.filter(p => p.date && p.date.startsWith(ymStr)).forEach(p => {
+              const comp = state.companies.find(x => x.id === p.companyId);
+              const cur = normalizeCurrencyCode(comp ? comp.currency : baseCurr);
+              mIncByCurr[cur] = (mIncByCurr[cur] || 0) + (Number(p.amount) || 0);
             });
-            hInc.push(Math.round(mInc));
-            hExp.push(Math.round(mExp));
+            (fin.transactions || []).filter(t => t.date && t.date.startsWith(ymStr)).forEach(t => {
+              const cur = normalizeCurrencyCode(t.currency || baseCurr);
+              if (t.type === 'income' && !t.linkedPaymentId) mIncByCurr[cur] = (mIncByCurr[cur] || 0) + (Number(t.amount) || 0);
+              else if (t.type === 'expense') mExpByCurr[cur] = (mExpByCurr[cur] || 0) + (Number(t.amount) || 0);
+            });
+            const incConv = convertCurrencyMap(mIncByCurr, baseCurr, fxRates, dt);
+            const expConv = convertCurrencyMap(mExpByCurr, baseCurr, fxRates, dt);
+            if (!incConv.ok || !expConv.ok) anyUnconverted = true;
+            hInc.push(Math.round(incConv.ok ? incConv.total : (mIncByCurr[baseCurr] || 0)));
+            hExp.push(Math.round(expConv.ok ? expConv.total : (mExpByCurr[baseCurr] || 0)));
+          }
+          const hNotice = document.getElementById('fin-history-fx-notice');
+          if (hNotice) {
+            hNotice.textContent = anyUnconverted
+              ? `Apenas ${baseCurr} (sem cotação para outras moedas)`
+              : `Valores em ${baseCurr}`;
           }
           if (window._finHistoryChart) window._finHistoryChart.destroy();
           window._finHistoryChart = new Chart(hCanvas.getContext('2d'), {
@@ -222,11 +364,11 @@
             data: {
               labels: hLabels,
               datasets: [
-                { label: 'Entradas', data: hInc, backgroundColor: '#10b981', borderRadius: 4 },
-                { label: 'Saídas', data: hExp, backgroundColor: '#f43f5e', borderRadius: 4 }
+                { label: `Entradas (${baseCurr})`, data: hInc, backgroundColor: '#16A34A', borderRadius: 5 },
+                { label: `Saídas (${baseCurr})`, data: hExp, backgroundColor: '#DC2626', borderRadius: 5 }
               ]
             },
-            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+            options: getChartThemeOptions({ scales: { y: { beginAtZero: true }, x: {} } })
           });
         }
       }
@@ -261,15 +403,48 @@
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><p class="text-[10px] text-slate-500">Rend. / ano</p><p class="text-xs font-extrabold text-slate-900 mt-0.5 tabular-nums money-val truncate">+${retYrText}</p></div>
         `;
 
-        const labels = Object.keys(typeMap);
-        const values = Object.values(typeMap);
-        const colors = ['#4f46e5', '#10b981', '#f59e0b', '#e11d48', '#64748b'];
+        const fxRates = Array.isArray(fin.fxRates) ? fin.fxRates : [];
+        const convertedTypeMap = {};
+        let invChartOk = true;
+        const missingInvCurrs = new Set();
+        invs.forEach(inv => {
+          const cur = normalizeCurrencyCode(inv.currency || baseCurr);
+          const amt = Number(inv.amount) || 0;
+          if (cur === baseCurr) {
+            convertedTypeMap[inv.type] = (convertedTypeMap[inv.type] || 0) + amt;
+          } else {
+            const fx = findFxRate(cur, baseCurr, fxRates);
+            if (fx) {
+              convertedTypeMap[inv.type] = (convertedTypeMap[inv.type] || 0) + (amt * fx.rate);
+            } else {
+              invChartOk = false;
+              missingInvCurrs.add(cur);
+            }
+          }
+        });
+        const invNotice = document.getElementById('fin-inv-fx-notice');
+        if (invNotice) {
+          if (!invChartOk) {
+            invNotice.className = 'text-[11px] rounded-xl px-3 py-2 border bg-amber-50 border-amber-200 text-amber-800';
+            invNotice.textContent = `Gráfico exibindo apenas ${baseCurr}. Cadastre cotação para ${[...missingInvCurrs].join(', ')} para consolidar a alocação.`;
+            invNotice.classList.remove('hidden');
+          } else if (Object.keys(invByCurr).some(c => c !== baseCurr)) {
+            invNotice.className = 'text-[11px] rounded-xl px-3 py-2 border bg-indigo-50 border-indigo-200 text-indigo-800';
+            invNotice.textContent = `Alocação convertida para ${baseCurr} com base nas cotações cadastradas.`;
+            invNotice.classList.remove('hidden');
+          } else {
+            invNotice.classList.add('hidden');
+          }
+        }
+        const labels = Object.keys(convertedTypeMap);
+        const values = Object.values(convertedTypeMap);
+        const colors = ['#8B5CF6', '#3B82F6', '#16A34A', '#F59E0B', '#06B6D4', '#64748B'];
         const ctx = document.getElementById('fin-investment-chart').getContext('2d');
         if (finInvestmentChartInstance) finInvestmentChartInstance.destroy();
         finInvestmentChartInstance = new Chart(ctx, {
           type: 'doughnut',
-          data: { labels: labels.length ? labels : ['Sem ativos'], datasets: [{ data: values.length ? values : [1], backgroundColor: labels.length ? colors : ['#e2e8f0'] }] },
-          options: { responsive: true, maintainAspectRatio: false }
+          data: { labels: labels.length ? labels : ['Sem ativos'], datasets: [{ data: values.length ? values : [1], backgroundColor: labels.length ? colors : ['#D8E0EA'] }] },
+          options: getChartThemeOptions()
         });
 
         document.getElementById('fin-investments-list').innerHTML = invs.length === 0
@@ -337,6 +512,7 @@
               </div>
             `).join('');
 
+        if (typeof renderFinEvolution === 'function') renderFinEvolution();
         lucide.createIcons();
       }
 
@@ -379,7 +555,18 @@
           const inv = (state.finance.investments || []).find(x => x.id === depInv.dataset.addInvDeposit);
           if (inv) {
             const cur = normalizeCurrencyCode(inv.currency || 'JPY');
-            inv.amount = (Number(inv.amount) || 0) + (cur === 'JPY' ? 10000 : 100);
+            const delta = cur === 'JPY' ? 10000 : 100;
+            inv.amount = (Number(inv.amount) || 0) + delta;
+            if (!Array.isArray(state.finance.investmentEvents)) state.finance.investmentEvents = [];
+            state.finance.investmentEvents.push({
+              id: `iev_${Date.now()}`,
+              investmentId: inv.id,
+              kind: 'aporte',
+              amount: delta,
+              currency: cur,
+              date: new Date().toISOString().slice(0, 10),
+              note: 'Aporte rápido'
+            });
             saveState(); renderFinInvestments(); renderFinanceHub(); showToast('Aporte registrado!', 'success');
           }
         }
@@ -1015,7 +1202,147 @@
         }
       });
 
+      // ==================== MINHA EVOLUÇÃO PATRIMONIAL ====================
+      function renderFinEvolution() {
+        const fin = state.finance || {};
+        const baseCurr = normalizeCurrencyCode(fin.baseCurrency || (state.companies[0] ? state.companies[0].currency : 'JPY'));
+        const evo = computeNetWorthEvolution(fin, baseCurr, new Date(), finEvoMode);
+
+        document.querySelectorAll('.evo-mode-btn').forEach(btn => {
+          const active = btn.dataset.evoMode === finEvoMode;
+          btn.className = `evo-mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold ${active ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'}`;
+        });
+
+        const deltaSign = evo.absDelta >= 0 ? '+' : '';
+        const pctSign = evo.pctDelta >= 0 ? '+' : '';
+        const aportesTxt = (Object.keys(evo.aportesByCurr).length > 1 && evo.aportesFx.ok)
+          ? formatCurrency(evo.aportesFx.total, baseCurr)
+          : formatMultiCurrency(evo.aportesByCurr, baseCurr);
+        const yieldsTxt = (Object.keys(evo.yieldsByCurr).length > 1 && evo.yieldsFx.ok)
+          ? formatCurrency(evo.yieldsFx.total, baseCurr)
+          : formatMultiCurrency(evo.yieldsByCurr, baseCurr);
+        const fxVarTxt = evo.hasFxVariation
+          ? `${evo.fxVariationBase >= 0 ? '+' : ''}${formatCurrency(evo.fxVariationBase, baseCurr)}`
+          : 'Sem variação';
+
+        const cardsEl = document.getElementById('fin-evo-cards');
+        if (cardsEl) {
+          cardsEl.innerHTML = `
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+              <p class="text-[10px] text-slate-500">Patrimônio atual</p>
+              <p class="text-xs font-extrabold text-slate-900 mt-0.5 tabular-nums money-val truncate">${formatCurrency(evo.currentVal, baseCurr)}</p>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+              <p class="text-[10px] text-slate-500">Evolução (${finEvoMode === 'annual' ? 'anual' : 'mensal'})</p>
+              <p class="text-xs font-extrabold ${evo.absDelta >= 0 ? 'text-emerald-600' : 'text-rose-600'} mt-0.5 tabular-nums money-val truncate">${deltaSign}${formatCurrency(evo.absDelta, baseCurr)} (${pctSign}${evo.pctDelta.toFixed(1)}%)</p>
+            </div>
+            <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-2.5">
+              <p class="text-[10px] text-indigo-700">Aportes realizados</p>
+              <p class="text-xs font-extrabold text-indigo-800 mt-0.5 tabular-nums money-val truncate">${aportesTxt}</p>
+            </div>
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5">
+              <p class="text-[10px] text-emerald-700">Rendimentos</p>
+              <p class="text-xs font-extrabold text-emerald-700 mt-0.5 tabular-nums money-val truncate">${yieldsTxt}</p>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 col-span-2 sm:col-span-2">
+              <p class="text-[10px] text-slate-500">Variação cambial</p>
+              <p class="text-xs font-extrabold text-slate-800 mt-0.5 tabular-nums money-val truncate">${fxVarTxt}</p>
+            </div>
+          `;
+        }
+
+        const canvas = document.getElementById('fin-evolution-chart');
+        if (canvas) {
+          if (finEvolutionChartInstance) finEvolutionChartInstance.destroy();
+          finEvolutionChartInstance = new Chart(canvas.getContext('2d'), {
+            type: 'line',
+            data: {
+              labels: evo.points.map(p => p.label),
+              datasets: [{
+                label: `Patrimônio Líquido (${baseCurr})`,
+                data: evo.points.map(p => Math.round(p.value)),
+                borderColor: '#3B82F6',
+                backgroundColor: 'rgba(59, 130, 246, 0.14)',
+                borderWidth: 2.5,
+                tension: 0.25,
+                fill: true,
+                pointRadius: 4,
+                pointBackgroundColor: '#3B82F6'
+              }]
+            },
+            options: getChartThemeOptions({ scales: { y: { beginAtZero: false }, x: {} } })
+          });
+        }
+      }
+
+      document.querySelectorAll('.evo-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          finEvoMode = btn.dataset.evoMode || 'monthly';
+          renderFinEvolution();
+        });
+      });
+
+      const btnOpenInvEv = document.getElementById('btn-open-inv-event');
+      if (btnOpenInvEv) {
+        btnOpenInvEv.addEventListener('click', () => {
+          const invs = (state.finance && state.finance.investments) || [];
+          if (invs.length === 0) { showToast('Cadastre um investimento primeiro.', 'error'); return; }
+          document.getElementById('inv-ev-asset').innerHTML = invs.map(i => `<option value="${esc(i.id)}">${esc(i.name)} (${esc(normalizeCurrencyCode(i.currency))})</option>`).join('');
+          document.getElementById('inv-ev-amount').value = '';
+          document.getElementById('inv-ev-date').value = new Date().toISOString().slice(0, 10);
+          document.getElementById('inv-ev-note').value = '';
+          document.getElementById('modal-inv-event').classList.remove('hidden');
+        });
+      }
+
+      const formInvEv = document.getElementById('form-inv-event');
+      if (formInvEv) {
+        formInvEv.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const invId = document.getElementById('inv-ev-asset').value;
+          const kind = document.getElementById('inv-ev-kind').value;
+          const amt = Number(document.getElementById('inv-ev-amount').value) || 0;
+          const dt = document.getElementById('inv-ev-date').value;
+          const note = document.getElementById('inv-ev-note').value.trim();
+          const inv = (state.finance.investments || []).find(i => i.id === invId);
+          if (!inv || !(amt > 0)) return;
+          if (!Array.isArray(state.finance.investmentEvents)) state.finance.investmentEvents = [];
+          const cur = normalizeCurrencyCode(inv.currency || state.finance.baseCurrency || 'JPY');
+          state.finance.investmentEvents.push({ id: `iev_${Date.now()}`, investmentId: inv.id, kind, amount: amt, currency: cur, date: dt, note });
+          if (kind === 'resgate') inv.amount = Math.max(0, (Number(inv.amount) || 0) - amt);
+          else inv.amount = (Number(inv.amount) || 0) + amt;
+          saveState();
+          closeModal('modal-inv-event');
+          renderFinInvestments();
+          renderFinanceHub();
+          showToast('Movimentação registrada!', 'success');
+        });
+      }
+
+      const btnSaveSnap = document.getElementById('btn-save-nw-snapshot');
+      if (btnSaveSnap) {
+        btnSaveSnap.addEventListener('click', () => {
+          if (!state.finance) state.finance = getDefaultState().finance;
+          if (!Array.isArray(state.finance.netWorthSnapshots)) state.finance.netWorthSnapshots = [];
+          const now = new Date();
+          const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+          const baseCurr = normalizeCurrencyCode(state.finance.baseCurrency || 'JPY');
+          const nw = computeNetWorthSummary(state.finance, baseCurr, now);
+          const totalBase = nw.netWorthFx.ok ? nw.netWorthFx.total : (nw.netWorthByCurr[baseCurr] || 0);
+          state.finance.netWorthSnapshots = state.finance.netWorthSnapshots.filter(s => s.ym !== ym);
+          state.finance.netWorthSnapshots.push({ ym, totalBase, baseCurrency: baseCurr, savedAt: now.toISOString() });
+          saveState();
+          renderFinEvolution();
+          showToast(`Foto patrimonial de ${ym} salva!`, 'success');
+        });
+      }
+
       // ==================== CALENDÁRIO FINANCEIRO ====================
+      const btnCalPrev = document.getElementById('btn-cal-prev-month');
+      const btnCalNext = document.getElementById('btn-cal-next-month');
+      if (btnCalPrev) btnCalPrev.addEventListener('click', () => { finViewDate = new Date(finViewDate.getFullYear(), finViewDate.getMonth() - 1, 1); renderFinanceHub(); });
+      if (btnCalNext) btnCalNext.addEventListener('click', () => { finViewDate = new Date(finViewDate.getFullYear(), finViewDate.getMonth() + 1, 1); renderFinanceHub(); });
+
       async function renderFinCalendar() {
         const y = finViewDate.getFullYear();
         const m = finViewDate.getMonth();
@@ -1027,14 +1354,17 @@
         const badge = document.getElementById('fin-cal-month-badge');
         if (badge) badge.textContent = finViewDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 
+        const todayStr = toLocalDateStr(new Date());
         const eventsByDay = {};
-        const addEv = (day, kind, label, amountText = '') => {
+        const addEv = (day, kind, label, amountText = '', status = 'normal') => {
           const d = Math.min(daysInMonth, Math.max(1, Number(day) || 1));
+          const evDate = `${ym}-${String(d).padStart(2, '0')}`;
+          const finalStatus = status === 'normal' && evDate < todayStr && (kind === 'fixed' || kind === 'debt' || kind === 'doc') ? 'overdue' : status;
           if (!eventsByDay[d]) eventsByDay[d] = [];
-          eventsByDay[d].push({ kind, label, amountText });
+          eventsByDay[d].push({ kind, label, amountText, status: finalStatus });
         };
 
-        // 1. Recebimentos previstos (Ponto) no fechamento de cada empresa
+        // 1. Salários previstos (Ponto)
         state.companies.forEach(comp => {
           const closeDay = comp.closingDay === 'last' ? daysInMonth : Math.min(daysInMonth, Number(comp.closingDay) || daysInMonth);
           const allRecs = getCompanyRecordsForPeriod(comp.id, finViewDate);
@@ -1043,56 +1373,66 @@
           let est = 0;
           recs.forEach(r => { est += calculateRecordMetrics(r, comp).gross; });
           est += getMonthlyBonuses(comp, recs.length, hasAbs);
-          if (est > 0) addEv(closeDay, 'expected', `Previsto Ponto: ${comp.name}`, formatCurrency(est, comp.currency || baseCurr));
+          if (est > 0) addEv(closeDay, 'expected', `Salário previsto: ${comp.name}`, formatCurrency(est, comp.currency || baseCurr), 'normal');
         });
 
-        // 2. Pagamentos recebidos
+        // 2. Salários recebidos
         state.payments.filter(p => p.date && p.date.startsWith(ym)).forEach(p => {
           const c = state.companies.find(x => x.id === p.companyId);
-          addEv(Number(p.date.slice(8, 10)), 'received', `Recebido: ${c ? c.name : 'Empresa'}`, formatCurrency(p.amount, c ? c.currency : baseCurr));
+          addEv(Number(p.date.slice(8, 10)), 'received', `Salário recebido: ${c ? c.name : 'Empresa'}`, formatCurrency(p.amount, c ? c.currency : baseCurr), 'done');
         });
 
         // 3. Contas fixas e vencimentos
         (state.expenses || []).forEach(x => {
-          addEv(x.dueDay || 1, 'fixed', `Conta fixa: ${x.name}`, formatCurrency(x.amount, x.currency || baseCurr));
+          addEv(x.dueDay || 1, 'fixed', `Conta fixa: ${x.name}`, formatCurrency(x.amount, x.currency || baseCurr), 'normal');
         });
 
-        // 4. Parcelas de dívidas
+        // 4. Parcelas de empréstimos / dívidas
         (fin.debts || []).filter(d => (Number(d.remainingAmount) || 0) > 0).forEach(d => {
           const val = d.installmentAmount > 0 ? d.installmentAmount : d.remainingAmount;
-          addEv(d.dueDay || 1, 'debt', `Dívida: ${d.name}`, formatCurrency(val, d.currency || baseCurr));
+          addEv(d.dueDay || 1, 'debt', `Parcela/Dívida: ${d.name}`, formatCurrency(val, d.currency || baseCurr), 'normal');
         });
 
-        // 5. Lançamentos & parcelamentos do mês
+        // 5. Despesas programadas e receitas extras do mês
         (fin.transactions || []).filter(t => t.date && t.date.startsWith(ym) && t.type !== 'transfer').forEach(t => {
           if (t.linkedPaymentId) return;
-          addEv(Number(t.date.slice(8, 10)), t.type === 'income' ? 'received' : 'expense', t.desc, formatCurrency(t.amount, t.currency || baseCurr));
+          const isFuture = t.date > todayStr;
+          addEv(Number(t.date.slice(8, 10)), t.type === 'income' ? 'received' : 'expense', t.desc, formatCurrency(t.amount, t.currency || baseCurr), isFuture ? 'normal' : 'done');
         });
 
-        // 6. Documentos vencendo no mês
+        // 6. Metas financeiras com prazo no mês
+        (fin.goals || []).filter(g => g.targetDate && g.targetDate.startsWith(ym)).forEach(g => {
+          const gCurr = normalizeCurrencyCode(g.currency || baseCurr);
+          const done = (Number(g.saved) || 0) >= (Number(g.target) || 1);
+          addEv(Number(g.targetDate.slice(8, 10)), 'goal', `Meta: ${g.name}`, formatCurrency(g.target, gCurr), done ? 'done' : 'normal');
+        });
+
+        // 7. Documentos próximos do vencimento no mês
         try {
           const allDocs = await docsTx('readonly', s => s.getAll()) || [];
           allDocs.filter(d => !d.del && d.val && d.val.startsWith(ym)).forEach(d => {
-            addEv(Number(d.val.slice(8, 10)), 'doc', `Doc. vence: ${docNameOf(d)}`, '');
+            addEv(Number(d.val.slice(8, 10)), 'doc', `Doc. vence: ${docNameOf(d)}`, '', 'normal');
           });
         } catch (e) {}
 
-        const headers = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(h => `<div class="font-bold text-slate-400 py-1">${h}</div>`).join('');
+        const headers = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(h => `<div class="font-bold text-slate-500 py-1">${h}</div>`).join('');
         let cells = '';
         for (let i = 0; i < firstDow; i++) cells += '<div></div>';
         for (let d = 1; d <= daysInMonth; d++) {
           const evs = eventsByDay[d] || [];
-          const hasRec = evs.some(x => x.kind === 'received');
-          const hasExp = evs.some(x => x.kind === 'expected');
-          const hasDue = evs.some(x => x.kind === 'fixed' || x.kind === 'debt' || x.kind === 'expense');
+          const hasRec = evs.some(x => x.kind === 'received' || x.kind === 'expected');
+          const hasExp = evs.some(x => x.kind === 'fixed' || x.kind === 'expense');
+          const hasDue = evs.some(x => x.kind === 'debt' || x.status === 'overdue');
+          const hasGoal = evs.some(x => x.kind === 'goal');
           const hasDoc = evs.some(x => x.kind === 'doc');
           const dots = [
-            hasExp ? '<span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>' : '',
-            hasRec ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>' : '',
-            hasDue ? '<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>' : '',
-            hasDoc ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>' : ''
+            hasRec ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>' : '',
+            hasExp ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>' : '',
+            hasDue ? '<span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>' : '',
+            hasGoal ? '<span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>' : '',
+            hasDoc ? '<span class="w-1.5 h-1.5 rounded-full bg-violet-600"></span>' : ''
           ].join('');
-          cells += `<div class="rounded-xl border ${evs.length ? 'border-slate-300 bg-white' : 'border-slate-100 bg-slate-50/60'} p-1 min-h-[40px] flex flex-col items-center justify-between">
+          cells += `<div class="rounded-xl border ${evs.length ? 'border-slate-300 bg-white' : 'border-slate-100 bg-slate-50/60'} p-1 min-h-[42px] flex flex-col items-center justify-between">
             <span class="font-semibold text-slate-700">${d}</span>
             <div class="flex gap-0.5">${dots}</div>
           </div>`;
@@ -1101,22 +1441,42 @@
 
         const daysSorted = Object.keys(eventsByDay).map(Number).sort((a, b) => a - b);
         const badgeCls = {
-          expected: 'bg-indigo-100 text-indigo-700',
-          received: 'bg-emerald-100 text-emerald-700',
-          fixed: 'bg-amber-100 text-amber-800',
-          debt: 'bg-rose-100 text-rose-700',
-          expense: 'bg-rose-50 text-rose-600',
-          doc: 'bg-amber-100 text-amber-800'
+          expected: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+          received: 'bg-emerald-100 text-emerald-900 border border-emerald-300',
+          fixed: 'bg-amber-50 text-amber-800 border border-amber-200',
+          debt: 'bg-rose-50 text-rose-700 border border-rose-200',
+          expense: 'bg-amber-50 text-amber-800 border border-amber-200',
+          goal: 'bg-indigo-50 text-indigo-800 border border-indigo-200',
+          doc: 'bg-violet-50 text-violet-800 border border-violet-200'
+        };
+        const iconMap = {
+          expected: 'clock',
+          received: 'check-circle-2',
+          fixed: 'receipt',
+          debt: 'alert-circle',
+          expense: 'shopping-bag',
+          goal: 'target',
+          doc: 'file-warning'
         };
         document.getElementById('fin-calendar-events').innerHTML = daysSorted.length === 0
-          ? '<p class="text-slate-400 text-center py-3">Nenhum evento financeiro neste mês.</p>'
-          : daysSorted.map(d => eventsByDay[d].map(ev => `
-              <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0">
+          ? '<p class="text-slate-500 text-center py-3">Nenhum evento financeiro neste mês.</p>'
+          : daysSorted.map(d => eventsByDay[d].map(ev => {
+              const isOverdue = ev.status === 'overdue';
+              const isDone = ev.status === 'done';
+              const cls = isOverdue ? 'bg-rose-50 text-rose-700 border border-rose-300' : (badgeCls[ev.kind] || 'bg-slate-100 text-slate-700');
+              const statusTag = isOverdue ? ' · Atrasado' : (isDone ? ' · Concluído' : '');
+              return `
+              <div class="flex items-center justify-between gap-2 py-2 border-b border-slate-100 last:border-0">
                 <div class="flex items-center gap-2 min-w-0">
-                  <span class="px-1.5 py-0.5 rounded font-bold shrink-0 ${badgeCls[ev.kind] || 'bg-slate-100 text-slate-700'}">Dia ${String(d).padStart(2, '0')}</span>
-                  <span class="truncate text-slate-800 font-medium">${esc(ev.label)}</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-bold shrink-0 ${cls}">
+                    <i data-lucide="${isOverdue ? 'alert-triangle' : (iconMap[ev.kind] || 'calendar')}" class="w-3 h-3"></i>
+                    Dia ${String(d).padStart(2, '0')}
+                  </span>
+                  <span class="truncate text-slate-800 font-medium">${esc(ev.label)}<span class="text-[10px] font-bold ${isOverdue ? 'text-rose-600' : 'text-emerald-600'}">${statusTag}</span></span>
                 </div>
                 ${ev.amountText ? `<span class="font-bold tabular-nums money-val shrink-0">${esc(ev.amountText)}</span>` : ''}
               </div>
-            `).join('')).join('');
+            `;
+            }).join('')).join('');
+        lucide.createIcons();
       }

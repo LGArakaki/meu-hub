@@ -2,8 +2,8 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#4f46e5" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#3B82F6" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Meu Hub</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -22,35 +22,43 @@
 
     <!-- ==================== DASHBOARD VIEW (INÍCIO) ==================== -->
     <div id="view-dashboard" class="flex-1 flex flex-col">
-      <header class="px-5 pt-5 pb-4 bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 text-white accent-grad">
+      <header class="hub-header px-5 pt-4 pb-3.5" data-module="inicio">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <button id="btn-dash-open-drawer" type="button" class="p-2 -ml-1.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition text-white shrink-0" aria-label="Abrir menu lateral">
+            <button id="btn-dash-open-drawer" type="button" class="hub-icon-btn p-2.5 -ml-1 rounded-xl active:scale-95 transition shrink-0" aria-label="Abrir menu lateral">
               <i data-lucide="menu" class="w-5 h-5"></i>
             </button>
             <div class="min-w-0">
-              <p id="dash-greeting" class="text-indigo-100 text-xs font-medium uppercase tracking-wider truncate">Boa noite</p>
-              <h1 class="text-xl font-bold tracking-tight truncate">Meu Hub</h1>
+              <p id="dash-greeting" class="hub-greeting text-xs font-medium uppercase tracking-wider truncate">Boa noite</p>
+              <h1 class="text-xl font-bold tracking-tight truncate flex items-center gap-2">
+                <span class="hub-mod-badge"><i data-lucide="layout-dashboard" class="w-4 h-4"></i></span>
+                <span>Meu Hub</span>
+              </h1>
             </div>
           </div>
-          <button id="btn-toggle-privacy" type="button" title="Ocultar / Mostrar valores" aria-label="Modo privacidade" class="p-2.5 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white rounded-xl backdrop-blur-sm shrink-0">
-            <i data-lucide="eye" class="w-5 h-5"></i>
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-toggle-theme title="Alternar tema claro/escuro" aria-label="Alternar tema" class="hub-icon-btn p-2.5 rounded-xl active:scale-95 transition shrink-0">
+              <i data-lucide="sun-moon" class="w-5 h-5"></i>
+            </button>
+            <button id="btn-toggle-privacy" type="button" title="Ocultar / Mostrar valores" aria-label="Modo privacidade" class="hub-icon-btn p-2.5 rounded-xl active:scale-95 transition shrink-0">
+              <i data-lucide="eye" class="w-5 h-5"></i>
+            </button>
+          </div>
         </div>
-        <div class="mt-4 grid grid-cols-4 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm text-[11px]">
-          <button type="button" data-main-nav="view-dashboard" class="py-2 rounded-xl font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1 transition">
+        <nav aria-label="Navegação principal" class="hub-nav-bar mt-3.5 grid grid-cols-4 gap-1 p-1 rounded-2xl text-[11px]">
+          <button type="button" data-main-nav="view-dashboard" class="hub-nav-item is-active py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i><span>Início</span>
           </button>
-          <button type="button" data-main-nav="view-home" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+          <button type="button" data-main-nav="view-home" class="hub-nav-item py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="clock" class="w-3.5 h-3.5"></i><span>Ponto</span>
           </button>
-          <button type="button" data-main-nav="view-finance-hub" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+          <button type="button" data-main-nav="view-finance-hub" class="hub-nav-item py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="wallet" class="w-3.5 h-3.5"></i><span>Finanças</span>
           </button>
-          <button type="button" data-main-nav="view-docs-hub" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+          <button type="button" data-main-nav="view-docs-hub" class="hub-nav-item py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="scan-line" class="w-3.5 h-3.5"></i><span>Docs</span>
           </button>
-        </div>
+        </nav>
       </header>
 
       <main class="flex-1 p-4 sm:p-5 space-y-4 overflow-y-auto bg-slate-50/70">
@@ -79,35 +87,43 @@
     <!-- ==================== HOME VIEW ==================== -->
     <div id="view-home" class="hidden flex-1 flex-col">
       <!-- Header: Hamburger menu on top-left, NO gear icon on top-right -->
-      <header class="px-5 pt-5 pb-5 bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 text-white accent-grad">
+      <header class="hub-header px-5 pt-4 pb-3.5" data-module="ponto">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <button id="btn-open-drawer" type="button" class="p-2 -ml-1.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition text-white shrink-0" aria-label="Abrir menu lateral">
+            <button id="btn-open-drawer" type="button" class="hub-icon-btn p-2.5 -ml-1 rounded-xl active:scale-95 transition shrink-0" aria-label="Abrir menu lateral">
               <i data-lucide="menu" class="w-5 h-5"></i>
             </button>
             <div class="min-w-0">
-              <p id="home-greeting" class="text-indigo-100 text-xs font-medium uppercase tracking-wider truncate">Boa noite</p>
-              <h1 class="text-xl font-bold tracking-tight truncate">Minhas Empresas</h1>
+              <p id="home-greeting" class="hub-greeting text-xs font-medium uppercase tracking-wider truncate">Boa noite</p>
+              <h1 class="text-xl font-bold tracking-tight truncate flex items-center gap-2">
+                <span class="hub-mod-badge"><i data-lucide="clock" class="w-4 h-4"></i></span>
+                <span>Meu Ponto</span>
+              </h1>
             </div>
           </div>
-          <button id="btn-add-company-top" type="button" title="Nova empresa" aria-label="Nova empresa" class="p-2.5 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white rounded-xl backdrop-blur-sm shrink-0">
-            <i data-lucide="plus" class="w-5 h-5"></i>
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-open-conference="home" title="Conferência de Pagamento" aria-label="Conferência de Pagamento" class="hub-icon-btn p-2.5 rounded-xl active:scale-95 transition shrink-0">
+              <i data-lucide="file-check-2" class="w-5 h-5"></i>
+            </button>
+            <button id="btn-add-company-top" type="button" title="Nova empresa" aria-label="Nova empresa" class="btn-primary !p-2.5 !min-h-[42px] rounded-xl shrink-0" style="background-color:#0891B2 !important">
+              <i data-lucide="plus" class="w-5 h-5"></i>
+            </button>
+          </div>
         </div>
-        <div class="mt-4 grid grid-cols-4 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm text-[11px]">
-          <button type="button" data-main-nav="view-dashboard" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+        <nav aria-label="Navegação principal" class="hub-nav-bar mt-3.5 grid grid-cols-4 gap-1 p-1 rounded-2xl text-[11px]">
+          <button type="button" data-main-nav="view-dashboard" class="hub-nav-item py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i><span>Início</span>
           </button>
-          <button type="button" id="btn-nav-ponto" data-main-nav="view-home" class="py-2 rounded-xl font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1 transition">
+          <button type="button" id="btn-nav-ponto" data-main-nav="view-home" class="hub-nav-item is-active py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="clock" class="w-3.5 h-3.5"></i><span>Ponto</span>
           </button>
-          <button type="button" id="btn-nav-financas" data-main-nav="view-finance-hub" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+          <button type="button" id="btn-nav-financas" data-main-nav="view-finance-hub" class="hub-nav-item py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="wallet" class="w-3.5 h-3.5"></i><span>Finanças</span>
           </button>
-          <button type="button" id="btn-nav-docs" data-main-nav="view-docs-hub" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+          <button type="button" id="btn-nav-docs" data-main-nav="view-docs-hub" class="hub-nav-item py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="scan-line" class="w-3.5 h-3.5"></i><span>Docs</span>
           </button>
-        </div>
+        </nav>
       </header>
 
       <!-- Company Cards List -->
@@ -380,6 +396,20 @@
         <div id="payments-reconciliation" class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2 text-xs"></div>
         <div id="payments-list" class="space-y-2.5"></div>
 
+        <!-- Conferência de Pagamento (Holerite vs Estimativa) -->
+        <div class="pt-3 border-t border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h4 class="font-bold text-slate-900 text-sm">Conferência de Pagamento</h4>
+              <p class="text-[11px] text-slate-500">Compare estimativa, bruto do holerite, descontos e líquido</p>
+            </div>
+            <button type="button" id="btn-open-company-conference" class="btn-primary !min-h-[36px] !text-xs shrink-0">
+              <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i><span>Conferir</span>
+            </button>
+          </div>
+          <div id="payment-conferences-list" class="space-y-2"></div>
+        </div>
+
         <!-- Attached Payslips (Holerites via IndexedDB) -->
         <div class="pt-3 border-t border-slate-200 space-y-3">
           <div class="flex items-center justify-between">
@@ -477,40 +507,46 @@
 
     <!-- ==================== FINANCE HUB VIEW ==================== -->
     <div id="view-finance-hub" class="hidden flex-1 flex-col relative">
-      <header class="px-5 pt-5 pb-4 bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 text-white accent-grad">
+      <header class="hub-header px-5 pt-4 pb-3.5" data-module="financas">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <button id="btn-fin-open-drawer" type="button" class="p-2 -ml-1.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition text-white shrink-0" aria-label="Abrir menu lateral">
+            <button id="btn-fin-open-drawer" type="button" class="hub-icon-btn p-2.5 -ml-1 rounded-xl active:scale-95 transition shrink-0" aria-label="Abrir menu lateral">
               <i data-lucide="menu" class="w-5 h-5"></i>
             </button>
             <div class="min-w-0">
-              <p id="fin-greeting" class="text-indigo-100 text-xs font-medium uppercase tracking-wider">Boa noite</p>
-              <h1 class="text-xl font-bold tracking-tight truncate">Minhas Finanças</h1>
+              <p id="fin-greeting" class="hub-greeting text-xs font-medium uppercase tracking-wider">Boa noite</p>
+              <h1 class="text-xl font-bold tracking-tight truncate flex items-center gap-2">
+                <span class="hub-mod-badge"><i data-lucide="wallet" class="w-4 h-4"></i></span>
+                <span>Minhas Finanças</span>
+              </h1>
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button id="btn-open-fx-rates" type="button" title="Moedas e Cotações" aria-label="Moedas e Cotações" class="p-2.5 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white rounded-xl backdrop-blur-sm shrink-0">
+            <button type="button" data-open-conference="financas" title="Conferência de Pagamento" aria-label="Conferência de Pagamento" class="hub-icon-btn p-2.5 rounded-xl active:scale-95 transition shrink-0">
+              <i data-lucide="file-check-2" class="w-5 h-5"></i>
+            </button>
+            <button id="btn-open-fx-rates" type="button" title="Moedas e Cotações" aria-label="Moedas e Cotações" class="hub-icon-btn p-2.5 rounded-xl active:scale-95 transition shrink-0">
               <i data-lucide="coins" class="w-5 h-5"></i>
             </button>
-            <button id="btn-add-transaction-top" type="button" title="Novo lançamento" aria-label="Novo lançamento" class="p-2.5 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white rounded-xl backdrop-blur-sm shrink-0">
-            <i data-lucide="plus" class="w-5 h-5"></i>
-          </button>
+            <button id="btn-add-transaction-top" type="button" title="Novo lançamento" aria-label="Novo lançamento" class="btn-success !p-2.5 !min-h-[42px] rounded-xl shrink-0">
+              <i data-lucide="plus" class="w-5 h-5"></i>
+            </button>
           </div>
         </div>
-        <div class="mt-4 grid grid-cols-4 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm text-[11px]">
-          <button type="button" data-main-nav="view-dashboard" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+        <nav aria-label="Navegação principal" class="hub-nav-bar mt-3.5 grid grid-cols-4 gap-1 p-1 rounded-2xl text-[11px]">
+          <button type="button" data-main-nav="view-dashboard" class="hub-nav-item py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i><span>Início</span>
           </button>
-          <button type="button" id="btn-fin-nav-ponto" data-main-nav="view-home" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+          <button type="button" id="btn-fin-nav-ponto" data-main-nav="view-home" class="hub-nav-item py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="clock" class="w-3.5 h-3.5"></i><span>Ponto</span>
           </button>
-          <button type="button" id="btn-fin-nav-financas" data-main-nav="view-finance-hub" class="py-2 rounded-xl font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1 transition">
+          <button type="button" id="btn-fin-nav-financas" data-main-nav="view-finance-hub" class="hub-nav-item is-active py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="wallet" class="w-3.5 h-3.5"></i><span>Finanças</span>
           </button>
-          <button type="button" id="btn-fin-nav-docs" data-main-nav="view-docs-hub" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+          <button type="button" id="btn-fin-nav-docs" data-main-nav="view-docs-hub" class="hub-nav-item py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="scan-line" class="w-3.5 h-3.5"></i><span>Docs</span>
           </button>
-        </div>
+        </nav>
       </header>
 
       <!-- Finance Sub-tabs -->
@@ -569,6 +605,22 @@
           </div>
         </div>
 
+        <!-- Saldos Temporais (Atual vs Fechamento vs Previsto) -->
+        <div id="fin-balance-temporal-strip" class="grid grid-cols-3 gap-2">
+          <div class="bg-white border border-slate-200 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-slate-500">Saldo atual (hoje)</p>
+            <p id="fin-bal-current" class="money-val text-xs font-extrabold text-slate-900 mt-0.5 tabular-nums truncate">¥0</p>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-slate-500">Fechamento mês</p>
+            <p id="fin-bal-monthend" class="money-val text-xs font-extrabold text-slate-900 mt-0.5 tabular-nums truncate">¥0</p>
+          </div>
+          <div class="bg-cyan-50 border border-cyan-200 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-cyan-800">Saldo previsto</p>
+            <p id="fin-bal-projected" class="money-val text-xs font-extrabold text-cyan-800 mt-0.5 tabular-nums truncate">¥0</p>
+          </div>
+        </div>
+
         <!-- Gastos & Investimentos Quick Strip -->
         <div class="grid grid-cols-2 gap-2.5">
           <div class="bg-white border border-slate-200 rounded-2xl p-3">
@@ -613,6 +665,7 @@
           </button>
         </div>
         <div id="fin-expenses-split-cards" class="grid grid-cols-3 gap-2"></div>
+        <div id="fin-cat-fx-notice" class="hidden text-[11px] rounded-xl px-3 py-2 border"></div>
         <div class="bg-white border border-slate-200 rounded-2xl p-4">
           <div class="relative h-64 w-full">
             <canvas id="fin-category-chart"></canvas>
@@ -620,7 +673,10 @@
         </div>
         <div id="fin-category-breakdown" class="space-y-2"></div>
         <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Evolução (Últimos 6 meses)</h4>
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Evolução (Últimos 6 meses)</h4>
+            <span id="fin-history-fx-notice" class="text-[10px] font-semibold text-slate-500"></span>
+          </div>
           <div class="relative h-52 w-full">
             <canvas id="fin-history-chart"></canvas>
           </div>
@@ -639,12 +695,35 @@
           </button>
         </div>
         <div id="fin-inv-summary-cards" class="grid grid-cols-3 gap-2"></div>
+        <div id="fin-inv-fx-notice" class="hidden text-[11px] rounded-xl px-3 py-2 border"></div>
         <div class="bg-white border border-slate-200 rounded-2xl p-4">
           <div class="relative h-56 w-full">
             <canvas id="fin-investment-chart"></canvas>
           </div>
         </div>
         <div id="fin-investments-list" class="space-y-2.5"></div>
+
+        <!-- MINHA EVOLUÇÃO (Patrimônio Líquido, Aportes, Rendimentos e Variação Cambial) -->
+        <div id="fin-evolution-section" class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">MINHA EVOLUÇÃO</h4>
+              <p class="text-[11px] text-slate-500">Patrimônio líquido, aportes, rendimentos e câmbio</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-evo-mode="monthly" class="evo-mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-blue-600 text-white">Mensal</button>
+              <button type="button" data-evo-mode="annual" class="evo-mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700">Anual</button>
+            </div>
+          </div>
+          <div id="fin-evo-cards" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+          <div class="relative h-52 w-full">
+            <canvas id="fin-evolution-chart"></canvas>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" id="btn-open-inv-event" class="btn-secondary !min-h-[36px] !text-xs flex-1">+ Aporte / Rendimento</button>
+            <button type="button" id="btn-save-nw-snapshot" class="btn-primary !min-h-[36px] !text-xs flex-1">Salvar Foto do Mês</button>
+          </div>
+        </div>
 
         <!-- Patrimônio Líquido, Outros Ativos e Dívidas -->
         <div class="bg-indigo-50/80 border border-indigo-200 rounded-2xl p-4 space-y-2">
@@ -703,12 +782,27 @@
 
       <!-- Fin Tab 5: Calendário Financeiro -->
       <section id="fin-tab-calendario" class="hidden flex-1 p-4 sm:p-5 space-y-4 overflow-y-auto pb-24">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <div>
             <h3 class="font-bold text-slate-900">Calendário Financeiro</h3>
-            <p class="text-xs text-slate-500">Recebimentos, vencimentos, dívidas e documentos</p>
+            <p class="text-xs text-slate-500">Salários, contas, dívidas, metas e documentos</p>
           </div>
-          <span id="fin-cal-month-badge" class="text-xs font-bold text-indigo-600 capitalize">--</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="btn-cal-prev-month" aria-label="Mês anterior" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <span id="fin-cal-month-badge" class="text-xs font-bold text-slate-800 capitalize min-w-[110px] text-center">--</span>
+            <button type="button" id="btn-cal-next-month" aria-label="Próximo mês" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2 text-[10px] font-semibold">
+          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200"><i data-lucide="arrow-down-circle" class="w-3 h-3"></i> Recebimentos</span>
+          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200"><i data-lucide="receipt" class="w-3 h-3"></i> Despesas</span>
+          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200"><i data-lucide="alert-circle" class="w-3 h-3"></i> Vencimentos/Atrasos</span>
+          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200"><i data-lucide="target" class="w-3 h-3"></i> Metas</span>
+          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-50 text-violet-800 border border-violet-200"><i data-lucide="file-warning" class="w-3 h-3"></i> Documentos</span>
         </div>
         <div id="fin-calendar-grid" class="grid grid-cols-7 gap-1 text-center text-[11px]"></div>
         <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
@@ -720,35 +814,38 @@
 
     <!-- ==================== DOCUMENTS / SCANNER HUB VIEW ==================== -->
     <div id="view-docs-hub" class="hidden flex-1 flex-col relative">
-      <header class="px-5 pt-5 pb-4 bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 text-white accent-grad">
+      <header class="hub-header px-5 pt-4 pb-3.5" data-module="docs">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <button id="btn-docs-open-drawer" type="button" class="p-2 -ml-1.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition text-white shrink-0" aria-label="Abrir menu lateral">
+            <button id="btn-docs-open-drawer" type="button" class="hub-icon-btn p-2.5 -ml-1 rounded-xl active:scale-95 transition shrink-0" aria-label="Abrir menu lateral">
               <i data-lucide="menu" class="w-5 h-5"></i>
             </button>
             <div class="min-w-0">
-              <p id="docs-greeting" class="text-indigo-100 text-xs font-medium uppercase tracking-wider">Boa noite</p>
-              <h1 class="text-xl font-bold tracking-tight truncate">Meus Documentos</h1>
+              <p id="docs-greeting" class="hub-greeting text-xs font-medium uppercase tracking-wider">Boa noite</p>
+              <h1 class="text-xl font-bold tracking-tight truncate flex items-center gap-2">
+                <span class="hub-mod-badge"><i data-lucide="scan-line" class="w-4 h-4"></i></span>
+                <span>Meus Documentos</span>
+              </h1>
             </div>
           </div>
-          <button id="btn-scan-menu-top" type="button" title="Digitalizar documento" aria-label="Digitalizar documento" class="p-2.5 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white rounded-xl backdrop-blur-sm shrink-0">
+          <button id="btn-scan-menu-top" type="button" title="Digitalizar documento" aria-label="Digitalizar documento" class="btn-primary !p-2.5 !min-h-[42px] rounded-xl shrink-0" style="background-color:#8B5CF6 !important">
             <i data-lucide="camera" class="w-5 h-5"></i>
           </button>
         </div>
-        <div class="mt-4 grid grid-cols-4 gap-1 bg-white/15 p-1 rounded-2xl backdrop-blur-sm text-[11px]">
-          <button type="button" data-main-nav="view-dashboard" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+        <nav aria-label="Navegação principal" class="hub-nav-bar mt-3.5 grid grid-cols-4 gap-1 p-1 rounded-2xl text-[11px]">
+          <button type="button" data-main-nav="view-dashboard" class="hub-nav-item py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i><span>Início</span>
           </button>
-          <button type="button" id="btn-docs-nav-ponto" data-main-nav="view-home" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+          <button type="button" id="btn-docs-nav-ponto" data-main-nav="view-home" class="hub-nav-item py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="clock" class="w-3.5 h-3.5"></i><span>Ponto</span>
           </button>
-          <button type="button" id="btn-docs-nav-financas" data-main-nav="view-finance-hub" class="py-2 rounded-xl font-bold text-white/90 hover:bg-white/10 flex items-center justify-center gap-1 transition">
+          <button type="button" id="btn-docs-nav-financas" data-main-nav="view-finance-hub" class="hub-nav-item py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="wallet" class="w-3.5 h-3.5"></i><span>Finanças</span>
           </button>
-          <button type="button" id="btn-docs-nav-docs" data-main-nav="view-docs-hub" class="py-2 rounded-xl font-bold bg-white text-indigo-700 shadow-xs flex items-center justify-center gap-1 transition">
+          <button type="button" id="btn-docs-nav-docs" data-main-nav="view-docs-hub" class="hub-nav-item is-active py-2 rounded-xl font-bold flex items-center justify-center gap-1 transition">
             <i data-lucide="scan-line" class="w-3.5 h-3.5"></i><span>Docs</span>
           </button>
-        </div>
+        </nav>
       </header>
 
       <main class="flex-1 p-4 sm:p-5 space-y-3.5 overflow-y-auto bg-slate-50/70 pb-24">
@@ -2145,6 +2242,116 @@
         </form>
         <div id="fx-rates-list" class="space-y-1.5 pt-2 border-t border-slate-200"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal: Conferência de Pagamento -->
+  <div id="modal-payment-conference" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Conferência de Pagamento</h3>
+        <button type="button" data-close-modal="modal-payment-conference" aria-label="Fechar" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-payment-conference" class="space-y-3 text-xs">
+        <input type="hidden" id="conf-id" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Empresa *</label>
+            <select id="conf-company" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white"></select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Período (Mês/Ano) *</label>
+            <input type="month" id="conf-period" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between">
+          <span class="font-semibold text-slate-600">Salário estimado (Meu Ponto):</span>
+          <span id="conf-estimated-val" class="font-extrabold text-slate-900 text-sm tabular-nums money-val">¥0</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Bruto holerite</label>
+            <input type="number" id="conf-bruto" min="0" step="any" placeholder="0" class="w-full px-2.5 py-2.5 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Descontos</label>
+            <input type="number" id="conf-discounts" min="0" step="any" placeholder="0" class="w-full px-2.5 py-2.5 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Líquido recebido *</label>
+            <input type="number" id="conf-net" required min="0" step="any" placeholder="0" class="w-full px-2.5 py-2.5 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div id="conf-live-diff" class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 space-y-1 text-[11px]"></div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Situação</label>
+            <select id="conf-status" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white">
+              <option value="conferido">Conferido</option>
+              <option value="divergente">Divergente</option>
+              <option value="pendente">Pendente</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Anexar holerite</label>
+            <input type="file" id="conf-payslip-file" accept="image/*,application/pdf" class="w-full text-[11px] py-1.5" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Observações / Diferenças registradas</label>
+          <input type="text" id="conf-notes" placeholder="Ex.: Desconto de seguro ou ajuste de hora extra" class="w-full px-3 py-2.5 rounded-xl border border-slate-200" />
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-700">
+          <input type="checkbox" id="conf-register-payment" class="rounded" />
+          <span>Registrar líquido como pagamento recebido (sem duplicar)</span>
+        </label>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" data-close-modal="modal-payment-conference" class="btn-secondary">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Conferência</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Aporte / Rendimento em Investimento -->
+  <div id="modal-inv-event" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Movimentação de Investimento</h3>
+        <button type="button" data-close-modal="modal-inv-event" aria-label="Fechar" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-inv-event" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Investimento *</label>
+          <select id="inv-ev-asset" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tipo *</label>
+            <select id="inv-ev-kind" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white">
+              <option value="aporte">Aporte (+)</option>
+              <option value="rendimento">Rendimento (+)</option>
+              <option value="resgate">Resgate (-)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Valor *</label>
+            <input type="number" id="inv-ev-amount" required min="0.01" step="any" class="w-full px-3 py-2.5 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Data *</label>
+          <input type="date" id="inv-ev-date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Observação</label>
+          <input type="text" id="inv-ev-note" placeholder="Opcional" class="w-full px-3 py-2.5 rounded-xl border border-slate-200" />
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" data-close-modal="modal-inv-event" class="btn-secondary">Cancelar</button>
+          <button type="submit" class="btn-primary">Registrar</button>
+        </div>
+      </form>
     </div>
   </div>
 
