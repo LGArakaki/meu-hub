@@ -34,6 +34,7 @@ function askEncryptedBackupPass(isCreate, onRun) {
     if (isCreate && p1 !== p2) { document.getElementById('enc-pass-msg').textContent = 'As senhas não conferem.'; return; }
     document.getElementById('btn-enc-pass-ok').disabled = true;
     document.getElementById('enc-pass-msg').textContent = 'Processando...';
+    window.isCriticalOpRunning = true;
     try {
       await onRun(p1);
       closeModal('modal-enc-pass');
@@ -42,6 +43,8 @@ function askEncryptedBackupPass(isCreate, onRun) {
       document.getElementById('enc-pass-msg').textContent = isCreate
         ? (err && err.message ? err.message : 'Erro ao gerar backup.')
         : (err && err.message ? err.message : 'Senha incorreta ou arquivo inválido/corrompido.');
+    } finally {
+      window.isCriticalOpRunning = false;
     }
   };
   document.getElementById('modal-enc-pass').classList.remove('hidden');

@@ -415,8 +415,13 @@ function initServiceWorker() {
 
   const btnNow = document.getElementById('btn-sw-update-now');
   const btnLater = document.getElementById('btn-sw-update-later');
+  window.isCriticalOpRunning = false;
   if (btnNow) {
     btnNow.addEventListener('click', () => {
+      if (window.isCriticalOpRunning) {
+        showToast('Aguarde a conclusão da operação atual antes de atualizar.', 'info');
+        return;
+      }
       if (pendingSwWorker) pendingSwWorker.postMessage({ type: 'SKIP_WAITING' });
       const banner = document.getElementById('sw-update-banner');
       if (banner) banner.classList.add('hidden');
