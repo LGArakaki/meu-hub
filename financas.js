@@ -1364,16 +1364,31 @@
           eventsByDay[d].push({ kind, label, amountText, status: finalStatus });
         };
 
-        // 1. Salários previstos (Ponto)
+        // 1. Salários previstos (Ponto — usa data de pagamento configurada com ajuste de fim de semana, ou fechamento)
         state.companies.forEach(comp => {
-          const closeDay = comp.closingDay === 'last' ? daysInMonth : Math.min(daysInMonth, Number(comp.closingDay) || daysInMonth);
-          const allRecs = getCompanyRecordsForPeriod(comp.id, finViewDate);
-          const hasAbs = allRecs.some(r => r.dayType === 'absence');
-          const recs = allRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
-          let est = 0;
-          recs.forEach(r => { est += calculateRecordMetrics(r, comp).gross; });
-          est += getMonthlyBonuses(comp, recs.length, hasAbs);
-          if (est > 0) addEv(closeDay, 'expected', `Salário previsto: ${comp.name}`, formatCurrency(est, comp.currency || baseCurr), 'normal');
+          if (comp.paymentDay && typeof getCompanyPaymentDate === 'function') {
+            const offset = comp.paymentMonthOffset !== undefined && comp.paymentMonthOffset !== '' ? Number(comp.paymentMonthOffset) : 1;
+            const periodRef = new Date(y, m - offset, 15);
+            const payDt = getCompanyPaymentDate(comp, periodRef);
+            if (payDt && payDt.getFullYear() === y && payDt.getMonth() === m) {
+              const allRecs = getCompanyRecordsForPeriod(comp.id, periodRef);
+              const hasAbs = allRecs.some(r => r.dayType === 'absence');
+              const recs = allRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
+              let est = 0;
+              recs.forEach(r => { est += calculateRecordMetrics(r, comp).gross; });
+              est += getMonthlyBonuses(comp, recs.length, hasAbs);
+              if (est > 0) addEv(payDt.getDate(), 'expected', `Pagamento previsto: ${comp.name}`, formatCurrency(est, comp.currency || baseCurr), 'normal');
+            }
+          } else {
+            const closeDay = comp.closingDay === 'last' ? daysInMonth : Math.min(daysInMonth, Number(comp.closingDay) || daysInMonth);
+            const allRecs = getCompanyRecordsForPeriod(comp.id, finViewDate);
+            const hasAbs = allRecs.some(r => r.dayType === 'absence');
+            const recs = allRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
+            let est = 0;
+            recs.forEach(r => { est += calculateRecordMetrics(r, comp).gross; });
+            est += getMonthlyBonuses(comp, recs.length, hasAbs);
+            if (est > 0) addEv(closeDay, 'expected', `Salário previsto: ${comp.name}`, formatCurrency(est, comp.currency || baseCurr), 'normal');
+          }
         });
 
         // 2. Salários recebidos

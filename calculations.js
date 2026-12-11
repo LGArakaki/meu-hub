@@ -110,6 +110,9 @@ function calculateRecordMetrics(rec, baseComp) {
   const normNightScale = useExactNightBreak && rawNormalNightMin > 0 ? Math.max(0, (rawNormalNightMin - normalNightBreak) / rawNormalNightMin) : normScale;
   const normDayScale = useExactNightBreak && rawNormalDayMin > 0 ? Math.max(0, (rawNormalDayMin - normalDayBreak) / rawNormalDayMin) : normScale;
 
+  const weekendRule = comp.weekendRule || 'minute';
+  const entryDow = start.getDay();
+
   let satMinRaw = 0;
   let sunMinRaw = 0;
   let otExtraPay = 0;
@@ -127,8 +130,8 @@ function calculateRecordMetrics(rec, baseComp) {
       : (useExactNightBreak ? (isNight ? normNightScale : normDayScale) : normScale);
     if (weightMin <= 0) continue;
 
-    // Real calendar day of each worked minute
-    const dow = cur.getDay();
+    // Weekend rule: 'entry' uses shift start day; 'minute' uses real calendar day of each minute
+    const dow = weekendRule === 'entry' ? entryDow : cur.getDay();
     if (dow === 6) satMinRaw += weightMin;
     else if (dow === 0) sunMinRaw += weightMin;
     const dayPct = dow === 0 ? sunPct : dow === 6 ? satPct : 0;
@@ -565,6 +568,29 @@ function getPeriodRange(refDate, closingDay) {
   return { start, end };
 }
 
+function getCompanyPaymentDate(comp, periodRefDate) {
+  if (!comp || !comp.paymentDay) return null;
+  const ref = periodRefDate instanceof Date ? periodRefDate : new Date(periodRefDate || Date.now());
+  const offset = comp.paymentMonthOffset !== undefined && comp.paymentMonthOffset !== '' ? Number(comp.paymentMonthOffset) : 1;
+  const targetMonthStart = new Date(ref.getFullYear(), ref.getMonth() + offset, 1, 12, 0, 0);
+  const y = targetMonthStart.getFullYear();
+  const m = targetMonthStart.getMonth();
+  const lastDay = new Date(y, m + 1, 0).getDate();
+  const day = comp.paymentDay === 'last' ? lastDay : Math.min(lastDay, Math.max(1, Number(comp.paymentDay) || 1));
+  const dt = new Date(y, m, day, 12, 0, 0);
+
+  const rule = comp.paymentWeekendRule || 'prev_friday';
+  const dow = dt.getDay();
+  if (rule === 'prev_friday') {
+    if (dow === 6) dt.setDate(dt.getDate() - 1);
+    else if (dow === 0) dt.setDate(dt.getDate() - 2);
+  } else if (rule === 'next_monday') {
+    if (dow === 6) dt.setDate(dt.getDate() + 2);
+    else if (dow === 0) dt.setDate(dt.getDate() + 1);
+  }
+  return dt;
+}
+
 function getCompanyRecordsForPeriod(companyId, refDate) {
   const comp = state.companies.find(c => c.id === companyId);
   if (!comp) return [];
@@ -593,6 +619,7 @@ function buildRateSnapshot(comp) {
     nightStart: comp.nightStart || '22:00',
     nightEnd: comp.nightEnd || '05:00',
     stackRule: comp.stackRule || 'highest',
+    weekendRule: comp.weekendRule || 'minute',
     breakNightInsideMin: (comp.breakNightInsideMin !== undefined && comp.breakNightInsideMin !== null && comp.breakNightInsideMin !== '') ? Number(comp.breakNightInsideMin) : null
   };
 }
@@ -621,6 +648,7 @@ if (typeof module !== 'undefined' && module.exports) {
     computePaymentConferenceMetrics,
     toLocalInputValue,
     getPeriodRange,
+    getCompanyPaymentDate,
     buildRateSnapshot
   };
 }

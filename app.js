@@ -28,6 +28,12 @@ let confirmCallback = null;
             el.classList.remove('flex');
           }
         });
+        document.querySelectorAll('.hub-nav-item[data-main-nav]').forEach(btn => {
+          const active = btn.dataset.mainNav === targetId;
+          btn.classList.toggle('is-active', active);
+          if (active) btn.setAttribute('aria-current', 'page');
+          else btn.removeAttribute('aria-current');
+        });
         window.scrollTo(0, 0);
       }
 

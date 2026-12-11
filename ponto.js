@@ -763,6 +763,9 @@
         document.getElementById('comp-currency').value = comp ? comp.currency : '¥';
         document.getElementById('comp-hourly-rate').value = comp ? comp.hourlyRate : 1200;
         document.getElementById('comp-closing-day').value = comp ? comp.closingDay : 'last';
+        document.getElementById('comp-payment-day').value = comp && comp.paymentDay ? comp.paymentDay : '';
+        document.getElementById('comp-payment-month-offset').value = comp && comp.paymentMonthOffset !== undefined ? String(comp.paymentMonthOffset) : '1';
+        document.getElementById('comp-payment-weekend-rule').value = comp && comp.paymentWeekendRule ? comp.paymentWeekendRule : 'prev_friday';
         document.getElementById('comp-goal-hours').value = comp ? comp.goalHours : 160;
         document.getElementById('comp-ot-pct').value = comp ? comp.overtimePct : 25;
         document.getElementById('comp-normal-hours').value = comp ? (comp.normalHours !== undefined ? comp.normalHours : Math.floor(comp.overtimeAfter || 8)) : 7;
@@ -779,6 +782,7 @@
         document.getElementById('comp-night-start').value = comp ? comp.nightStart : '22:00';
         document.getElementById('comp-night-end').value = comp ? comp.nightEnd : '05:00';
         document.getElementById('comp-stack-rule').value = comp ? (comp.stackRule || 'highest') : 'highest';
+        document.getElementById('comp-weekend-rule').value = comp ? (comp.weekendRule || 'minute') : 'entry';
         document.getElementById('comp-break-day').value = comp ? (comp.breakDayMin !== undefined ? comp.breakDayMin : 70) : 70;
         document.getElementById('comp-break-day-extra').value = comp ? (comp.breakDayExtraMin !== undefined ? comp.breakDayExtraMin : 30) : 30;
         document.getElementById('comp-break-night').value = comp ? (comp.breakNightMin !== undefined ? comp.breakNightMin : 70) : 70;
@@ -1268,6 +1272,9 @@
           currency: document.getElementById('comp-currency').value,
           hourlyRate: Number(document.getElementById('comp-hourly-rate').value) || 0,
           closingDay: document.getElementById('comp-closing-day').value,
+          paymentDay: document.getElementById('comp-payment-day').value.trim() ? Math.min(31, Math.max(1, Number(document.getElementById('comp-payment-day').value))) : null,
+          paymentMonthOffset: Number(document.getElementById('comp-payment-month-offset').value ?? 1),
+          paymentWeekendRule: document.getElementById('comp-payment-weekend-rule').value || 'prev_friday',
           goalHours: Number(document.getElementById('comp-goal-hours').value) || 0,
           overtimePct: Number(document.getElementById('comp-ot-pct').value) || 0,
           normalHours: Number(document.getElementById('comp-normal-hours').value) || 0,
@@ -1284,6 +1291,7 @@
           nightStart: document.getElementById('comp-night-start').value || '22:00',
           nightEnd: document.getElementById('comp-night-end').value || '05:00',
           stackRule: document.getElementById('comp-stack-rule').value || 'highest',
+          weekendRule: document.getElementById('comp-weekend-rule').value || 'entry',
           breakDayMin: Number(document.getElementById('comp-break-day').value) || 0,
           breakDayExtraMin: Number(document.getElementById('comp-break-day-extra').value) || 0,
           breakNightMin: Number(document.getElementById('comp-break-night').value) || 0,
