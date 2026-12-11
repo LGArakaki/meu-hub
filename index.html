@@ -1560,8 +1560,9 @@
         <span id="doc-viewer-page-num">1 de 1</span>
         <button type="button" id="btn-doc-v-next" class="px-3 py-1.5 rounded-lg bg-white/15">›</button>
       </div>
-      <div id="doc-viewer-dock" class="grid grid-cols-7 gap-1 text-[10px] bg-white/10 p-1.5 rounded-2xl">
+      <div id="doc-viewer-dock" class="grid grid-cols-4 sm:grid-cols-8 gap-1 text-[10px] bg-white/10 p-1.5 rounded-2xl">
         <button type="button" id="btn-doc-v-pdf" title="Baixar PDF" class="py-2 rounded-xl hover:bg-white/15 flex flex-col items-center gap-1"><i data-lucide="file-down" class="w-4 h-4"></i><span>PDF</span></button>
+        <button type="button" id="btn-doc-v-share" title="Compartilhar PDF" class="py-2 rounded-xl hover:bg-white/15 flex flex-col items-center gap-1"><i data-lucide="share-2" class="w-4 h-4"></i><span>Enviar</span></button>
         <button type="button" id="btn-doc-v-prep" title="Preparar envio" class="py-2 rounded-xl hover:bg-white/15 flex flex-col items-center gap-1"><i data-lucide="pen-tool" class="w-4 h-4"></i><span>Preparar</span></button>
         <button type="button" id="btn-doc-v-ocr" title="Ler texto (OCR)" class="py-2 rounded-xl hover:bg-white/15 flex flex-col items-center gap-1"><i data-lucide="scan-text" class="w-4 h-4"></i><span>Texto</span></button>
         <button type="button" id="btn-doc-v-edit" title="Editar detalhes" class="py-2 rounded-xl hover:bg-white/15 flex flex-col items-center gap-1"><i data-lucide="pencil" class="w-4 h-4"></i><span>Editar</span></button>
@@ -2168,15 +2169,32 @@
     </div>
   </div>
 
-  <!-- Modal: Card PDF Choice -->
+  <!-- Modal: Card / Multi-page PDF Choice -->
   <div id="modal-card-pdf-choice" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-xs rounded-3xl p-5 space-y-3 shadow-2xl text-sm">
-      <h3 class="font-bold text-slate-900 text-base">PDF do Cartão (Folha Única A4)</h3>
-      <p class="text-xs text-slate-500">Escolha como deseja gerar o PDF na folha A4:</p>
+      <h3 id="card-pdf-choice-title" class="font-bold text-slate-900 text-base">PDF do Cartão (Folha Única A4)</h3>
+      <p id="card-pdf-choice-desc" class="text-xs text-slate-500">Escolha como deseja gerar o PDF na folha A4:</p>
       <div class="space-y-2 pt-1">
         <button type="button" id="btn-card-pdf-both" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs accent-bg">Frente e Verso (1 folha A4)</button>
         <button type="button" id="btn-card-pdf-front" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs">Só Frente (1 folha A4)</button>
         <button type="button" data-close-modal="modal-card-pdf-choice" class="w-full py-2 rounded-xl text-slate-500 hover:bg-slate-50 font-semibold text-xs">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Compartilhar PDF (Fallback Desktop / Links Diretos) -->
+  <div id="modal-doc-share-options" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 space-y-3 shadow-2xl text-sm">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Compartilhar PDF</h3>
+        <button type="button" data-close-modal="modal-doc-share-options" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p id="doc-share-fallback-info" class="text-xs text-slate-500">O PDF foi gerado e baixado no aparelho. Escolha por onde deseja enviar:</p>
+      <div class="grid grid-cols-1 gap-2 pt-1 text-xs font-bold">
+        <a id="link-share-whatsapp" href="#" target="_blank" rel="noopener" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-center">WhatsApp</a>
+        <a id="link-share-line" href="#" target="_blank" rel="noopener" class="w-full py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-center">LINE</a>
+        <a id="link-share-email" href="#" class="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-center">E-mail</a>
+        <button type="button" id="btn-share-download-again" class="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800">Baixar PDF novamente</button>
       </div>
     </div>
   </div>

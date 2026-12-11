@@ -582,9 +582,12 @@
         return c;
       }
 
-      async function exportDocPdf(rec, forceCardSheet = false) {
+      let pendingPdfAction = 'download';
+      let lastSharedPdf = null;
+
+      async function buildDocPdfBlob(rec, forceCardSheet = false) {
         const blobs = (rec.pages || []).filter(Boolean);
-        if (!blobs.length) return;
+        if (!blobs.length) return null;
         let pdfBlob;
         if (rec.mode === 'card' || forceCardSheet) {
           const c = await buildCardA4Sheet(blobs.slice(0, 2));
@@ -601,12 +604,52 @@
           }
           pdfBlob = await makeNativePdf(pgs);
         }
+        const fileName = `${docNameOf(rec).replace(/[^a-zA-Z0-9_-]+/g, '_')}_${docStamp().slice(-6)}.pdf`;
+        return { pdfBlob, fileName };
+      }
+
+      function triggerPdfDownload(pdfBlob, fileName) {
         const url = URL.createObjectURL(pdfBlob);
         const a = document.createElement('a');
-        a.href = url; a.download = `${docNameOf(rec).replace(/[^a-zA-Z0-9_-]+/g, '_')}_${docStamp().slice(-6)}.pdf`;
+        a.href = url; a.download = fileName;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+
+      async function exportDocPdf(rec, forceCardSheet = false) {
+        const built = await buildDocPdfBlob(rec, forceCardSheet);
+        if (!built) return;
+        triggerPdfDownload(built.pdfBlob, built.fileName);
         showToast('PDF baixado!', 'success');
+      }
+
+      async function shareDocPdf(rec, forceCardSheet = false) {
+        const built = await buildDocPdfBlob(rec, forceCardSheet);
+        if (!built) return;
+        lastSharedPdf = built;
+        const pdfFile = new File([built.pdfBlob], built.fileName, { type: 'application/pdf' });
+        if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [pdfFile] }))) {
+          try {
+            await navigator.share({
+              title: docNameOf(rec),
+              text: `Documento PDF: ${docNameOf(rec)}`,
+              files: [pdfFile]
+            });
+            showToast('Documento compartilhado!', 'success');
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        // Fallback para navegadores sem Web Share de arquivos: baixa o PDF e abre opções diretas
+        triggerPdfDownload(built.pdfBlob, built.fileName);
+        const msg = encodeURIComponent(`Segue o documento em PDF: ${docNameOf(rec)} (${built.fileName})`);
+        document.getElementById('link-share-whatsapp').href = `https://wa.me/?text=${msg}`;
+        document.getElementById('link-share-line').href = `https://line.me/R/msg/text/?${msg}`;
+        document.getElementById('link-share-email').href = `mailto:?subject=${encodeURIComponent(docNameOf(rec))}&body=${msg}`;
+        document.getElementById('doc-share-fallback-info').textContent = `O arquivo "${built.fileName}" foi baixado. Anexe-o no aplicativo desejado:`;
+        document.getElementById('modal-doc-share-options').classList.remove('hidden');
+        lucide.createIcons();
       }
 
       // Viewer & Manage Pages
@@ -749,24 +792,56 @@
         await docsTx('readwrite', s => s.put(docViewerRec));
         document.getElementById('btn-doc-viewer-fav').classList.toggle('text-amber-400', Boolean(docViewerRec.fav));
       });
+      function openPdfPageChoiceModal(actionMode) {
+        pendingPdfAction = actionMode;
+        const isCard = docViewerRec.mode === 'card';
+        const modeLabel = docViewerRec.mode === 'a5' ? 'A5' : (isCard ? 'Cartão em folha A4' : 'A4');
+        document.getElementById('card-pdf-choice-title').textContent = actionMode === 'share' ? `Compartilhar PDF (${modeLabel})` : `Gerar PDF (${modeLabel})`;
+        document.getElementById('card-pdf-choice-desc').textContent = isCard
+          ? 'Escolha se deseja incluir frente e verso ou apenas a frente na folha A4:'
+          : 'Este documento possui mais de uma página. Como deseja gerar o arquivo?';
+        document.getElementById('btn-card-pdf-both').textContent = isCard ? 'Frente e Verso (1 folha A4)' : `Todas as páginas (${(docViewerRec.pages || []).filter(Boolean).length} págs.)`;
+        document.getElementById('btn-card-pdf-front').textContent = isCard ? 'Só Frente (1 folha A4)' : 'Apenas a 1ª página (Frente)';
+        document.getElementById('modal-card-pdf-choice').classList.remove('hidden');
+      }
+
       document.getElementById('btn-doc-v-pdf').addEventListener('click', () => {
         if (!docViewerRec) return;
         const pages = (docViewerRec.pages || []).filter(Boolean);
-        if (docViewerRec.mode === 'card' && pages.length >= 2) {
-          document.getElementById('modal-card-pdf-choice').classList.remove('hidden');
+        if (pages.length >= 2) {
+          openPdfPageChoiceModal('download');
           return;
         }
         exportDocPdf(docViewerRec);
       });
+      document.getElementById('btn-doc-v-share').addEventListener('click', () => {
+        if (!docViewerRec) return;
+        const pages = (docViewerRec.pages || []).filter(Boolean);
+        if (pages.length >= 2) {
+          openPdfPageChoiceModal('share');
+          return;
+        }
+        shareDocPdf(docViewerRec);
+      });
       document.getElementById('btn-card-pdf-both').addEventListener('click', () => {
         closeModal('modal-card-pdf-choice');
-        if (docViewerRec) exportDocPdf(docViewerRec, true);
+        if (!docViewerRec) return;
+        const isCard = docViewerRec.mode === 'card';
+        if (pendingPdfAction === 'share') shareDocPdf(docViewerRec, isCard);
+        else exportDocPdf(docViewerRec, isCard);
       });
       document.getElementById('btn-card-pdf-front').addEventListener('click', () => {
         closeModal('modal-card-pdf-choice');
         if (!docViewerRec) return;
         const pages = (docViewerRec.pages || []).filter(Boolean);
-        if (pages.length) exportDocPdf({ ...docViewerRec, pages: [pages[0]] }, true);
+        if (!pages.length) return;
+        const frontRec = { ...docViewerRec, pages: [pages[0]] };
+        const isCard = docViewerRec.mode === 'card';
+        if (pendingPdfAction === 'share') shareDocPdf(frontRec, isCard);
+        else exportDocPdf(frontRec, isCard);
+      });
+      document.getElementById('btn-share-download-again').addEventListener('click', () => {
+        if (lastSharedPdf) triggerPdfDownload(lastSharedPdf.pdfBlob, lastSharedPdf.fileName);
       });
       document.getElementById('btn-doc-v-edit').addEventListener('click', () => {
         if (!docViewerRec) return;
