@@ -377,6 +377,14 @@ function computeCardCycleYM(purchaseDateStr, closingDay = 15) {
   return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function getInvestmentCurrentValue(inv) {
+  if (!inv || typeof inv !== 'object') return 0;
+  if (inv.currentValue !== undefined && inv.currentValue !== null && inv.currentValue !== '') {
+    return Number(inv.currentValue) || 0;
+  }
+  return Number(inv.amount) || 0;
+}
+
 function computeCardsSummary(fin = {}, refDate = new Date()) {
   const base = normalizeCurrencyCode(fin.baseCurrency || 'JPY');
   const cards = Array.isArray(fin.cards) ? fin.cards : [];
@@ -395,7 +403,7 @@ function computeCardsSummary(fin = {}, refDate = new Date()) {
     const dueDay = Math.min(31, Math.max(1, Number(card.dueDay) || 10));
 
     const invoices = {};
-    purchases.filter(p => p.cardId === card.id).forEach((p) => {
+    purchases.filter(p => p.cardId === card.id && !p.cancelled).forEach((p) => {
       const cycleYM = p.invoiceYM || computeCardCycleYM(p.date, closingDay);
       if (!invoices[cycleYM]) {
         const [iy, im] = cycleYM.split('-').map(Number);
@@ -409,13 +417,24 @@ function computeCardsSummary(fin = {}, refDate = new Date()) {
           ym: cycleYM,
           closeDate: closeStr,
           dueDate: dueStr,
-          status: todayStr > closeStr ? 'closed' : 'open',
+          status: todayStr > dueStr ? 'overdue' : (todayStr > closeStr ? 'closed' : 'open'),
           total: 0,
           paidAmount: 0,
+          refundsTotal: 0,
+          feesTotal: 0,
           items: []
         };
       }
-      invoices[cycleYM].total += (Number(p.amount) || 0);
+      const amt = Number(p.amount) || 0;
+      const extraFee = (Number(p.interestAmount) || 0) + (Number(p.feeAmount) || 0);
+      if (p.type === 'refund') {
+        invoices[cycleYM].total -= Math.abs(amt);
+        invoices[cycleYM].refundsTotal += Math.abs(amt);
+      } else {
+        invoices[cycleYM].total += amt + extraFee;
+        if (p.type === 'fee') invoices[cycleYM].feesTotal += amt;
+        else invoices[cycleYM].feesTotal += extraFee;
+      }
       invoices[cycleYM].items.push(p);
     });
 
@@ -423,14 +442,17 @@ function computeCardsSummary(fin = {}, refDate = new Date()) {
       const inv = invoices[pay.invoiceYM];
       if (inv) {
         inv.paidAmount += (Number(pay.amount) || 0);
-        if (inv.paidAmount >= inv.total - 0.01) inv.status = 'paid';
       }
     });
 
     let usedLimit = 0;
     Object.values(invoices).forEach((inv) => {
+      inv.total = Math.max(0, inv.total);
       const rem = Math.max(0, inv.total - inv.paidAmount);
       inv.remaining = rem;
+      if (rem <= 0.01 && inv.total > 0) inv.status = 'paid';
+      else if (inv.paidAmount > 0 && rem > 0.01) inv.status = todayStr > inv.dueDate ? 'overdue' : 'partial';
+      else if (inv.total <= 0) inv.status = 'paid';
       if (inv.status !== 'paid') usedLimit += rem;
     });
 
@@ -460,7 +482,7 @@ function computeNetWorthSummary(fin = {}, baseCurrency = 'JPY', refDate = new Da
   const investmentsByCurr = {};
   (fin.investments || []).forEach((inv) => {
     const cur = normalizeCurrencyCode(inv.currency || base);
-    investmentsByCurr[cur] = (investmentsByCurr[cur] || 0) + (Number(inv.amount) || 0);
+    investmentsByCurr[cur] = (investmentsByCurr[cur] || 0) + getInvestmentCurrentValue(inv);
   });
 
   const otherAssetsByCurr = {};
@@ -559,13 +581,13 @@ function computeInvestmentPortfolioSummary(fin = {}, baseCurrency = 'JPY', refDa
     const evResgates = invEvents.filter(e => e.kind === 'resgate').reduce((s, e) => s + (Number(e.amount) || 0), 0);
     const evYields = invEvents.filter(e => e.kind === 'rendimento').reduce((s, e) => s + (Number(e.amount) || 0), 0);
 
-    const investedCapital = inv.investedCapital !== undefined ? Number(inv.investedCapital) : (Number(inv.amount) || 0);
+    const currentValue = getInvestmentCurrentValue(inv);
+    const investedCapital = inv.investedCapital !== undefined ? Number(inv.investedCapital) : currentValue;
     const redeemedCapital = inv.redeemedCapital !== undefined ? Number(inv.redeemedCapital) : evResgates;
     const yieldsReceived = inv.yieldsReceived !== undefined ? Number(inv.yieldsReceived) : evYields;
-    const currentValue = Number(inv.amount) || 0;
     const netInvested = Math.max(0, investedCapital - redeemedCapital);
     const priceVariation = currentValue - netInvested - yieldsReceived;
-    const totalReturn = (currentValue + redeemedCapital + yieldsReceived) - investedCapital;
+    const totalReturn = (currentValue + redeemedCapital) - investedCapital;
     const profitabilityPct = investedCapital > 0 ? (totalReturn / investedCapital) * 100 : 0;
 
     if (!totalsByCurr[cur]) {
@@ -865,6 +887,7 @@ if (typeof module !== 'undefined' && module.exports) {
     computeCardsSummary,
     computeAccountBalances,
     computeNetWorthSummary,
+    getInvestmentCurrentValue,
     computeInvestmentPortfolioSummary,
     computeEmergencyReserveSummary,
     computeNetWorthEvolution,

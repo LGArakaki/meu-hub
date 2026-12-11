@@ -668,9 +668,13 @@
 
         <!-- Transactions List -->
         <div>
-          <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
             <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Lançamentos do mês</h4>
-            <span id="fin-tx-count" class="text-xs text-slate-500">0 itens</span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-open-fin-reconcile" class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg hover:bg-emerald-100">Conciliar CSV/OFX</button>
+              <button type="button" id="btn-open-fin-history" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg hover:bg-indigo-100">Histórico</button>
+              <span id="fin-tx-count" class="text-xs text-slate-500">0 itens</span>
+            </div>
           </div>
           <div id="fin-transactions-list" class="space-y-2"></div>
         </div>
@@ -2613,6 +2617,14 @@
           <select id="cp-card-id" required class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"></select>
         </div>
         <div>
+          <label class="block font-semibold text-slate-600 mb-1">Tipo de lançamento</label>
+          <select id="cp-type" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white">
+            <option value="purchase">Compra normal / parcelada</option>
+            <option value="refund">Estorno / Crédito na fatura</option>
+            <option value="fee">Juros / Tarifa</option>
+          </select>
+        </div>
+        <div>
           <label class="block font-semibold text-slate-600 mb-1">Descrição *</label>
           <input type="text" id="cp-desc" required placeholder="Ex.: Mercado, Passagem" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
         </div>
@@ -2676,6 +2688,54 @@
     </div>
   </div>
 
+  <!-- Modal: Histórico Financeiro -->
+  <div id="modal-fin-history" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Histórico Financeiro</h3>
+          <p class="text-[11px] text-slate-500">Registro rastreável de movimentações e alterações</p>
+        </div>
+        <button type="button" data-close-modal="modal-fin-history" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="fin-history-list" class="p-4 space-y-2 overflow-y-auto flex-1 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Conciliação Financeira (CSV / OFX) -->
+  <div id="modal-fin-reconcile" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Conciliação de Extrato (CSV / OFX)</h3>
+          <p class="text-[11px] text-slate-500">Compare o extrato com seus lançamentos antes de importar</p>
+        </div>
+        <button type="button" data-close-modal="modal-fin-reconcile" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Conta de referência</label>
+            <select id="rec-account-id" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 bg-white"></select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Arquivo CSV ou OFX</label>
+            <input type="file" id="input-fin-reconcile-file" accept=".csv,.ofx,.txt" class="w-full text-[11px]" />
+          </div>
+        </div>
+        <div id="rec-summary-strip" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]"></div>
+        <div id="rec-items-list" class="space-y-1.5 max-h-72 overflow-y-auto"></div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
+        <span class="text-[11px] text-slate-500">Nada é importado sem sua confirmação.</span>
+        <div class="flex gap-2">
+          <button type="button" data-close-modal="modal-fin-reconcile" class="btn-secondary">Fechar</button>
+          <button type="button" id="btn-rec-import-selected" disabled class="btn-primary disabled:opacity-40">Importar selecionados</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
       <h3 id="confirm-title" class="font-bold text-slate-900 text-base">Confirmar ação</h3>
@@ -2696,8 +2756,8 @@
   <script src="backup.js"></script>
   <script src="dashboard.js"></script>
   <script src="ponto.js"></script>
-  <script src="financas.js?v=39"></script>
-  <script src="documentos.js?v=39"></script>
+  <script src="financas.js?v=40"></script>
+  <script src="documentos.js?v=40"></script>
   <script src="app.js"></script>
 </body>
 </html>

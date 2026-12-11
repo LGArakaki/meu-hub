@@ -120,7 +120,17 @@ async function createUnifiedEncryptedBackup(pass) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
-  showToast(`Backup criptografado salvo (${allDocs.length} docs, ${allPayslips.length} anexos)!`, 'success');
+  const report = {
+    ok: true,
+    recordsCount: (state.records || []).length,
+    docsCount: docMeta.length,
+    pagesCount: totalPagesCount,
+    payslipsCount: allPayslips.length,
+    totalBytes: fileBlob.size,
+    validationStatus: 'VALIDADO (AES-GCM + SHA-256)'
+  };
+  showToast(`Backup salvo (${report.recordsCount} pts, ${report.docsCount} docs, ${report.pagesCount} págs, ${report.payslipsCount} holerites, ${(report.totalBytes / 1024).toFixed(1)} KB)!`, 'success');
+  return report;
 }
 
 async function restoreUnifiedEncryptedBackup(file, pass) {
@@ -217,8 +227,18 @@ async function restoreUnifiedEncryptedBackup(file, pass) {
     if (!document.getElementById('view-docs-hub').classList.contains('hidden') && typeof loadAndRenderDocs === 'function') loadAndRenderDocs();
     const recModal = document.getElementById('modal-data-recovery');
     if (recModal) recModal.classList.add('hidden');
-    showToast(`Backup restaurado e confirmado (${savedDocsCount} docs, ${savedPayslipsCount} anexos)!`, 'success');
-    return { ok: true, docsCount: savedDocsCount, payslipsCount: savedPayslipsCount };
+    const totalPagesRestored = restoredDocs.reduce((s, d) => s + (d.pages || []).filter(Boolean).length, 0);
+    const report = {
+      ok: true,
+      recordsCount: (state.records || []).length,
+      docsCount: savedDocsCount,
+      pagesCount: totalPagesRestored,
+      payslipsCount: savedPayslipsCount,
+      totalBytes: file.size,
+      validationStatus: 'RESTAURAÇÃO CONFIRMADA'
+    };
+    showToast(`Backup restaurado (${report.recordsCount} pts, ${report.docsCount} docs, ${report.pagesCount} págs, ${report.payslipsCount} holerites)!`, 'success');
+    return report;
   } catch (err) {
     // Rollback to pre-restore snapshots
     state = prevStateSnapshot;

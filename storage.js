@@ -120,7 +120,12 @@ function migrateState(parsed) {
     fin.investments.forEach((i) => {
       if (!i) return;
       if (!i.currency) i.currency = fin.baseCurrency;
-      if (i.investedCapital === undefined) i.investedCapital = Number(i.amount) || 0;
+      const canonicalVal = i.currentValue !== undefined && i.currentValue !== null && i.currentValue !== ''
+        ? (Number(i.currentValue) || 0)
+        : (Number(i.amount) || 0);
+      i.currentValue = canonicalVal;
+      i.amount = canonicalVal;
+      if (i.investedCapital === undefined) i.investedCapital = canonicalVal;
       if (i.redeemedCapital === undefined) i.redeemedCapital = 0;
       if (i.yieldsReceived === undefined) i.yieldsReceived = 0;
       if (!Array.isArray(i.valuations)) i.valuations = [];
@@ -215,17 +220,24 @@ function logHistory(companyId, action, summary, snapshotBefore = null, recordId 
   if (state.history.length > 100) state.history = state.history.slice(0, 100);
 }
 
-function logFinHistory(action, summary, snapshotBefore = null) {
+function logFinHistory(action, summary, snapshotBefore = null, meta = {}) {
   if (!state.finance) state.finance = getDefaultState().finance;
   if (!Array.isArray(state.finance.finHistory)) state.finance.finHistory = [];
+  const dtStr = meta.date || (typeof toLocalDateStr === 'function' ? toLocalDateStr() : '');
   state.finance.finHistory.unshift({
     id: `fh_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    date: dtStr,
     at: new Date().toISOString(),
+    origin: meta.origin || 'Minhas Finanças',
+    type: meta.type || action,
+    amount: meta.amount !== undefined ? Number(meta.amount) : null,
+    currency: meta.currency || null,
+    refId: meta.refId || null,
     action,
     summary,
     snapshotBefore: snapshotBefore ? JSON.parse(JSON.stringify(snapshotBefore)) : null
   });
-  if (state.finance.finHistory.length > 150) state.finance.finHistory = state.finance.finHistory.slice(0, 150);
+  if (state.finance.finHistory.length > 200) state.finance.finHistory = state.finance.finHistory.slice(0, 200);
 }
 
 // ==================== INDEXEDDB (PAYSLIPS, FOTOS DIÁRIAS & DOCUMENTOS) ====================

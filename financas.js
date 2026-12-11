@@ -135,7 +135,7 @@
         const investedByCurr = {};
         (fin.investments || []).forEach(inv => {
           const cur = normalizeCurrencyCode(inv.currency || baseCurr);
-          investedByCurr[cur] = (investedByCurr[cur] || 0) + (Number(inv.amount) || 0);
+          investedByCurr[cur] = (investedByCurr[cur] || 0) + getInvestmentCurrentValue(inv);
         });
         const invFx = convertCurrencyMap(investedByCurr, baseCurr, fin.fxRates || []);
         document.getElementById('fin-stat-invested').textContent = (Object.keys(investedByCurr).length > 1 && invFx.ok)
@@ -397,7 +397,7 @@
         const typeMap = {};
         invs.forEach(inv => {
           const cur = normalizeCurrencyCode(inv.currency || baseCurr);
-          const amt = Number(inv.amount) || 0;
+          const amt = getInvestmentCurrentValue(inv);
           const rate = Number(inv.rate) || 0;
           invByCurr[cur] = (invByCurr[cur] || 0) + amt;
           retByCurr[cur] = (retByCurr[cur] || 0) + amt * (rate / 100);
@@ -424,7 +424,7 @@
         const missingInvCurrs = new Set();
         invs.forEach(inv => {
           const cur = normalizeCurrencyCode(inv.currency || baseCurr);
-          const amt = Number(inv.amount) || 0;
+          const amt = getInvestmentCurrentValue(inv);
           if (cur === baseCurr) {
             convertedTypeMap[inv.type] = (convertedTypeMap[inv.type] || 0) + amt;
           } else {
@@ -577,6 +577,7 @@
           currency: normalizeCurrencyCode(document.getElementById('inv-currency').value),
           rate: Number(document.getElementById('inv-rate').value) || 0,
           amount: Number(document.getElementById('inv-amount').value) || 0,
+          currentValue: Number(document.getElementById('inv-amount').value) || 0,
           investedCapital: Number(document.getElementById('inv-amount').value) || 0,
           redeemedCapital: 0,
           yieldsReceived: 0,
@@ -601,8 +602,11 @@
           if (inv) {
             const cur = normalizeCurrencyCode(inv.currency || 'JPY');
             const delta = cur === 'JPY' ? 10000 : 100;
-            inv.amount = (Number(inv.amount) || 0) + delta;
+            const baseVal = getInvestmentCurrentValue(inv) + delta;
+            inv.currentValue = baseVal;
+            inv.amount = baseVal;
             inv.investedCapital = (Number(inv.investedCapital) || 0) + delta;
+            logFinHistory('investment_aporte', `Aporte rápido em ${inv.name}`, inv, { origin: 'Investimentos', type: 'aporte', amount: delta, currency: cur, refId: inv.id });
             if (!Array.isArray(state.finance.investmentEvents)) state.finance.investmentEvents = [];
             state.finance.investmentEvents.push({
               id: `iev_${Date.now()}`,
@@ -814,6 +818,7 @@
             accountId: accId,
             toAccountId: type === 'transfer' ? toAccId : ''
           });
+          logFinHistory(`tx_${type}`, `${type === 'transfer' ? 'Transferência' : (type === 'income' ? 'Receita' : 'Despesa')}: ${descBase}`, null, { origin: 'Minhas Finanças', type, amount: Number(perInst.toFixed(2)), currency: type === 'transfer' ? fromCurr : normalizeCurrencyCode(document.getElementById('tx-currency').value), date: instDateStr });
         }
         saveState();
         closeModal('modal-transaction');
@@ -1436,16 +1441,21 @@
           if (!Array.isArray(state.finance.investmentEvents)) state.finance.investmentEvents = [];
           const cur = normalizeCurrencyCode(inv.currency || state.finance.baseCurrency || 'JPY');
           state.finance.investmentEvents.push({ id: `iev_${Date.now()}`, investmentId: inv.id, kind, amount: amt, currency: cur, date: dt, note });
+          const curVal = getInvestmentCurrentValue(inv);
           if (kind === 'resgate') {
-            inv.amount = Math.max(0, (Number(inv.amount) || 0) - amt);
+            inv.currentValue = Math.max(0, curVal - amt);
+            inv.amount = inv.currentValue;
             inv.redeemedCapital = (Number(inv.redeemedCapital) || 0) + amt;
           } else if (kind === 'rendimento') {
-            inv.amount = (Number(inv.amount) || 0) + amt;
+            inv.currentValue = curVal + amt;
+            inv.amount = inv.currentValue;
             inv.yieldsReceived = (Number(inv.yieldsReceived) || 0) + amt;
           } else {
-            inv.amount = (Number(inv.amount) || 0) + amt;
+            inv.currentValue = curVal + amt;
+            inv.amount = inv.currentValue;
             inv.investedCapital = (Number(inv.investedCapital) || 0) + amt;
           }
+          logFinHistory(`investment_${kind}`, `${kind}: ${inv.name}`, null, { origin: 'Investimentos', type: kind, amount: amt, currency: cur, refId: inv.id, date: dt });
           saveState();
           closeModal('modal-inv-event');
           renderFinInvestments();
@@ -1728,7 +1738,7 @@
             </div>
             ${unpaidInvs.length ? `<div class="space-y-1 pt-1 border-t border-slate-100">${unpaidInvs.map(inv => `
               <div class="flex items-center justify-between text-[11px]">
-                <span>Fatura ${inv.ym} (${inv.status === 'closed' ? 'Fechada' : 'Aberta'} · venc. ${inv.dueDate})</span>
+                <span>Fatura ${inv.ym} (${({ open: 'Aberta', closed: 'Fechada', partial: 'Parcial', overdue: 'Atrasada', paid: 'Paga' })[inv.status] || 'Aberta'} · venc. ${inv.dueDate})</span>
                 <div class="flex items-center gap-2">
                   <strong class="money-val">${formatCurrency(inv.remaining, currency)}</strong>
                   <button type="button" data-pay-card-inv="${esc(card.id)}:${esc(inv.ym)}" class="px-2 py-1 rounded-lg bg-indigo-600 text-white font-bold text-[10px]">Pagar</button>
@@ -1777,8 +1787,9 @@
         const cardId = document.getElementById('cp-card-id').value;
         const card = (state.finance.cards || []).find(c => c.id === cardId);
         if (!card) return;
+        const cpType = document.getElementById('cp-type') ? document.getElementById('cp-type').value : 'purchase';
         const total = Number(document.getElementById('cp-amount').value) || 0;
-        const nInst = Math.max(1, Number(document.getElementById('cp-installments').value) || 1);
+        const nInst = cpType === 'purchase' ? Math.max(1, Number(document.getElementById('cp-installments').value) || 1) : 1;
         const baseDate = document.getElementById('cp-date').value || toLocalDateStr();
         const desc = document.getElementById('cp-desc').value.trim();
         const cat = document.getElementById('cp-category').value.trim() || 'Compras';
@@ -1791,6 +1802,7 @@
           state.finance.cardPurchases.push({
             id: `cp_${Date.now()}_${i}`,
             cardId,
+            type: cpType,
             date: pDate,
             invoiceYM: invYM,
             desc: nInst > 1 ? `${desc} (${i + 1}/${nInst})` : desc,
@@ -1801,6 +1813,7 @@
             installmentIndex: i + 1
           });
         }
+        logFinHistory(`card_${cpType}`, `${card.name}: ${desc}`, null, { origin: 'Cartões', type: cpType, amount: total, currency: card.currency, refId: cardId, date: baseDate });
         saveState(); closeModal('modal-card-purchase'); renderFinanceHub(); showToast('Compra no cartão registrada!', 'success');
       });
 
@@ -1865,7 +1878,7 @@
           if (!inv) return;
           document.getElementById('inv-val-id').value = inv.id;
           document.getElementById('inv-val-asset-name').textContent = `${inv.name} (${normalizeCurrencyCode(inv.currency)})`;
-          document.getElementById('inv-val-amount').value = inv.amount || 0;
+          document.getElementById('inv-val-amount').value = getInvestmentCurrentValue(inv);
           document.getElementById('inv-val-date').value = toLocalDateStr();
           document.getElementById('inv-val-note').value = '';
           const hist = Array.isArray(inv.valuations) ? [...inv.valuations].reverse() : [];
@@ -1886,8 +1899,10 @@
         if (!inv) return;
         if (!Array.isArray(inv.valuations)) inv.valuations = [];
         inv.valuations.push({ date: dt, value: val, note });
+        inv.currentValue = val;
         inv.amount = val;
         inv.lastValuationDate = dt;
+        logFinHistory('investment_valuation', `Avaliação manual: ${inv.name}`, null, { origin: 'Investimentos', type: 'valuation', amount: val, currency: inv.currency, refId: inv.id, date: dt });
         saveState(); closeModal('modal-inv-valuation'); renderFinInvestments(); renderFinanceHub();
         showToast('Avaliação atualizada!', 'success');
       });
@@ -1967,3 +1982,172 @@
         _origRenderFinGoals();
         renderEmergencyReserve();
       };
+
+
+      // ==================== HISTÓRICO FINANCEIRO ====================
+      const btnOpenFinHist = document.getElementById('btn-open-fin-history');
+      if (btnOpenFinHist) {
+        btnOpenFinHist.addEventListener('click', () => {
+          const list = (state.finance && Array.isArray(state.finance.finHistory)) ? state.finance.finHistory : [];
+          document.getElementById('fin-history-list').innerHTML = list.length === 0
+            ? '<p class="text-center py-6 text-slate-400">Nenhum evento financeiro registrado ainda.</p>'
+            : list.map(h => `
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-slate-800">${esc(h.summary || h.action)}</span>
+                    ${h.amount !== null && h.amount !== undefined ? `<span class="font-bold tabular-nums money-val">${formatCurrency(h.amount, h.currency || 'JPY')}</span>` : ''}
+                  </div>
+                  <p class="text-[10px] text-slate-500">${esc(h.date || (h.at ? h.at.slice(0, 10) : '--'))} · Origem: ${esc(h.origin || 'Minhas Finanças')} · Tipo: ${esc(h.type || h.action)}</p>
+                </div>
+              `).join('');
+          document.getElementById('modal-fin-history').classList.remove('hidden');
+        });
+      }
+
+      // ==================== CONCILIAÇÃO FINANCEIRA (CSV / OFX) ====================
+      let reconciledRows = [];
+
+      function parseStatementText(text, fileName = '') {
+        const lower = fileName.toLowerCase();
+        const rows = [];
+        if (lower.endsWith('.ofx') || text.includes('<STMTTRN>')) {
+          const blocks = text.split(/<STMTTRN>/i).slice(1);
+          blocks.forEach((b, idx) => {
+            const getTag = (t) => {
+              const m = new RegExp(`<${t}>([^<\r\n]+)`, 'i').exec(b);
+              return m ? m[1].trim() : '';
+            };
+            const rawDt = getTag('DTPOSTED').replace(/\D/g, '').slice(0, 8);
+            const date = rawDt.length === 8 ? `${rawDt.slice(0, 4)}-${rawDt.slice(4, 6)}-${rawDt.slice(6, 8)}` : toLocalDateStr();
+            const rawAmt = Number(getTag('TRNAMT').replace(',', '.')) || 0;
+            const desc = getTag('MEMO') || getTag('NAME') || `Lançamento OFX ${idx + 1}`;
+            if (rawAmt !== 0) rows.push({ id: `rec_${idx}`, date, desc, amount: Math.abs(rawAmt), type: rawAmt >= 0 ? 'income' : 'expense' });
+          });
+          return rows;
+        }
+        // CSV (, or ;)
+        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        lines.forEach((line, idx) => {
+          const sep = line.includes(';') ? ';' : ',';
+          const cols = line.split(sep).map(c => c.replace(/^"|"$/g, '').trim());
+          if (cols.length < 3) return;
+          if (idx === 0 && /data|date/i.test(cols[0])) return;
+          let dateStr = cols[0];
+          if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateStr)) {
+            const [d, m, y] = dateStr.split('/');
+            dateStr = `${y}-${m}-${d}`;
+          }
+          const desc = cols[1] || `Item ${idx + 1}`;
+          const numStr = cols[2].replace(/[^\d,.-]/g, '').replace(',', '.');
+          const rawAmt = Number(numStr);
+          if (!isNaN(rawAmt) && rawAmt !== 0 && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+            rows.push({ id: `rec_${idx}`, date: dateStr, desc, amount: Math.abs(rawAmt), type: rawAmt >= 0 ? 'income' : 'expense', category: cols[3] || '' });
+          }
+        });
+        return rows;
+      }
+
+      function reconcileStatementEntries(entries, existingTxs, accountId = '') {
+        const txs = (existingTxs || []).filter(t => !accountId || t.accountId === accountId);
+        return entries.map((en) => {
+          const exactMatches = txs.filter(t => t.date === en.date && Math.abs((Number(t.amount) || 0) - en.amount) < 0.01 && t.type === en.type);
+          if (exactMatches.length > 1) return { ...en, status: 'duplicate', statusLabel: 'Possível duplicidade' };
+          if (exactMatches.length === 1) return { ...en, status: 'matched', statusLabel: 'Correspondente' };
+          const sameDateDiffAmt = txs.find(t => t.date === en.date && t.type === en.type && Math.abs((Number(t.amount) || 0) - en.amount) >= 0.01);
+          if (sameDateDiffAmt) return { ...en, status: 'amount_diff', statusLabel: `Diferença (Hub: ${sameDateDiffAmt.amount})` };
+          if (!en.category) return { ...en, status: 'missing', needsCategory: true, statusLabel: 'Ausente · Sem categoria' };
+          return { ...en, status: 'missing', needsCategory: false, statusLabel: 'Ausente no Meu Hub' };
+        });
+      }
+
+      const btnOpenRec = document.getElementById('btn-open-fin-reconcile');
+      if (btnOpenRec) {
+        btnOpenRec.addEventListener('click', () => {
+          const accs = (state.finance && state.finance.accounts || []).filter(a => !a.archived);
+          document.getElementById('rec-account-id').innerHTML = accs.map(a => `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.currency)})</option>`).join('');
+          reconciledRows = [];
+          document.getElementById('rec-summary-strip').classList.add('hidden');
+          document.getElementById('rec-items-list').innerHTML = '<p class="text-slate-400 text-center py-4">Selecione um arquivo .csv ou .ofx para comparar.</p>';
+          document.getElementById('btn-rec-import-selected').disabled = true;
+          document.getElementById('modal-fin-reconcile').classList.remove('hidden');
+        });
+      }
+
+      const inpRecFile = document.getElementById('input-fin-reconcile-file');
+      if (inpRecFile) {
+        inpRecFile.addEventListener('change', async (e) => {
+          const file = e.target.files[0];
+          e.target.value = '';
+          if (!file) return;
+          const text = await file.text();
+          const parsed = parseStatementText(text, file.name);
+          const accId = document.getElementById('rec-account-id').value;
+          reconciledRows = reconcileStatementEntries(parsed, (state.finance && state.finance.transactions) || [], accId);
+
+          const counts = {
+            matched: reconciledRows.filter(r => r.status === 'matched').length,
+            missing: reconciledRows.filter(r => r.status === 'missing').length,
+            amount_diff: reconciledRows.filter(r => r.status === 'amount_diff').length,
+            duplicate: reconciledRows.filter(r => r.status === 'duplicate').length
+          };
+          const strip = document.getElementById('rec-summary-strip');
+          strip.classList.remove('hidden');
+          strip.innerHTML = `
+            <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-1.5 text-center"><strong>${counts.matched}</strong> OK</div>
+            <div class="bg-indigo-50 border border-indigo-200 rounded-lg p-1.5 text-center"><strong>${counts.missing}</strong> Ausentes</div>
+            <div class="bg-amber-50 border border-amber-200 rounded-lg p-1.5 text-center"><strong>${counts.amount_diff}</strong> Dif. valor</div>
+            <div class="bg-rose-50 border border-rose-200 rounded-lg p-1.5 text-center"><strong>${counts.duplicate}</strong> Duplic.</div>
+          `;
+
+          const cats = ensureFinCategories();
+          document.getElementById('rec-items-list').innerHTML = reconciledRows.length === 0
+            ? '<p class="text-rose-600 text-center py-4">Nenhuma movimentação reconhecida no arquivo.</p>'
+            : reconciledRows.map((r, idx) => `
+                <div class="border border-slate-200 rounded-xl p-2 flex items-center justify-between gap-2">
+                  <label class="flex items-center gap-2 min-w-0 flex-1">
+                    <input type="checkbox" data-rec-idx="${idx}" ${r.status === 'missing' ? 'checked' : ''} class="rounded" />
+                    <div class="min-w-0">
+                      <p class="font-bold text-slate-800 truncate">${esc(r.desc)}</p>
+                      <p class="text-[10px] text-slate-500">${esc(r.date)} · ${esc(r.statusLabel)}</p>
+                    </div>
+                  </label>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${r.status === 'missing' ? `<select data-rec-cat="${idx}" class="border border-slate-200 rounded-lg px-1.5 py-1 text-[10px] bg-white">${(r.type === 'income' ? cats.income : cats.expense).map(c => `<option value="${esc(c)}" ${c === r.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}
+                    <span class="font-bold tabular-nums ${r.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">${r.type === 'income' ? '+' : '-'}${r.amount}</span>
+                  </div>
+                </div>
+              `).join('');
+          document.getElementById('btn-rec-import-selected').disabled = reconciledRows.length === 0;
+        });
+      }
+
+      const btnRecImport = document.getElementById('btn-rec-import-selected');
+      if (btnRecImport) {
+        btnRecImport.addEventListener('click', () => {
+          const accId = document.getElementById('rec-account-id').value;
+          const acc = (state.finance.accounts || []).find(a => a.id === accId);
+          const curr = normalizeCurrencyCode(acc ? acc.currency : (state.finance.baseCurrency || 'JPY'));
+          const checked = Array.from(document.querySelectorAll('[data-rec-idx]:checked')).map(el => Number(el.dataset.recIdx));
+          if (!checked.length) { showToast('Selecione ao menos um item para importar.', 'error'); return; }
+          checked.forEach(idx => {
+            const r = reconciledRows[idx];
+            if (!r) return;
+            const catEl = document.querySelector(`[data-rec-cat="${idx}"]`);
+            const cat = catEl ? catEl.value : (r.category || 'Outros');
+            state.finance.transactions.push({
+              id: `tx_rec_${Date.now()}_${idx}`,
+              type: r.type,
+              date: r.date,
+              desc: r.desc,
+              amount: r.amount,
+              category: cat,
+              currency: curr,
+              accountId: accId,
+              origin: 'Conciliação CSV/OFX'
+            });
+            logFinHistory('reconcile_import', `Importado extrato: ${r.desc}`, null, { origin: 'Conciliação CSV/OFX', type: r.type, amount: r.amount, currency: curr, date: r.date });
+          });
+          saveState(); closeModal('modal-fin-reconcile'); renderFinanceHub();
+          showToast(`${checked.length} lançamento(s) importado(s) após revisão!`, 'success');
+        });
+      }

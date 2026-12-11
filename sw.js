@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meu-hub-v39';
+const CACHE_NAME = 'meu-hub-v40';
 const CDN_CACHE = 'meu-hub-cdn-v2';
 const ASSETS = [
   './',
@@ -11,9 +11,9 @@ const ASSETS = [
   './dashboard.js',
   './ponto.js',
   './financas.js',
-  './financas.js?v=39',
+  './financas.js?v=40',
   './documentos.js',
-  './documentos.js?v=39',
+  './documentos.js?v=40',
   './app.js',
   './manifest.json',
   './icon.svg'
@@ -29,10 +29,20 @@ const CDN_ORIGINS = [
   'https://cdn.jsdelivr.net/',
   'https://unpkg.com/'
 ];
+let lastCdnFailures = [];
 
-self.addEventListener('message', (event) => {
+self.addEventListener('message', async (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+  }
+  if (event.data && event.data.type === 'GET_CACHE_STATUS' && event.ports && event.ports[0]) {
+    const cdnCache = await caches.open(CDN_CACHE);
+    const missingCdns = [];
+    for (const u of CDN_ASSETS) {
+      const m = await cdnCache.match(u);
+      if (!m) missingCdns.push(u);
+    }
+    event.ports[0].postMessage({ cacheName: CACHE_NAME, failedCdns: lastCdnFailures, missingCdns });
   }
 });
 
@@ -40,7 +50,16 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     Promise.all([
       caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)),
-      caches.open(CDN_CACHE).then((cache) => Promise.allSettled(CDN_ASSETS.map((u) => cache.add(u))))
+      caches.open(CDN_CACHE).then(async (cache) => {
+        const results = await Promise.allSettled(CDN_ASSETS.map((u) => cache.add(u)));
+        lastCdnFailures = results
+          .map((r, i) => (r.status === 'rejected' ? CDN_ASSETS[i] : null))
+          .filter(Boolean);
+        if (lastCdnFailures.length > 0) {
+          const clients = await self.clients.matchAll({ includeUncontrolled: true });
+          clients.forEach((c) => c.postMessage({ type: 'CDN_CACHE_WARNING', failedCdns: lastCdnFailures }));
+        }
+      })
     ])
   );
   self.skipWaiting();
