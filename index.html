@@ -514,18 +514,21 @@
       </header>
 
       <!-- Finance Sub-tabs -->
-      <nav class="px-4 py-2 bg-slate-50 border-b border-slate-200 grid grid-cols-4 gap-1.5">
+      <nav class="px-4 py-2 bg-slate-50 border-b border-slate-200 grid grid-cols-5 gap-1.5">
         <button type="button" data-fin-tab="resumo" title="Resumo e Lançamentos" class="fin-tab-btn py-2.5 rounded-xl transition tab-active flex items-center justify-center">
           <i data-lucide="wallet" class="w-4 h-4"></i>
         </button>
         <button type="button" data-fin-tab="categorias" title="Análise de Gastos" class="fin-tab-btn py-2.5 rounded-xl transition text-slate-600 hover:bg-slate-200/60 flex items-center justify-center">
           <i data-lucide="pie-chart" class="w-4 h-4"></i>
         </button>
-        <button type="button" data-fin-tab="investimentos" title="Investimentos" class="fin-tab-btn py-2.5 rounded-xl transition text-slate-600 hover:bg-slate-200/60 flex items-center justify-center">
+        <button type="button" data-fin-tab="investimentos" title="Patrimônio e Dívidas" class="fin-tab-btn py-2.5 rounded-xl transition text-slate-600 hover:bg-slate-200/60 flex items-center justify-center">
           <i data-lucide="trending-up" class="w-4 h-4"></i>
         </button>
         <button type="button" data-fin-tab="metas" title="Metas Financeiras" class="fin-tab-btn py-2.5 rounded-xl transition text-slate-600 hover:bg-slate-200/60 flex items-center justify-center">
           <i data-lucide="target" class="w-4 h-4"></i>
+        </button>
+        <button type="button" data-fin-tab="calendario" title="Calendário Financeiro" class="fin-tab-btn py-2.5 rounded-xl transition text-slate-600 hover:bg-slate-200/60 flex items-center justify-center">
+          <i data-lucide="calendar" class="w-4 h-4"></i>
         </button>
       </nav>
 
@@ -642,6 +645,46 @@
           </div>
         </div>
         <div id="fin-investments-list" class="space-y-2.5"></div>
+
+        <!-- Patrimônio Líquido, Outros Ativos e Dívidas -->
+        <div class="bg-indigo-50/80 border border-indigo-200 rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-800">Patrimônio Líquido</h4>
+            <span id="fin-net-worth-badge" class="text-[10px] font-semibold text-indigo-600"></span>
+          </div>
+          <p id="fin-net-worth-total" class="text-xl font-extrabold text-indigo-900 tabular-nums money-val">¥0</p>
+          <div id="fin-net-worth-breakdown" class="grid grid-cols-2 gap-1.5 text-[11px] text-slate-600 pt-1"></div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Outros Ativos (Imóvel, Veículo, Reserva)</h4>
+          <form id="form-other-asset" class="grid grid-cols-12 gap-2 text-xs">
+            <input type="text" id="oa-name" required placeholder="Descrição do ativo" class="col-span-5 border border-slate-300 rounded-xl px-2.5 py-2" />
+            <select id="oa-currency" class="col-span-3 border border-slate-300 rounded-xl px-1.5 py-2 bg-white"><option value="JPY">JPY (¥)</option>
+              <option value="BRL">BRL (R$)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option></select>
+            <input type="number" id="oa-value" required min="0" step="any" placeholder="Valor" class="col-span-2 border border-slate-300 rounded-xl px-2 py-2" />
+            <button type="submit" class="col-span-2 rounded-xl bg-indigo-600 text-white font-bold accent-bg">+</button>
+          </form>
+          <div id="fin-other-assets-list" class="space-y-1.5"></div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-rose-600">Dívidas &amp; Financiamentos</h4>
+          <form id="form-debt" class="grid grid-cols-12 gap-2 text-xs">
+            <input type="text" id="debt-name" required placeholder="Nome da dívida" class="col-span-5 border border-slate-300 rounded-xl px-2.5 py-2" />
+            <select id="debt-currency" class="col-span-3 border border-slate-300 rounded-xl px-1.5 py-2 bg-white"><option value="JPY">JPY (¥)</option>
+              <option value="BRL">BRL (R$)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option></select>
+            <input type="number" id="debt-remaining" required min="0" step="any" placeholder="Saldo dev." class="col-span-4 border border-slate-300 rounded-xl px-2 py-2" />
+            <input type="number" id="debt-installment" min="0" step="any" placeholder="Parcela mensal" class="col-span-5 border border-slate-300 rounded-xl px-2.5 py-2" />
+            <input type="number" id="debt-due-day" min="1" max="31" placeholder="Dia venc." class="col-span-5 border border-slate-300 rounded-xl px-2.5 py-2" />
+            <button type="submit" class="col-span-2 rounded-xl bg-rose-600 text-white font-bold">+</button>
+          </form>
+          <div id="fin-debts-list" class="space-y-1.5"></div>
+        </div>
       </section>
 
       <!-- Fin Tab 3: Metas -->
@@ -656,6 +699,22 @@
           </button>
         </div>
         <div id="fin-goals-list" class="space-y-3"></div>
+      </section>
+
+      <!-- Fin Tab 5: Calendário Financeiro -->
+      <section id="fin-tab-calendario" class="hidden flex-1 p-4 sm:p-5 space-y-4 overflow-y-auto pb-24">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="font-bold text-slate-900">Calendário Financeiro</h3>
+            <p class="text-xs text-slate-500">Recebimentos, vencimentos, dívidas e documentos</p>
+          </div>
+          <span id="fin-cal-month-badge" class="text-xs font-bold text-indigo-600 capitalize">--</span>
+        </div>
+        <div id="fin-calendar-grid" class="grid grid-cols-7 gap-1 text-center text-[11px]"></div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Agenda do Mês</h4>
+          <div id="fin-calendar-events" class="space-y-2 text-xs"></div>
+        </div>
       </section>
     </div>
 
@@ -1524,6 +1583,10 @@
             <label class="block text-xs font-semibold text-slate-600 mb-1">Conta destino</label>
             <select id="tx-to-account" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"></select>
           </div>
+          <div id="tx-to-amount-wrap" class="hidden col-span-2 bg-indigo-50 border border-indigo-200 rounded-xl p-2.5 space-y-1">
+            <label id="tx-to-amount-label" class="block text-xs font-semibold text-indigo-800">Valor creditado na conta destino *</label>
+            <input type="number" id="tx-to-amount" min="0" step="any" placeholder="Valor na moeda de destino" class="w-full border border-indigo-300 rounded-xl px-3 py-1.5 bg-white text-xs" />
+          </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" data-close-modal="modal-transaction" class="px-4 py-2 rounded-xl font-semibold text-slate-600 bg-slate-100">Cancelar</button>
@@ -2081,6 +2144,30 @@
           <button type="submit" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold accent-bg">Salvar Cotação</button>
         </form>
         <div id="fx-rates-list" class="space-y-1.5 pt-2 border-t border-slate-200"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Recuperação de Dados Corrompidos -->
+  <div id="modal-data-recovery" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-3.5 text-sm">
+      <div class="flex items-center gap-2.5 text-rose-600">
+        <i data-lucide="alert-triangle" class="w-6 h-6 shrink-0"></i>
+        <h3 class="font-bold text-base">Falha ao ler dados salvos</h3>
+      </div>
+      <p class="text-xs text-slate-600">O conteúdo armazenado no navegador apresentou erro de leitura. Para evitar perda de dados, o Meu Hub <strong>preservou o conteúdo bruto</strong> e bloqueou a gravação automática.</p>
+      <p id="recovery-reason-text" class="text-[11px] font-mono bg-slate-100 rounded-xl p-2 text-slate-700 break-all"></p>
+      <div class="space-y-2 pt-1 text-xs">
+        <button type="button" id="btn-rec-download-raw" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold">1. Baixar conteúdo bruto para diagnóstico</button>
+        <label class="block w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-center cursor-pointer accent-bg">
+          2. Restaurar Backup (.mhbk)
+          <input type="file" id="input-rec-mhbk" accept=".mhbk" class="hidden" />
+        </label>
+        <label class="block w-full py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-center cursor-pointer">
+          Restaurar Backup (.json)
+          <input type="file" id="input-rec-json" accept=".json" class="hidden" />
+        </label>
+        <button type="button" id="btn-rec-reset" class="w-full py-2 rounded-xl text-rose-600 hover:bg-rose-50 font-semibold">Iniciar novo banco vazio (após salvar diagnóstico)</button>
       </div>
     </div>
   </div>

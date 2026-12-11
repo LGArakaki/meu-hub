@@ -288,3 +288,55 @@ let confirmCallback = null;
 
 
 if (typeof initBackupListeners === 'function') initBackupListeners();
+
+function checkAndShowRecoveryModal() {
+  if (!storageRecoveryState || !storageRecoveryState.corrupted) return;
+  const modal = document.getElementById('modal-data-recovery');
+  if (!modal) return;
+  document.getElementById('recovery-reason-text').textContent = `Diagnóstico: ${storageRecoveryState.reason || 'erro de leitura'}`;
+  modal.classList.remove('hidden');
+
+  document.getElementById('btn-rec-download-raw').onclick = () => {
+    const raw = storageRecoveryState.rawBackup || localStorage.getItem(CORRUPTED_BACKUP_KEY) || '';
+    downloadFile(`meu_hub_diagnostico_${new Date().toISOString().slice(0, 10)}.txt`, raw, 'text/plain;charset=utf-8;');
+    showToast('Conteúdo bruto salvo para diagnóstico.', 'info');
+  };
+  document.getElementById('input-rec-mhbk').onchange = (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (f) askEncryptedBackupPass(false, (p) => restoreUnifiedEncryptedBackup(f, p));
+  };
+  document.getElementById('input-rec-json').onchange = (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (!parsed || !Array.isArray(parsed.companies)) throw new Error('Formato inválido');
+        state = migrateState(parsed);
+        if (saveState(true)) {
+          clearCorruptionState();
+          modal.classList.add('hidden');
+          applyTheme(); renderHome(); renderDashboard();
+          showToast('Dados recuperados do backup JSON!', 'success');
+        }
+      } catch (err) {
+        showToast('Backup JSON inválido.', 'error');
+      }
+    };
+    reader.readAsText(file);
+  };
+  document.getElementById('btn-rec-reset').onclick = () => {
+    openConfirm('Iniciar banco vazio', 'Tem certeza? Certifique-se de ter baixado o conteúdo bruto antes. Continuar?', () => {
+      state = getDefaultState();
+      clearCorruptionState();
+      saveState(true);
+      modal.classList.add('hidden');
+      renderHome(); renderDashboard();
+      showToast('Novo banco inicializado.', 'info');
+    });
+  };
+}
+checkAndShowRecoveryModal();

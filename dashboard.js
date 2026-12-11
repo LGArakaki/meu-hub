@@ -1,4 +1,4 @@
-// Meu Hub - Painel Inicial (Dashboard & Consolidação Multi-Moeda)
+// Meu Hub - Painel Inicial (Dashboard, Patrimônio Líquido & Consolidação Multi-Moeda)
 
 let privacyMode = false;
 
@@ -26,7 +26,7 @@ async function renderDashboard() {
   const monthBadge = document.getElementById('dash-month-badge');
   if (monthBadge) monthBadge.textContent = now.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 
-  const fin = state.finance || { accounts: [], transactions: [], investments: [], goals: [], fxRates: [] };
+  const fin = state.finance || { accounts: [], transactions: [], investments: [], otherAssets: [], debts: [], goals: [], fxRates: [] };
   const baseCurr = normalizeCurrencyCode(fin.baseCurrency || (state.companies[0] ? state.companies[0].currency : 'JPY'));
 
   // 1. Consolidação do Meu Ponto por empresa e moeda
@@ -74,7 +74,7 @@ async function renderDashboard() {
     }
   });
 
-  // 2. Receitas extras e despesas (sem duplicar pagamentos vinculados)
+  // 2. Receitas extras e despesas (sem duplicar pagamentos vinculados e sem contar transferências)
   const extraIncomeByCurr = {};
   const expensesByCurr = {};
   (fin.transactions || []).filter(t => t.date && t.date.startsWith(ym)).forEach((t) => {
@@ -89,7 +89,6 @@ async function renderDashboard() {
     addCurrAmount(expensesByCurr, x.currency || baseCurr, x.amount);
   });
 
-  // Renda prevista = Recebido do Ponto + Pendente estimado do Ponto + Outras receitas
   const predictedIncomeByCurr = {};
   const realizedIncomeByCurr = {};
   new Set([
@@ -101,35 +100,19 @@ async function renderDashboard() {
     realizedIncomeByCurr[code] = (pontoRecByCurr[code] || 0) + (extraIncomeByCurr[code] || 0);
   });
 
-  // 3. Saldo das contas por moeda
-  const accountsByCurr = {};
-  (fin.accounts || []).forEach((acc) => {
-    const accCurr = normalizeCurrencyCode(acc.currency || baseCurr);
-    let b = Number(acc.balance) || 0;
-    (fin.transactions || []).forEach((t) => {
-      if (t.accountId === acc.id) b += t.type === 'income' ? (Number(t.amount) || 0) : -(Number(t.amount) || 0);
-      if (t.type === 'transfer' && t.toAccountId === acc.id) b += (Number(t.amount) || 0);
-    });
-    addCurrAmount(accountsByCurr, accCurr, b);
-  });
+  // 3. Patrimônio Líquido & Saldos (com suporte a transferências multi-moeda e cotações rastreáveis)
+  const nw = computeNetWorthSummary(fin, baseCurr, now);
+  const multiNwCurrencies = Object.keys(nw.netWorthByCurr).filter(k => Math.abs(nw.netWorthByCurr[k]) > 0.0001).length > 1;
+  const nwMainText = (multiNwCurrencies && nw.netWorthFx.ok)
+    ? formatCurrency(nw.netWorthFx.total, baseCurr)
+    : formatMultiCurrency(nw.netWorthByCurr, baseCurr);
+  const nwSub = multiNwCurrencies
+    ? (nw.netWorthFx.ok
+        ? `Base ${baseCurr}${nw.netWorthFx.hasStaleRates ? ' · ⚠ cotação >30d' : ''}`
+        : 'Moedas separadas (sem cotação)')
+    : 'Ativos − dívidas/parcelas';
 
-  // 4. Patrimônio investido por moeda (com consolidação opcional via taxas cadastradas)
-  const investedByCurr = {};
-  (fin.investments || []).forEach((inv) => {
-    addCurrAmount(investedByCurr, inv.currency || baseCurr, inv.amount);
-  });
-  const invFx = convertCurrencyMap(investedByCurr, baseCurr, fin.fxRates || []);
-  const multiInvCurrencies = Object.keys(investedByCurr).filter(k => Math.abs(investedByCurr[k]) > 0.0001).length > 1;
-  const invSub = multiInvCurrencies
-    ? (invFx.ok
-        ? `Consolidado em ${baseCurr} (${invFx.usedRates.map(r => `${r.from}→${r.to} ${r.rate.toFixed(2)}`).join(', ')})`
-        : `${(fin.investments || []).length} ativo(s) · moedas separadas`)
-    : `${(fin.investments || []).length} ativo(s)`;
-  const invMainText = (multiInvCurrencies && invFx.ok)
-    ? formatCurrency(invFx.total, baseCurr)
-    : formatMultiCurrency(investedByCurr, baseCurr);
-
-  // 5. Metas financeiras
+  // 4. Metas financeiras
   const goals = fin.goals || [];
   const goalsPct = goals.length
     ? Math.round(goals.reduce((a, g) => a + Math.min(100, ((Number(g.saved) || 0) / Math.max(1, Number(g.target))) * 100), 0) / goals.length)
@@ -141,7 +124,6 @@ async function renderDashboard() {
     ? `${partialCount} parcial · ${unpaidCount} sem pgto`
     : (companyPaymentStatus.length ? 'Tudo recebido' : 'Sem lançamentos');
 
-  // Render 8 KPI Cards (2x4) diferenciando claramente previsto x realizado
   document.getElementById('dash-kpi-grid').innerHTML = `
     <button type="button" data-main-nav="view-finance-hub" class="text-left bg-indigo-50/70 border border-dashed border-indigo-300 rounded-2xl p-3.5 hover:shadow-sm transition">
       <div class="flex items-center justify-between gap-1">
@@ -166,13 +148,13 @@ async function renderDashboard() {
     </button>
     <button type="button" data-main-nav="view-finance-hub" class="text-left bg-white border border-slate-200 rounded-2xl p-3.5 hover:shadow-sm transition">
       <p class="text-[11px] font-semibold text-slate-500">Saldo das contas</p>
-      <p class="text-base font-extrabold text-slate-900 mt-0.5 tabular-nums money-val truncate">${formatMultiCurrency(accountsByCurr, baseCurr)}</p>
+      <p class="text-base font-extrabold text-slate-900 mt-0.5 tabular-nums money-val truncate">${formatMultiCurrency(nw.accountsByCurr, baseCurr)}</p>
       <p class="text-[10px] text-slate-400 mt-0.5">${(fin.accounts || []).length} conta(s)</p>
     </button>
     <button type="button" data-main-nav="view-finance-hub" class="text-left bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5 hover:shadow-sm transition">
-      <p class="text-[11px] font-semibold text-indigo-700">Patrimônio investido</p>
-      <p class="text-base font-extrabold text-indigo-700 mt-0.5 tabular-nums money-val truncate">${invMainText}</p>
-      <p class="text-[10px] text-indigo-700/75 mt-0.5 truncate">${esc(invSub)}</p>
+      <p class="text-[11px] font-semibold text-indigo-700">Patrimônio líquido</p>
+      <p class="text-base font-extrabold text-indigo-700 mt-0.5 tabular-nums money-val truncate">${nwMainText}</p>
+      <p class="text-[10px] text-indigo-700/75 mt-0.5 truncate">${esc(nwSub)}</p>
     </button>
     <button type="button" data-main-nav="view-home" class="text-left bg-white border border-slate-200 rounded-2xl p-3.5 hover:shadow-sm transition">
       <p class="text-[11px] font-semibold text-slate-500">A receber (Ponto)</p>
@@ -191,7 +173,7 @@ async function renderDashboard() {
     </button>
   `;
 
-  // Smart Alerts (ponto em aberto, documentos vencendo, vencimentos de despesas/metas)
+  // Smart Alerts (ponto em aberto, despesas/dívidas vencendo, documentos vencendo)
   const alerts = [];
   activePunches.forEach(({ comp }) => {
     alerts.push(`<button type="button" data-open-company="${esc(comp.id)}" class="w-full text-left bg-emerald-50 border border-emerald-200 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-emerald-800 flex items-center justify-between">
@@ -200,15 +182,18 @@ async function renderDashboard() {
     </button>`);
   });
 
-  // Fixed expenses with dueDay near today (<= 5 days)
   const todayDay = now.getDate();
   const dueExps = (state.expenses || []).filter(x => {
     const d = Number(x.dueDay);
     return d >= 1 && d <= 31 && d >= todayDay && (d - todayDay) <= 5;
   });
-  if (dueExps.length > 0) {
+  const dueDebts = (fin.debts || []).filter(x => {
+    const d = Number(x.dueDay);
+    return d >= 1 && d <= 31 && d >= todayDay && (d - todayDay) <= 5 && (Number(x.remainingAmount ?? x.totalAmount) > 0);
+  });
+  if (dueExps.length > 0 || dueDebts.length > 0) {
     alerts.push(`<button type="button" data-main-nav="view-finance-hub" class="w-full text-left bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-amber-800 flex items-center justify-between">
-      <span>${dueExps.length} despesa(s) fixa(s) vencendo nos próximos dias</span>
+      <span>${dueExps.length + dueDebts.length} vencimento(s) próximo(s) (contas/dívidas)</span>
       <i data-lucide="chevron-right" class="w-4 h-4"></i>
     </button>`);
   }

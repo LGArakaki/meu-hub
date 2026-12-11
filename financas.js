@@ -23,12 +23,13 @@
           btn.classList.toggle('tab-active', isTarget);
           btn.classList.toggle('text-slate-600', !isTarget);
         });
-        ['resumo', 'categorias', 'investimentos', 'metas'].forEach(t => {
+        ['resumo', 'categorias', 'investimentos', 'metas', 'calendario'].forEach(t => {
           document.getElementById(`fin-tab-${t}`).classList.toggle('hidden', t !== tab);
         });
         if (tab === 'categorias') renderFinCategories();
         if (tab === 'investimentos') renderFinInvestments();
         if (tab === 'metas') renderFinGoals();
+        if (tab === 'calendario') renderFinCalendar();
       }
 
       function renderFinanceHub() {
@@ -111,7 +112,7 @@
           let accBal = Number(acc.balance) || 0;
           (fin.transactions || []).forEach(t => {
             if (t.accountId === acc.id) accBal += t.type === 'income' ? (Number(t.amount) || 0) : -(Number(t.amount) || 0);
-            if (t.type === 'transfer' && t.toAccountId === acc.id) accBal += (Number(t.amount) || 0);
+            if (t.type === 'transfer' && t.toAccountId === acc.id) accBal += (t.toAmount !== undefined && t.toAmount !== null ? Number(t.toAmount) : Number(t.amount)) || 0;
           });
           return `<div class="bg-white border border-slate-200 rounded-xl p-2.5 flex items-start justify-between gap-1">
             <button type="button" data-edit-account="${esc(acc.id)}" class="text-left min-w-0 flex-1">
@@ -147,6 +148,7 @@
         if (activeFinTab === 'categorias') renderFinCategories();
         if (activeFinTab === 'investimentos') renderFinInvestments();
         if (activeFinTab === 'metas') renderFinGoals();
+        if (activeFinTab === 'calendario') renderFinCalendar();
         lucide.createIcons();
       }
 
@@ -286,6 +288,55 @@
                 </div>
               </div>`;
             }).join('');
+        // Patrimônio Líquido, Outros Ativos e Dívidas
+        const nw = computeNetWorthSummary(fin, baseCurr, new Date());
+        const multiNw = Object.keys(nw.netWorthByCurr).filter(k => Math.abs(nw.netWorthByCurr[k]) > 0.0001).length > 1;
+        document.getElementById('fin-net-worth-total').textContent = (multiNw && nw.netWorthFx.ok)
+          ? formatCurrency(nw.netWorthFx.total, baseCurr)
+          : formatMultiCurrency(nw.netWorthByCurr, baseCurr);
+        document.getElementById('fin-net-worth-badge').textContent = multiNw
+          ? (nw.netWorthFx.ok ? `Consolidado em ${baseCurr}${nw.netWorthFx.hasStaleRates ? ' · ⚠ cotação >30d' : ''}` : 'Moedas separadas')
+          : baseCurr;
+        document.getElementById('fin-net-worth-breakdown').innerHTML = `
+          <div>Contas: <strong class="money-val">${formatMultiCurrency(nw.accountsByCurr, baseCurr)}</strong></div>
+          <div>Invest.: <strong class="money-val">${formatMultiCurrency(nw.investmentsByCurr, baseCurr)}</strong></div>
+          <div>Outros ativos: <strong class="money-val">${formatMultiCurrency(nw.otherAssetsByCurr, baseCurr)}</strong></div>
+          <div class="text-rose-600">Dívidas + Parc.: <strong class="money-val">-${formatMultiCurrency((() => {
+            const d = {};
+            new Set([...Object.keys(nw.debtsByCurr), ...Object.keys(nw.installmentsByCurr)]).forEach(c => { d[c] = (nw.debtsByCurr[c] || 0) + (nw.installmentsByCurr[c] || 0); });
+            return d;
+          })(), baseCurr)}</strong></div>
+        `;
+
+        const otherAssets = fin.otherAssets || [];
+        document.getElementById('fin-other-assets-list').innerHTML = otherAssets.length === 0
+          ? '<p class="text-[11px] text-slate-400">Nenhum outro ativo cadastrado.</p>'
+          : otherAssets.map(o => `
+              <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+                <span><strong>${esc(o.name)}</strong> · ${esc(normalizeCurrencyCode(o.currency || baseCurr))}</span>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-slate-800 tabular-nums money-val">${formatCurrency(o.value, o.currency || baseCurr)}</span>
+                  <button type="button" data-del-oa="${esc(o.id)}" class="text-rose-500 p-0.5"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+            `).join('');
+
+        const debts = fin.debts || [];
+        document.getElementById('fin-debts-list').innerHTML = debts.length === 0
+          ? '<p class="text-[11px] text-slate-400">Nenhuma dívida cadastrada.</p>'
+          : debts.map(d => `
+              <div class="bg-rose-50/60 border border-rose-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+                <div>
+                  <p class="font-bold text-slate-900">${esc(d.name)} · ${esc(normalizeCurrencyCode(d.currency || baseCurr))}</p>
+                  <p class="text-[10px] text-slate-500">${d.installmentAmount ? `Parcela: ${formatCurrency(d.installmentAmount, d.currency || baseCurr)}` : ''}${d.dueDay ? ` · Venc. dia ${d.dueDay}` : ''}</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-rose-700 tabular-nums money-val">${formatCurrency(d.remainingAmount, d.currency || baseCurr)}</span>
+                  <button type="button" data-del-debt="${esc(d.id)}" class="text-rose-500 p-0.5"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+            `).join('');
+
         lucide.createIcons();
       }
 
@@ -470,13 +521,26 @@
         const type = document.getElementById('tx-type').value;
         const accId = document.getElementById('tx-account').value;
         const toAccId = document.getElementById('tx-to-account').value;
+        const fromAcc = (state.finance.accounts || []).find(a => a.id === accId);
+        const toAcc = (state.finance.accounts || []).find(a => a.id === toAccId);
         if (type === 'transfer' && accId === toAccId) {
-          showToast('Escolha contas diferentes para transferir.', 'warning');
+          showToast('Escolha contas diferentes para transferir.', 'error');
           return;
+        }
+        const fromCurr = normalizeCurrencyCode(fromAcc ? fromAcc.currency : document.getElementById('tx-currency').value);
+        const toCurr = normalizeCurrencyCode(toAcc ? toAcc.currency : fromCurr);
+        const isCrossCurr = type === 'transfer' && fromAcc && toAcc && fromCurr !== toCurr;
+        const totalAmt = Number(document.getElementById('tx-amount').value) || 0;
+        let toAmt = totalAmt;
+        if (isCrossCurr) {
+          toAmt = Number(document.getElementById('tx-to-amount').value);
+          if (!(toAmt > 0)) {
+            showToast(`Informe o valor creditado em ${toCurr} na conta destino.`, 'error');
+            return;
+          }
         }
         const nInst = type === 'transfer' ? 1 : Math.max(1, Number(document.getElementById('tx-installments').value) || 1);
         const baseDate = new Date(document.getElementById('tx-date').value + 'T12:00:00');
-        const totalAmt = Number(document.getElementById('tx-amount').value) || 0;
         const perInst = totalAmt / nInst;
         const descBase = document.getElementById('tx-desc').value.trim();
 
@@ -488,8 +552,10 @@
             date: dt.toISOString().slice(0, 10),
             desc: nInst > 1 ? `${descBase} (${i + 1}/${nInst})` : descBase,
             amount: Number(perInst.toFixed(2)),
+            toAmount: isCrossCurr ? Number(toAmt.toFixed(2)) : undefined,
+            toCurrency: isCrossCurr ? toCurr : undefined,
             category: type === 'transfer' ? 'Transferência' : document.getElementById('tx-category').value,
-            currency: normalizeCurrencyCode(document.getElementById('tx-currency').value),
+            currency: type === 'transfer' ? fromCurr : normalizeCurrencyCode(document.getElementById('tx-currency').value),
             accountId: accId,
             toAccountId: type === 'transfer' ? toAccId : ''
           });
@@ -804,7 +870,7 @@
               <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
                 <div>
                   <p class="font-bold text-slate-800">1 ${esc(r.from)} = ${Number(r.rate).toLocaleString('pt-BR', { maximumFractionDigits: 6 })} ${esc(r.to)}</p>
-                  <p class="text-[10px] text-slate-500">${r.date ? new Date(r.date + 'T12:00:00').toLocaleDateString('pt-BR') : '--'} · ${esc(r.source || 'Manual')}</p>
+                  <p class="text-[10px] text-slate-500">${r.date ? new Date(r.date + 'T12:00:00').toLocaleDateString('pt-BR') : '--'} · ${esc(r.source || 'Manual')}${isFxRateStale(r.date) ? ' <span class="text-amber-600 font-bold">⚠ +30d</span>' : ''}</p>
                 </div>
                 <button type="button" data-del-fx="${esc(r.id)}" class="p-1 text-rose-500 hover:text-rose-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
               </div>
@@ -838,7 +904,7 @@
         if (!(rate > 0)) { showToast('Informe uma taxa maior que zero.', 'error'); return; }
         if (!state.finance) state.finance = getDefaultState().finance;
         if (!Array.isArray(state.finance.fxRates)) state.finance.fxRates = [];
-        state.finance.fxRates = state.finance.fxRates.filter(r => !(r.from === from && r.to === to));
+        // Preserva histórico de cotações; a função findFxRate seleciona a mais recente por data
         state.finance.fxRates.push({
           id: `fx_${Date.now()}`,
           from,
@@ -864,3 +930,193 @@
         renderFinanceHub();
         if (typeof renderDashboard === 'function') renderDashboard();
       });
+
+      // ==================== TRANSFERÊNCIA MULTI-MOEDA ====================
+      function updateTransferCurrencyUI() {
+        const type = document.getElementById('tx-type').value;
+        const wrap = document.getElementById('tx-to-amount-wrap');
+        if (!wrap) return;
+        if (type !== 'transfer') { wrap.classList.add('hidden'); return; }
+        const accs = (state.finance && state.finance.accounts) || [];
+        const fromAcc = accs.find(a => a.id === document.getElementById('tx-account').value);
+        const toAcc = accs.find(a => a.id === document.getElementById('tx-to-account').value);
+        const fromCurr = normalizeCurrencyCode(fromAcc ? fromAcc.currency : 'JPY');
+        const toCurr = normalizeCurrencyCode(toAcc ? toAcc.currency : fromCurr);
+        document.getElementById('tx-currency').value = fromCurr;
+        if (fromAcc && toAcc && fromCurr !== toCurr) {
+          wrap.classList.remove('hidden');
+          document.getElementById('tx-to-amount-label').textContent = `Valor creditado em ${toCurr} (${toAcc.name}) *`;
+          const amt = Number(document.getElementById('tx-amount').value) || 0;
+          const fx = findFxRate(fromCurr, toCurr, (state.finance && state.finance.fxRates) || []);
+          if (amt > 0 && fx && !document.getElementById('tx-to-amount').value) {
+            document.getElementById('tx-to-amount').value = (amt * fx.rate).toFixed(toCurr === 'JPY' ? 0 : 2);
+          }
+        } else {
+          wrap.classList.add('hidden');
+        }
+      }
+      ['tx-type', 'tx-account', 'tx-to-account', 'tx-amount'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.addEventListener('change', updateTransferCurrencyUI); el.addEventListener('input', updateTransferCurrencyUI); }
+      });
+
+      // ==================== OUTROS ATIVOS E DÍVIDAS ====================
+      document.getElementById('form-other-asset').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!state.finance) state.finance = getDefaultState().finance;
+        if (!Array.isArray(state.finance.otherAssets)) state.finance.otherAssets = [];
+        state.finance.otherAssets.push({
+          id: `oa_${Date.now()}`,
+          name: document.getElementById('oa-name').value.trim(),
+          currency: normalizeCurrencyCode(document.getElementById('oa-currency').value),
+          value: Number(document.getElementById('oa-value').value) || 0
+        });
+        document.getElementById('oa-name').value = '';
+        document.getElementById('oa-value').value = '';
+        saveState();
+        renderFinInvestments();
+        if (typeof renderDashboard === 'function') renderDashboard();
+        showToast('Ativo adicionado!', 'success');
+      });
+
+      document.getElementById('form-debt').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!state.finance) state.finance = getDefaultState().finance;
+        if (!Array.isArray(state.finance.debts)) state.finance.debts = [];
+        const dueRaw = Number(document.getElementById('debt-due-day').value);
+        state.finance.debts.push({
+          id: `debt_${Date.now()}`,
+          name: document.getElementById('debt-name').value.trim(),
+          currency: normalizeCurrencyCode(document.getElementById('debt-currency').value),
+          remainingAmount: Number(document.getElementById('debt-remaining').value) || 0,
+          installmentAmount: Number(document.getElementById('debt-installment').value) || 0,
+          dueDay: dueRaw >= 1 && dueRaw <= 31 ? dueRaw : null
+        });
+        document.getElementById('debt-name').value = '';
+        document.getElementById('debt-remaining').value = '';
+        document.getElementById('debt-installment').value = '';
+        document.getElementById('debt-due-day').value = '';
+        saveState();
+        renderFinInvestments();
+        if (typeof renderDashboard === 'function') renderDashboard();
+        showToast('Dívida registrada!', 'success');
+      });
+
+      document.addEventListener('click', (e) => {
+        const delOa = e.target.closest('[data-del-oa]');
+        if (delOa) {
+          state.finance.otherAssets = (state.finance.otherAssets || []).filter(x => x.id !== delOa.dataset.delOa);
+          saveState(); renderFinInvestments(); if (typeof renderDashboard === 'function') renderDashboard(); return;
+        }
+        const delDebt = e.target.closest('[data-del-debt]');
+        if (delDebt) {
+          state.finance.debts = (state.finance.debts || []).filter(x => x.id !== delDebt.dataset.delDebt);
+          saveState(); renderFinInvestments(); if (typeof renderDashboard === 'function') renderDashboard();
+        }
+      });
+
+      // ==================== CALENDÁRIO FINANCEIRO ====================
+      async function renderFinCalendar() {
+        const y = finViewDate.getFullYear();
+        const m = finViewDate.getMonth();
+        const ym = `${y}-${String(m + 1).padStart(2, '0')}`;
+        const daysInMonth = new Date(y, m + 1, 0).getDate();
+        const firstDow = new Date(y, m, 1).getDay();
+        const fin = state.finance || {};
+        const baseCurr = normalizeCurrencyCode(fin.baseCurrency || 'JPY');
+        const badge = document.getElementById('fin-cal-month-badge');
+        if (badge) badge.textContent = finViewDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+
+        const eventsByDay = {};
+        const addEv = (day, kind, label, amountText = '') => {
+          const d = Math.min(daysInMonth, Math.max(1, Number(day) || 1));
+          if (!eventsByDay[d]) eventsByDay[d] = [];
+          eventsByDay[d].push({ kind, label, amountText });
+        };
+
+        // 1. Recebimentos previstos (Ponto) no fechamento de cada empresa
+        state.companies.forEach(comp => {
+          const closeDay = comp.closingDay === 'last' ? daysInMonth : Math.min(daysInMonth, Number(comp.closingDay) || daysInMonth);
+          const allRecs = getCompanyRecordsForPeriod(comp.id, finViewDate);
+          const hasAbs = allRecs.some(r => r.dayType === 'absence');
+          const recs = allRecs.filter(r => r.dayType !== 'off' && r.dayType !== 'absence' && r.end);
+          let est = 0;
+          recs.forEach(r => { est += calculateRecordMetrics(r, comp).gross; });
+          est += getMonthlyBonuses(comp, recs.length, hasAbs);
+          if (est > 0) addEv(closeDay, 'expected', `Previsto Ponto: ${comp.name}`, formatCurrency(est, comp.currency || baseCurr));
+        });
+
+        // 2. Pagamentos recebidos
+        state.payments.filter(p => p.date && p.date.startsWith(ym)).forEach(p => {
+          const c = state.companies.find(x => x.id === p.companyId);
+          addEv(Number(p.date.slice(8, 10)), 'received', `Recebido: ${c ? c.name : 'Empresa'}`, formatCurrency(p.amount, c ? c.currency : baseCurr));
+        });
+
+        // 3. Contas fixas e vencimentos
+        (state.expenses || []).forEach(x => {
+          addEv(x.dueDay || 1, 'fixed', `Conta fixa: ${x.name}`, formatCurrency(x.amount, x.currency || baseCurr));
+        });
+
+        // 4. Parcelas de dívidas
+        (fin.debts || []).filter(d => (Number(d.remainingAmount) || 0) > 0).forEach(d => {
+          const val = d.installmentAmount > 0 ? d.installmentAmount : d.remainingAmount;
+          addEv(d.dueDay || 1, 'debt', `Dívida: ${d.name}`, formatCurrency(val, d.currency || baseCurr));
+        });
+
+        // 5. Lançamentos & parcelamentos do mês
+        (fin.transactions || []).filter(t => t.date && t.date.startsWith(ym) && t.type !== 'transfer').forEach(t => {
+          if (t.linkedPaymentId) return;
+          addEv(Number(t.date.slice(8, 10)), t.type === 'income' ? 'received' : 'expense', t.desc, formatCurrency(t.amount, t.currency || baseCurr));
+        });
+
+        // 6. Documentos vencendo no mês
+        try {
+          const allDocs = await docsTx('readonly', s => s.getAll()) || [];
+          allDocs.filter(d => !d.del && d.val && d.val.startsWith(ym)).forEach(d => {
+            addEv(Number(d.val.slice(8, 10)), 'doc', `Doc. vence: ${docNameOf(d)}`, '');
+          });
+        } catch (e) {}
+
+        const headers = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(h => `<div class="font-bold text-slate-400 py-1">${h}</div>`).join('');
+        let cells = '';
+        for (let i = 0; i < firstDow; i++) cells += '<div></div>';
+        for (let d = 1; d <= daysInMonth; d++) {
+          const evs = eventsByDay[d] || [];
+          const hasRec = evs.some(x => x.kind === 'received');
+          const hasExp = evs.some(x => x.kind === 'expected');
+          const hasDue = evs.some(x => x.kind === 'fixed' || x.kind === 'debt' || x.kind === 'expense');
+          const hasDoc = evs.some(x => x.kind === 'doc');
+          const dots = [
+            hasExp ? '<span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>' : '',
+            hasRec ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>' : '',
+            hasDue ? '<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>' : '',
+            hasDoc ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>' : ''
+          ].join('');
+          cells += `<div class="rounded-xl border ${evs.length ? 'border-slate-300 bg-white' : 'border-slate-100 bg-slate-50/60'} p-1 min-h-[40px] flex flex-col items-center justify-between">
+            <span class="font-semibold text-slate-700">${d}</span>
+            <div class="flex gap-0.5">${dots}</div>
+          </div>`;
+        }
+        document.getElementById('fin-calendar-grid').innerHTML = headers + cells;
+
+        const daysSorted = Object.keys(eventsByDay).map(Number).sort((a, b) => a - b);
+        const badgeCls = {
+          expected: 'bg-indigo-100 text-indigo-700',
+          received: 'bg-emerald-100 text-emerald-700',
+          fixed: 'bg-amber-100 text-amber-800',
+          debt: 'bg-rose-100 text-rose-700',
+          expense: 'bg-rose-50 text-rose-600',
+          doc: 'bg-amber-100 text-amber-800'
+        };
+        document.getElementById('fin-calendar-events').innerHTML = daysSorted.length === 0
+          ? '<p class="text-slate-400 text-center py-3">Nenhum evento financeiro neste mês.</p>'
+          : daysSorted.map(d => eventsByDay[d].map(ev => `
+              <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded font-bold shrink-0 ${badgeCls[ev.kind] || 'bg-slate-100 text-slate-700'}">Dia ${String(d).padStart(2, '0')}</span>
+                  <span class="truncate text-slate-800 font-medium">${esc(ev.label)}</span>
+                </div>
+                ${ev.amountText ? `<span class="font-bold tabular-nums money-val shrink-0">${esc(ev.amountText)}</span>` : ''}
+              </div>
+            `).join('')).join('');
+      }

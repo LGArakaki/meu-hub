@@ -127,7 +127,7 @@ function calculateRecordMetrics(rec, baseComp) {
       : (useExactNightBreak ? (isNight ? normNightScale : normDayScale) : normScale);
     if (weightMin <= 0) continue;
 
-    // Real calendar day of each worked minute (supports shifts crossing midnight & weekends)
+    // Real calendar day of each worked minute
     const dow = cur.getDay();
     if (dow === 6) satMinRaw += weightMin;
     else if (dow === 0) sunMinRaw += weightMin;
@@ -199,42 +199,188 @@ function formatMultiCurrency(currMap, defaultCurr = 'JPY') {
   return entries.map(([code, val]) => formatCurrency(val, code)).join(' · ');
 }
 
-function findFxRate(fromCode, toCode, fxRates = []) {
-  const from = normalizeCurrencyCode(fromCode);
-  const to = normalizeCurrencyCode(toCode);
-  if (from === to) return { rate: 1, date: '', source: 'Mesma moeda', inverted: false };
-  const list = Array.isArray(fxRates) ? fxRates : [];
-  const direct = list.find(r => normalizeCurrencyCode(r.from) === from && normalizeCurrencyCode(r.to) === to && Number(r.rate) > 0);
-  if (direct) return { rate: Number(direct.rate), date: direct.date || '', source: direct.source || 'Manual', inverted: false };
-  const inv = list.find(r => normalizeCurrencyCode(r.from) === to && normalizeCurrencyCode(r.to) === from && Number(r.rate) > 0);
-  if (inv) return { rate: 1 / Number(inv.rate), date: inv.date || '', source: inv.source || 'Manual (invertida)', inverted: true };
-  return null;
+function isFxRateStale(dateStr, refDate = new Date(), maxDays = 30) {
+  if (!dateStr) return true;
+  const d = new Date(String(dateStr).slice(0, 10) + 'T12:00:00');
+  if (isNaN(d.getTime())) return true;
+  const diffDays = Math.floor((refDate.getTime() - d.getTime()) / 86400000);
+  return diffDays > maxDays;
 }
 
-function convertCurrencyMap(currMap, baseCurrency = 'JPY', fxRates = []) {
+function findDirectOrInverseFx(from, to, fxRates = [], refDate = new Date()) {
+  const list = Array.isArray(fxRates) ? fxRates : [];
+  const candidates = [];
+  list.forEach((r) => {
+    if (!r || !(Number(r.rate) > 0)) return;
+    const rf = normalizeCurrencyCode(r.from);
+    const rt = normalizeCurrencyCode(r.to);
+    if (rf === from && rt === to) {
+      candidates.push({
+        rate: Number(r.rate),
+        date: r.date || '',
+        source: r.source || 'Manual',
+        inverted: false,
+        stale: isFxRateStale(r.date, refDate),
+        via: null
+      });
+    } else if (rf === to && rt === from) {
+      candidates.push({
+        rate: 1 / Number(r.rate),
+        date: r.date || '',
+        source: `${r.source || 'Manual'} (invertida)`,
+        inverted: true,
+        stale: isFxRateStale(r.date, refDate),
+        via: null
+      });
+    }
+  });
+  if (candidates.length === 0) return null;
+  // Select the most recent valid rate
+  candidates.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  return candidates[0];
+}
+
+function findFxRate(fromCode, toCode, fxRates = [], refDate = new Date()) {
+  const from = normalizeCurrencyCode(fromCode);
+  const to = normalizeCurrencyCode(toCode);
+  if (from === to) return { rate: 1, date: '', source: 'Mesma moeda', inverted: false, stale: false, via: null };
+
+  const direct = findDirectOrInverseFx(from, to, fxRates, refDate);
+  if (direct) return direct;
+
+  // 2-hop intermediate currency triangulation (only with valid traceable rates)
+  const mids = ['USD', 'JPY', 'BRL', 'EUR'].filter(c => c !== from && c !== to);
+  let bestTri = null;
+  for (const mid of mids) {
+    const leg1 = findDirectOrInverseFx(from, mid, fxRates, refDate);
+    const leg2 = findDirectOrInverseFx(mid, to, fxRates, refDate);
+    if (leg1 && leg2) {
+      const olderDate = (!leg1.date || !leg2.date) ? (leg1.date || leg2.date) : (leg1.date < leg2.date ? leg1.date : leg2.date);
+      const tri = {
+        rate: leg1.rate * leg2.rate,
+        date: olderDate,
+        source: `${leg1.source} + ${leg2.source} (via ${mid})`,
+        inverted: false,
+        stale: leg1.stale || leg2.stale,
+        via: mid,
+        legs: [leg1, leg2]
+      };
+      if (!bestTri || (tri.date || '') > (bestTri.date || '')) {
+        bestTri = tri;
+      }
+    }
+  }
+  return bestTri;
+}
+
+function convertCurrencyMap(currMap, baseCurrency = 'JPY', fxRates = [], refDate = new Date()) {
   const base = normalizeCurrencyCode(baseCurrency);
   const entries = Object.entries(currMap || {}).filter(([, v]) => Math.abs(v) > 0.0001);
-  if (entries.length === 0) return { ok: true, total: 0, baseCurrency: base, usedRates: [], missing: [] };
+  if (entries.length === 0) return { ok: true, total: 0, baseCurrency: base, usedRates: [], missing: [], hasStaleRates: false };
   let total = 0;
   const usedRates = [];
   const missing = [];
+  let hasStaleRates = false;
   for (const [code, val] of entries) {
     if (code === base) {
       total += val;
       continue;
     }
-    const fx = findFxRate(code, base, fxRates);
+    const fx = findFxRate(code, base, fxRates, refDate);
     if (!fx) {
       missing.push(code);
     } else {
       total += val * fx.rate;
+      if (fx.stale) hasStaleRates = true;
       usedRates.push({ from: code, to: base, ...fx });
     }
   }
   if (missing.length > 0) {
-    return { ok: false, total: null, baseCurrency: base, usedRates, missing };
+    return { ok: false, total: null, baseCurrency: base, usedRates, missing, hasStaleRates };
   }
-  return { ok: true, total, baseCurrency: base, usedRates, missing: [] };
+  return { ok: true, total, baseCurrency: base, usedRates, missing: [], hasStaleRates };
+}
+
+function computeNetWorthSummary(fin = {}, baseCurrency = 'JPY', refDate = new Date()) {
+  const base = normalizeCurrencyCode(fin.baseCurrency || baseCurrency || 'JPY');
+  const fxRates = Array.isArray(fin.fxRates) ? fin.fxRates : [];
+  const endOfMonth = new Date(refDate.getFullYear(), refDate.getMonth() + 1, 0).toISOString().slice(0, 10);
+
+  const accountsByCurr = {};
+  (fin.accounts || []).forEach((acc) => {
+    const accCurr = normalizeCurrencyCode(acc.currency || base);
+    let b = Number(acc.balance) || 0;
+    (fin.transactions || []).forEach((t) => {
+      if (t.date && t.date > endOfMonth) return; // Parcelas futuras são deduzidas em installmentsByCurr sem dupla contagem
+      if (t.accountId === acc.id) {
+        if (t.type === 'income') b += (Number(t.amount) || 0);
+        else b -= (Number(t.amount) || 0); // expense or transfer out
+      }
+      if (t.type === 'transfer' && t.toAccountId === acc.id) {
+        const credit = t.toAmount !== undefined && t.toAmount !== null ? Number(t.toAmount) : Number(t.amount);
+        b += (credit || 0);
+      }
+    });
+    accountsByCurr[accCurr] = (accountsByCurr[accCurr] || 0) + b;
+  });
+
+  const investmentsByCurr = {};
+  (fin.investments || []).forEach((inv) => {
+    const cur = normalizeCurrencyCode(inv.currency || base);
+    investmentsByCurr[cur] = (investmentsByCurr[cur] || 0) + (Number(inv.amount) || 0);
+  });
+
+  const otherAssetsByCurr = {};
+  (fin.otherAssets || []).forEach((oa) => {
+    const cur = normalizeCurrencyCode(oa.currency || base);
+    otherAssetsByCurr[cur] = (otherAssetsByCurr[cur] || 0) + (Number(oa.value) || 0);
+  });
+
+  const debtsByCurr = {};
+  (fin.debts || []).forEach((d) => {
+    const cur = normalizeCurrencyCode(d.currency || base);
+    const rem = d.remainingAmount !== undefined ? Number(d.remainingAmount) : Number(d.totalAmount);
+    debtsByCurr[cur] = (debtsByCurr[cur] || 0) + Math.max(0, rem || 0);
+  });
+
+  // Future installments (expense transactions dated after end of current month)
+  const installmentsByCurr = {};
+  (fin.transactions || []).forEach((t) => {
+    if (t.type === 'expense' && t.date && t.date > endOfMonth) {
+      const cur = normalizeCurrencyCode(t.currency || base);
+      installmentsByCurr[cur] = (installmentsByCurr[cur] || 0) + (Number(t.amount) || 0);
+    }
+  });
+
+  const allCurrs = new Set([
+    ...Object.keys(accountsByCurr),
+    ...Object.keys(investmentsByCurr),
+    ...Object.keys(otherAssetsByCurr),
+    ...Object.keys(debtsByCurr),
+    ...Object.keys(installmentsByCurr)
+  ]);
+
+  const netWorthByCurr = {};
+  allCurrs.forEach((c) => {
+    netWorthByCurr[c] =
+      (accountsByCurr[c] || 0) +
+      (investmentsByCurr[c] || 0) +
+      (otherAssetsByCurr[c] || 0) -
+      (debtsByCurr[c] || 0) -
+      (installmentsByCurr[c] || 0);
+  });
+
+  const netWorthFx = convertCurrencyMap(netWorthByCurr, base, fxRates, refDate);
+  return {
+    baseCurrency: base,
+    accountsByCurr,
+    investmentsByCurr,
+    otherAssetsByCurr,
+    debtsByCurr,
+    installmentsByCurr,
+    netWorthByCurr,
+    netWorthFx
+  };
 }
 
 function toLocalInputValue(date) {
@@ -306,8 +452,10 @@ if (typeof module !== 'undefined' && module.exports) {
     formatCurrency,
     summarizeByCurrency,
     formatMultiCurrency,
+    isFxRateStale,
     findFxRate,
     convertCurrencyMap,
+    computeNetWorthSummary,
     toLocalInputValue,
     getPeriodRange,
     buildRateSnapshot

@@ -1,6 +1,7 @@
-// Meu Hub - State Persistence, Migrations & IndexedDB
+// Meu Hub - State Persistence, Migrations, Recovery & IndexedDB
 
 const STORAGE_KEY = 'meu_ponto_empresas_v1';
+const CORRUPTED_BACKUP_KEY = 'meu_ponto_empresas_v1_corrupted_backup';
 const IDB_NAME = 'meu_ponto_files_db';
 const IDB_STORE = 'payslips';
 const DOCS_DB_NAME = 'meu_ponto_docs_db';
@@ -10,6 +11,12 @@ let memoryPayslipsFallback = [];
 let memoryDocsFallback = [];
 let idbPayslipsTemporary = false;
 let idbDocsTemporary = false;
+
+let storageRecoveryState = {
+  corrupted: false,
+  rawBackup: null,
+  reason: ''
+};
 
 function getDefaultState() {
   return {
@@ -27,6 +34,8 @@ function getDefaultState() {
       accounts: [],
       transactions: [],
       investments: [],
+      otherAssets: [],
+      debts: [],
       goals: [],
       budgets: {}
     },
@@ -50,6 +59,8 @@ function migrateState(parsed) {
   if (!Array.isArray(fin.accounts)) fin.accounts = [];
   if (!Array.isArray(fin.transactions)) fin.transactions = [];
   if (!Array.isArray(fin.investments)) fin.investments = [];
+  if (!Array.isArray(fin.otherAssets)) fin.otherAssets = [];
+  if (!Array.isArray(fin.debts)) fin.debts = [];
   if (!Array.isArray(fin.goals)) fin.goals = [];
   if (!Array.isArray(fin.fxRates)) fin.fxRates = [];
   if (!fin.budgets || typeof fin.budgets !== 'object') fin.budgets = {};
@@ -59,7 +70,7 @@ function migrateState(parsed) {
     : 'JPY';
   if (!fin.baseCurrency) fin.baseCurrency = defaultCurr;
 
-  // Backfill rateSnapshot on legacy Ponto records so future company edits never alter history
+  // Backfill rateSnapshot on legacy Ponto records
   if (typeof buildRateSnapshot === 'function') {
     parsed.records.forEach((r) => {
       if (!r || r.dayType === 'off' || r.dayType === 'absence') return;
@@ -75,7 +86,7 @@ function migrateState(parsed) {
     });
   }
 
-  // Preserve original currency on finance entries (defaulting legacy entries cleanly)
+  // Preserve original currency on finance entries
   if (typeof normalizeCurrencyCode === 'function') {
     fin.accounts.forEach((a) => { if (a && !a.currency) a.currency = fin.baseCurrency; });
     fin.transactions.forEach((t) => {
@@ -86,6 +97,8 @@ function migrateState(parsed) {
       }
     });
     fin.investments.forEach((i) => { if (i && !i.currency) i.currency = fin.baseCurrency; });
+    fin.otherAssets.forEach((o) => { if (o && !o.currency) o.currency = fin.baseCurrency; });
+    fin.debts.forEach((d) => { if (d && !d.currency) d.currency = fin.baseCurrency; });
     fin.goals.forEach((g) => { if (g && !g.currency) g.currency = fin.baseCurrency; });
     parsed.expenses.forEach((x) => { if (x && !x.currency) x.currency = fin.baseCurrency; });
   }
@@ -94,16 +107,36 @@ function migrateState(parsed) {
 }
 
 function loadState() {
+  storageRecoveryState = { corrupted: false, rawBackup: null, reason: '' };
+  let raw = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.companies)) {
-        return migrateState(parsed);
-      }
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch (e) {
+    storageRecoveryState = { corrupted: true, rawBackup: null, reason: 'Armazenamento local inacessível.' };
+    return getDefaultState();
+  }
+  if (!raw) return getDefaultState();
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.companies)) {
+      throw new Error('Estrutura de dados inválida');
     }
-  } catch (e) {}
-  return getDefaultState();
+    return migrateState(parsed);
+  } catch (e) {
+    // Preserve raw corrupted content instead of silently overwriting it
+    try { localStorage.setItem(CORRUPTED_BACKUP_KEY, raw); } catch (err) {}
+    storageRecoveryState = {
+      corrupted: true,
+      rawBackup: raw,
+      reason: e && e.message ? e.message : 'JSON corrompido'
+    };
+    return getDefaultState();
+  }
+}
+
+function clearCorruptionState() {
+  storageRecoveryState = { corrupted: false, rawBackup: null, reason: '' };
+  try { localStorage.removeItem(CORRUPTED_BACKUP_KEY); } catch (e) {}
 }
 
 function esc(v) {
@@ -115,12 +148,20 @@ function esc(v) {
     .replace(/'/g, '&#39;');
 }
 
-function saveState() {
+function saveState(forceOverwrite = false) {
+  if (storageRecoveryState.corrupted && !forceOverwrite) {
+    if (typeof showToast === 'function') {
+      showToast('Gravação bloqueada: armazenamento anterior corrompido preservado. Use a recuperação de dados.', 'error');
+    }
+    return false;
+  }
   try {
     const serialized = JSON.stringify(state);
     localStorage.setItem(STORAGE_KEY, serialized);
     const verify = localStorage.getItem(STORAGE_KEY);
-    if (verify === null) throw new Error('Verificação de gravação falhou');
+    if (verify === null || verify.length !== serialized.length) {
+      throw new Error('Verificação de gravação falhou');
+    }
     const lbl = document.getElementById('last-saved-label');
     if (lbl) lbl.textContent = `Salvo em ${new Date().toLocaleTimeString('pt-BR')}`;
     return true;
@@ -164,7 +205,7 @@ function openPayslipDB() {
       }
     };
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onerror = () => reject(req.error || new Error('Erro ao abrir IndexedDB de holerites'));
   });
 }
 
@@ -183,7 +224,7 @@ async function savePayslipRecord(item) {
     idbPayslipsTemporary = true;
     memoryPayslipsFallback = [...memoryPayslipsFallback.filter(x => x.id !== item.id), item];
     warnTemporaryStorage('holerites/fotos');
-    return { ok: true, temporary: true };
+    return { ok: true, temporary: true, error: e && e.message };
   }
 }
 
@@ -205,15 +246,36 @@ async function listPayslipsByCompany(companyId) {
 async function listAllPayslipRecords() {
   try {
     const db = await openPayslipDB();
-    return await new Promise((res, rej) => {
+    const res = await new Promise((resolve, rej) => {
       const tx = db.transaction(IDB_STORE, 'readonly');
       const req = tx.objectStore(IDB_STORE).getAll();
-      req.onsuccess = () => res(req.result || []);
+      req.onsuccess = () => resolve(req.result || []);
       req.onerror = () => rej(req.error);
     });
+    return res;
   } catch (e) {
+    idbPayslipsTemporary = true;
     return memoryPayslipsFallback || [];
   }
+}
+
+async function replaceAllPayslipsTransactional(items) {
+  const db = await openPayslipDB();
+  await new Promise((res, rej) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    const store = tx.objectStore(IDB_STORE);
+    store.clear();
+    for (const item of items) store.put(item);
+    tx.oncomplete = res;
+    tx.onerror = tx.onabort = () => rej(tx.error || new Error('Falha na transação de holerites'));
+  });
+  // Verify persisted count
+  const verify = await listAllPayslipRecords();
+  if (verify.length !== items.length) {
+    throw new Error(`Confirmação de holerites falhou (${verify.length}/${items.length})`);
+  }
+  idbPayslipsTemporary = false;
+  return verify.length;
 }
 
 async function deletePayslipById(id) {
@@ -240,8 +302,36 @@ function openDocsDB() {
       }
     };
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onerror = () => reject(req.error || new Error('Erro ao abrir IndexedDB de documentos'));
   });
+}
+
+async function listAllDocRecordsStrict() {
+  const db = await openDocsDB();
+  return new Promise((res, rej) => {
+    const t = db.transaction(DOCS_STORE, 'readonly');
+    const r = t.objectStore(DOCS_STORE).getAll();
+    t.oncomplete = () => res(r.result || []);
+    t.onerror = t.onabort = () => rej(t.error || new Error('Erro ao ler documentos'));
+  });
+}
+
+async function replaceAllDocsTransactional(docs) {
+  const db = await openDocsDB();
+  await new Promise((res, rej) => {
+    const t = db.transaction(DOCS_STORE, 'readwrite');
+    const store = t.objectStore(DOCS_STORE);
+    store.clear();
+    for (const rec of docs) store.put(rec);
+    t.oncomplete = res;
+    t.onerror = t.onabort = () => rej(t.error || new Error('Falha na transação de documentos'));
+  });
+  const verify = await listAllDocRecordsStrict();
+  if (verify.length !== docs.length) {
+    throw new Error(`Confirmação de documentos falhou (${verify.length}/${docs.length})`);
+  }
+  idbDocsTemporary = false;
+  return verify.length;
 }
 
 async function docsTx(modeStr, fn) {

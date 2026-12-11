@@ -1,4 +1,4 @@
-// Meu Hub - Backup Criptografado (.mhbk) e JSON
+// Meu Hub - Backup Criptografado (.mhbk) e JSON (Transacional com Rollback)
 
 const MHBK_MAGIC_V1 = 'MHBK1';
 const MHBK_MAGIC_V2 = 'MHBK2';
@@ -40,16 +40,25 @@ function askEncryptedBackupPass(isCreate, onRun) {
     } catch (err) {
       document.getElementById('btn-enc-pass-ok').disabled = false;
       document.getElementById('enc-pass-msg').textContent = isCreate
-        ? 'Erro ao gerar backup.'
-        : (err && err.message && err.message.startsWith('Integridade') ? err.message : 'Senha incorreta ou arquivo inválido/corrompido.');
+        ? (err && err.message ? err.message : 'Erro ao gerar backup.')
+        : (err && err.message ? err.message : 'Senha incorreta ou arquivo inválido/corrompido.');
     }
   };
   document.getElementById('modal-enc-pass').classList.remove('hidden');
 }
 
 async function createUnifiedEncryptedBackup(pass) {
-  const allDocs = (await docsTx('readonly', s => s.getAll())) || [];
-  const allPayslips = await listAllPayslipRecords();
+  let allDocs = [];
+  let allPayslips = [];
+  try {
+    allDocs = await listAllDocRecordsStrict();
+  } catch (e) {
+    throw new Error('Falha ao ler documentos do IndexedDB para backup.');
+  }
+  allPayslips = await listAllPayslipRecords();
+  if (idbPayslipsTemporary) {
+    throw new Error('Armazenamento de holerites/fotos está em modo temporário.');
+  }
 
   const blobs = [];
   const docMeta = allDocs.map(r => ({
@@ -100,7 +109,12 @@ async function restoreUnifiedEncryptedBackup(file, pass) {
   const salt = buf.slice(5, 21);
   const iv = buf.slice(21, 33);
   const cipher = buf.slice(33);
-  const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await deriveAesKey(pass, salt), cipher);
+  let decrypted;
+  try {
+    decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await deriveAesKey(pass, salt), cipher);
+  } catch (e) {
+    throw new Error('Senha incorreta ou arquivo adulterado.');
+  }
 
   let plainBuf = decrypted;
   if (magic === MHBK_MAGIC_V2) {
@@ -138,31 +152,48 @@ async function restoreUnifiedEncryptedBackup(file, pass) {
       restoredDocs.push({ ...d, pages });
     }
   }
+  const restoredPayslips = Array.isArray(info.payslips) ? info.payslips : [];
 
-  // Safe non-destructive state swap with rollback if localStorage save fails
+  // Snapshot previous state & IndexedDB stores for transactional rollback
   const prevStateSnapshot = JSON.parse(JSON.stringify(state));
-  state = migrateState(info.state);
-  if (!saveState()) {
-    state = prevStateSnapshot;
-    throw new Error('Falha ao gravar dados no navegador.');
+  const prevWasCorrupted = storageRecoveryState.corrupted;
+  let prevDocs = [];
+  let prevPayslips = [];
+  try {
+    prevDocs = await listAllDocRecordsStrict();
+    prevPayslips = await listAllPayslipRecords();
+  } catch (e) {
+    throw new Error('IndexedDB indisponível: restauração cancelada para evitar gravação apenas temporária.');
   }
 
-  if (Array.isArray(info.payslips)) {
-    for (const ps of info.payslips) {
-      await savePayslipRecord(ps);
+  try {
+    state = migrateState(info.state);
+    if (!saveState(true)) {
+      throw new Error('Falha ao gravar dados principais no navegador.');
     }
-  }
-  for (const rec of restoredDocs) {
-    memoryDocsFallback = [...memoryDocsFallback.filter(x => x.id !== rec.id), rec];
-    await docsTx('readwrite', s => s.put(rec));
-  }
+    const savedPayslipsCount = await replaceAllPayslipsTransactional(restoredPayslips);
+    const savedDocsCount = await replaceAllDocsTransactional(restoredDocs);
+    memoryDocsFallback = [...restoredDocs];
+    memoryPayslipsFallback = [...restoredPayslips];
+    clearCorruptionState();
 
-  if (typeof applyTheme === 'function') applyTheme();
-  if (typeof renderHome === 'function') renderHome();
-  if (typeof renderDashboard === 'function') renderDashboard();
-  if (!document.getElementById('view-finance-hub').classList.contains('hidden') && typeof renderFinanceHub === 'function') renderFinanceHub();
-  if (!document.getElementById('view-docs-hub').classList.contains('hidden') && typeof loadAndRenderDocs === 'function') loadAndRenderDocs();
-  showToast('Backup completo restaurado com integridade verificada!', 'success');
+    if (typeof applyTheme === 'function') applyTheme();
+    if (typeof renderHome === 'function') renderHome();
+    if (typeof renderDashboard === 'function') renderDashboard();
+    if (!document.getElementById('view-finance-hub').classList.contains('hidden') && typeof renderFinanceHub === 'function') renderFinanceHub();
+    if (!document.getElementById('view-docs-hub').classList.contains('hidden') && typeof loadAndRenderDocs === 'function') loadAndRenderDocs();
+    const recModal = document.getElementById('modal-data-recovery');
+    if (recModal) recModal.classList.add('hidden');
+    showToast(`Backup restaurado e confirmado (${savedDocsCount} docs, ${savedPayslipsCount} anexos)!`, 'success');
+    return { ok: true, docsCount: savedDocsCount, payslipsCount: savedPayslipsCount };
+  } catch (err) {
+    // Rollback to pre-restore snapshots
+    state = prevStateSnapshot;
+    if (!prevWasCorrupted) saveState(true);
+    try { await replaceAllPayslipsTransactional(prevPayslips); } catch (e2) {}
+    try { await replaceAllDocsTransactional(prevDocs); } catch (e3) {}
+    throw new Error(`Restauração revertida: ${err && err.message ? err.message : 'erro de gravação'}`);
+  }
 }
 
 function initBackupListeners() {
@@ -191,10 +222,13 @@ function initBackupListeners() {
         openConfirm('Restaurar backup JSON', 'Isso substituirá os dados principais atuais pelos dados do arquivo (documentos no IndexedDB serão preservados). Continuar?', () => {
           const prev = JSON.parse(JSON.stringify(state));
           state = migrateState(parsed);
-          if (!saveState()) {
+          if (!saveState(true)) {
             state = prev;
             return;
           }
+          clearCorruptionState();
+          const recModal = document.getElementById('modal-data-recovery');
+          if (recModal) recModal.classList.add('hidden');
           closeModal('modal-general-settings');
           if (typeof applyTheme === 'function') applyTheme();
           if (typeof renderHome === 'function') renderHome();
