@@ -309,6 +309,22 @@ function toLocalDateStr(date = new Date()) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+function addMonthsToLocalDateStr(dateStr, monthsToAdd = 0) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || '').trim());
+  if (!m) {
+    const now = new Date();
+    const dt = new Date(now.getFullYear(), now.getMonth() + Number(monthsToAdd || 0), now.getDate(), 12, 0, 0);
+    return toLocalDateStr(dt);
+  }
+  const y = Number(m[1]);
+  const mo = Number(m[2]) - 1;
+  const d = Number(m[3]);
+  const targetMonthStart = new Date(y, mo + Number(monthsToAdd || 0), 1, 12, 0, 0);
+  const lastDay = new Date(targetMonthStart.getFullYear(), targetMonthStart.getMonth() + 1, 0).getDate();
+  const clampedDay = Math.min(d, lastDay);
+  return toLocalDateStr(new Date(targetMonthStart.getFullYear(), targetMonthStart.getMonth(), clampedDay, 12, 0, 0));
+}
+
 function computeAccountBalances(fin = {}, baseCurrency = 'JPY', refDate = new Date()) {
   const base = normalizeCurrencyCode(fin.baseCurrency || baseCurrency || 'JPY');
   const todayStr = toLocalDateStr(refDate);
@@ -350,6 +366,89 @@ function computeAccountBalances(fin = {}, baseCurrency = 'JPY', refDate = new Da
   return { baseCurrency: base, todayStr, endOfMonthStr, currentByCurr, monthEndByCurr, perAccount };
 }
 
+function computeCardCycleYM(purchaseDateStr, closingDay = 15) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(purchaseDateStr || '').trim());
+  if (!m) return toLocalDateStr(new Date()).slice(0, 7);
+  const y = Number(m[1]);
+  const mo = Number(m[2]) - 1;
+  const d = Number(m[3]);
+  const close = Math.min(31, Math.max(1, Number(closingDay) || 15));
+  const target = d > close ? new Date(y, mo + 1, 1, 12, 0, 0) : new Date(y, mo, 1, 12, 0, 0);
+  return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function computeCardsSummary(fin = {}, refDate = new Date()) {
+  const base = normalizeCurrencyCode(fin.baseCurrency || 'JPY');
+  const cards = Array.isArray(fin.cards) ? fin.cards : [];
+  const purchases = Array.isArray(fin.cardPurchases) ? fin.cardPurchases : [];
+  const paidInvoices = Array.isArray(fin.cardInvoicePayments) ? fin.cardInvoicePayments : [];
+  const todayStr = toLocalDateStr(refDate);
+  const curYM = todayStr.slice(0, 7);
+
+  const unpaidByCurr = {};
+  const perCard = {};
+
+  cards.forEach((card) => {
+    const cur = normalizeCurrencyCode(card.currency || base);
+    const limitTotal = Math.max(0, Number(card.limitTotal) || 0);
+    const closingDay = Math.min(31, Math.max(1, Number(card.closingDay) || 15));
+    const dueDay = Math.min(31, Math.max(1, Number(card.dueDay) || 10));
+
+    const invoices = {};
+    purchases.filter(p => p.cardId === card.id).forEach((p) => {
+      const cycleYM = p.invoiceYM || computeCardCycleYM(p.date, closingDay);
+      if (!invoices[cycleYM]) {
+        const [iy, im] = cycleYM.split('-').map(Number);
+        const lastD = new Date(iy, im, 0).getDate();
+        const closeStr = `${cycleYM}-${String(Math.min(closingDay, lastD)).padStart(2, '0')}`;
+        const dueMonth = closingDay >= dueDay ? new Date(iy, im, 1, 12, 0, 0) : new Date(iy, im - 1, 1, 12, 0, 0);
+        const dueYM = `${dueMonth.getFullYear()}-${String(dueMonth.getMonth() + 1).padStart(2, '0')}`;
+        const dueLast = new Date(dueMonth.getFullYear(), dueMonth.getMonth() + 1, 0).getDate();
+        const dueStr = `${dueYM}-${String(Math.min(dueDay, dueLast)).padStart(2, '0')}`;
+        invoices[cycleYM] = {
+          ym: cycleYM,
+          closeDate: closeStr,
+          dueDate: dueStr,
+          status: todayStr > closeStr ? 'closed' : 'open',
+          total: 0,
+          paidAmount: 0,
+          items: []
+        };
+      }
+      invoices[cycleYM].total += (Number(p.amount) || 0);
+      invoices[cycleYM].items.push(p);
+    });
+
+    paidInvoices.filter(pay => pay.cardId === card.id).forEach((pay) => {
+      const inv = invoices[pay.invoiceYM];
+      if (inv) {
+        inv.paidAmount += (Number(pay.amount) || 0);
+        if (inv.paidAmount >= inv.total - 0.01) inv.status = 'paid';
+      }
+    });
+
+    let usedLimit = 0;
+    Object.values(invoices).forEach((inv) => {
+      const rem = Math.max(0, inv.total - inv.paidAmount);
+      inv.remaining = rem;
+      if (inv.status !== 'paid') usedLimit += rem;
+    });
+
+    perCard[card.id] = {
+      card,
+      currency: cur,
+      limitTotal,
+      usedLimit,
+      availableLimit: Math.max(0, limitTotal - usedLimit),
+      invoices: Object.values(invoices).sort((a, b) => a.ym.localeCompare(b.ym)),
+      currentCycleYM: curYM
+    };
+    if (usedLimit > 0) unpaidByCurr[cur] = (unpaidByCurr[cur] || 0) + usedLimit;
+  });
+
+  return { perCard, unpaidByCurr };
+}
+
 function computeNetWorthSummary(fin = {}, baseCurrency = 'JPY', refDate = new Date()) {
   const base = normalizeCurrencyCode(fin.baseCurrency || baseCurrency || 'JPY');
   const fxRates = Array.isArray(fin.fxRates) ? fin.fxRates : [];
@@ -371,40 +470,62 @@ function computeNetWorthSummary(fin = {}, baseCurrency = 'JPY', refDate = new Da
   });
 
   const debtsByCurr = {};
+  const debtIds = new Set();
   (fin.debts || []).forEach((d) => {
+    if (d.id) debtIds.add(d.id);
     const cur = normalizeCurrencyCode(d.currency || base);
     const rem = d.remainingAmount !== undefined ? Number(d.remainingAmount) : Number(d.totalAmount);
     debtsByCurr[cur] = (debtsByCurr[cur] || 0) + Math.max(0, rem || 0);
   });
 
-  // Future installments (expense transactions dated after end of reference month)
-  const installmentsByCurr = {};
+  const cardsSummary = computeCardsSummary(fin, refDate);
+  const cardUnpaidByCurr = cardsSummary.unpaidByCurr;
+
+  // Separate future installments (parcelas a vencer) from general future commitments (compromissos futuros)
+  // Never double-subtract transactions linked to a registered debt (t.debtId) or paid card invoices
+  const futureInstallmentsByCurr = {};
+  const futureCommitmentsByCurr = {};
   (fin.transactions || []).forEach((t) => {
     if (t.type === 'expense' && t.date && t.date > endOfMonth) {
+      if (t.debtId && debtIds.has(t.debtId)) return; // Already counted in debtsByCurr
+      if (t.cardInvoiceId) return; // Card invoice payment is not an extra expense
       const cur = normalizeCurrencyCode(t.currency || base);
-      installmentsByCurr[cur] = (installmentsByCurr[cur] || 0) + (Number(t.amount) || 0);
+      const amt = Number(t.amount) || 0;
+      if (t.isInstallment || (t.installmentsTotal && t.installmentsTotal > 1) || /\(\d+\/\d+\)$/.test(t.desc || '')) {
+        futureInstallmentsByCurr[cur] = (futureInstallmentsByCurr[cur] || 0) + amt;
+      } else {
+        futureCommitmentsByCurr[cur] = (futureCommitmentsByCurr[cur] || 0) + amt;
+      }
     }
   });
 
   const allCurrs = new Set([
+    ...Object.keys(currentAccountsByCurr),
     ...Object.keys(accountsByCurr),
     ...Object.keys(investmentsByCurr),
     ...Object.keys(otherAssetsByCurr),
     ...Object.keys(debtsByCurr),
-    ...Object.keys(installmentsByCurr)
+    ...Object.keys(cardUnpaidByCurr),
+    ...Object.keys(futureInstallmentsByCurr),
+    ...Object.keys(futureCommitmentsByCurr)
   ]);
 
+  // Patrimônio líquido atual: Ativos atuais - Dívidas existentes - Faturas de cartão em aberto
+  // (Não subtrai despesas futuras comuns ou parcelas duplicadas de dívidas)
   const netWorthByCurr = {};
+  const projectedNetWorthByCurr = {};
   allCurrs.forEach((c) => {
-    netWorthByCurr[c] =
-      (accountsByCurr[c] || 0) +
-      (investmentsByCurr[c] || 0) +
-      (otherAssetsByCurr[c] || 0) -
-      (debtsByCurr[c] || 0) -
-      (installmentsByCurr[c] || 0);
+    const assetsNow = (currentAccountsByCurr[c] || 0) + (investmentsByCurr[c] || 0) + (otherAssetsByCurr[c] || 0);
+    const liabilitiesNow = (debtsByCurr[c] || 0) + (cardUnpaidByCurr[c] || 0);
+    netWorthByCurr[c] = assetsNow - liabilitiesNow;
+
+    const assetsEnd = (accountsByCurr[c] || 0) + (investmentsByCurr[c] || 0) + (otherAssetsByCurr[c] || 0);
+    const futureObligations = (futureInstallmentsByCurr[c] || 0) + (futureCommitmentsByCurr[c] || 0);
+    projectedNetWorthByCurr[c] = assetsEnd - liabilitiesNow - futureObligations;
   });
 
   const netWorthFx = convertCurrencyMap(netWorthByCurr, base, fxRates, refDate);
+  const projectedNetWorthFx = convertCurrencyMap(projectedNetWorthByCurr, base, fxRates, refDate);
   return {
     baseCurrency: base,
     accountsByCurr,
@@ -413,9 +534,106 @@ function computeNetWorthSummary(fin = {}, baseCurrency = 'JPY', refDate = new Da
     investmentsByCurr,
     otherAssetsByCurr,
     debtsByCurr,
-    installmentsByCurr,
+    cardUnpaidByCurr,
+    installmentsByCurr: futureInstallmentsByCurr,
+    futureInstallmentsByCurr,
+    futureCommitmentsByCurr,
     netWorthByCurr,
-    netWorthFx
+    netWorthFx,
+    projectedNetWorthByCurr,
+    projectedNetWorthFx
+  };
+}
+
+function computeInvestmentPortfolioSummary(fin = {}, baseCurrency = 'JPY', refDate = new Date()) {
+  const base = normalizeCurrencyCode(fin.baseCurrency || baseCurrency || 'JPY');
+  const fxRates = Array.isArray(fin.fxRates) ? fin.fxRates : [];
+  const invs = Array.isArray(fin.investments) ? fin.investments : [];
+  const events = Array.isArray(fin.investmentEvents) ? fin.investmentEvents : [];
+
+  const totalsByCurr = {};
+  const assets = invs.map((inv) => {
+    const cur = normalizeCurrencyCode(inv.currency || base);
+    const invEvents = events.filter(e => e.investmentId === inv.id);
+    const evAportes = invEvents.filter(e => e.kind === 'aporte').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const evResgates = invEvents.filter(e => e.kind === 'resgate').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const evYields = invEvents.filter(e => e.kind === 'rendimento').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+    const investedCapital = inv.investedCapital !== undefined ? Number(inv.investedCapital) : (Number(inv.amount) || 0);
+    const redeemedCapital = inv.redeemedCapital !== undefined ? Number(inv.redeemedCapital) : evResgates;
+    const yieldsReceived = inv.yieldsReceived !== undefined ? Number(inv.yieldsReceived) : evYields;
+    const currentValue = Number(inv.amount) || 0;
+    const netInvested = Math.max(0, investedCapital - redeemedCapital);
+    const priceVariation = currentValue - netInvested - yieldsReceived;
+    const totalReturn = (currentValue + redeemedCapital + yieldsReceived) - investedCapital;
+    const profitabilityPct = investedCapital > 0 ? (totalReturn / investedCapital) * 100 : 0;
+
+    if (!totalsByCurr[cur]) {
+      totalsByCurr[cur] = { invested: 0, redeemed: 0, current: 0, yields: 0, priceVariation: 0 };
+    }
+    totalsByCurr[cur].invested += investedCapital;
+    totalsByCurr[cur].redeemed += redeemedCapital;
+    totalsByCurr[cur].current += currentValue;
+    totalsByCurr[cur].yields += yieldsReceived;
+    totalsByCurr[cur].priceVariation += priceVariation;
+
+    return {
+      ...inv,
+      currency: cur,
+      investedCapital,
+      redeemedCapital,
+      yieldsReceived,
+      currentValue,
+      priceVariation,
+      profitabilityPct,
+      lastValuationDate: inv.lastValuationDate || null
+    };
+  });
+
+  const currentMap = {};
+  Object.entries(totalsByCurr).forEach(([c, v]) => { currentMap[c] = v.current; });
+  return {
+    baseCurrency: base,
+    assets,
+    totalsByCurr,
+    currentFx: convertCurrencyMap(currentMap, base, fxRates, refDate)
+  };
+}
+
+function computeEmergencyReserveSummary(fin = {}, baseCurrency = 'JPY', refDate = new Date()) {
+  const base = normalizeCurrencyCode(fin.baseCurrency || baseCurrency || 'JPY');
+  const fxRates = Array.isArray(fin.fxRates) ? fin.fxRates : [];
+  const cfg = fin.emergencyReserve || {};
+  const monthlyEssential = Math.max(0, Number(cfg.monthlyEssential) || 0);
+  const targetMonths = Math.max(1, Number(cfg.targetMonths) || 6);
+  const monthlyContribution = Math.max(0, Number(cfg.monthlyContribution) || 0);
+  const targetAmount = monthlyEssential * targetMonths;
+  const entries = Array.isArray(cfg.entries) ? cfg.entries : [];
+
+  const reservedByCurr = {};
+  entries.forEach((en) => {
+    const cur = normalizeCurrencyCode(en.currency || base);
+    reservedByCurr[cur] = (reservedByCurr[cur] || 0) + (Number(en.amount) || 0);
+  });
+
+  const reservedFx = convertCurrencyMap(reservedByCurr, base, fxRates, refDate);
+  const consolidatedReserved = reservedFx.ok ? reservedFx.total : (reservedByCurr[base] || 0);
+  const missing = Math.max(0, targetAmount - consolidatedReserved);
+  const progressPct = targetAmount > 0 ? Math.min(100, (consolidatedReserved / targetAmount) * 100) : 0;
+  const estimatedMonthsToGoal = (missing > 0 && monthlyContribution > 0) ? Math.ceil(missing / monthlyContribution) : (missing <= 0 ? 0 : null);
+
+  return {
+    baseCurrency: base,
+    monthlyEssential,
+    targetMonths,
+    monthlyContribution,
+    targetAmount,
+    reservedByCurr,
+    reservedFx,
+    consolidatedReserved,
+    missing,
+    progressPct,
+    estimatedMonthsToGoal
   };
 }
 
@@ -642,8 +860,13 @@ if (typeof module !== 'undefined' && module.exports) {
     findFxRate,
     convertCurrencyMap,
     toLocalDateStr,
+    addMonthsToLocalDateStr,
+    computeCardCycleYM,
+    computeCardsSummary,
     computeAccountBalances,
     computeNetWorthSummary,
+    computeInvestmentPortfolioSummary,
+    computeEmergencyReserveSummary,
     computeNetWorthEvolution,
     computePaymentConferenceMetrics,
     toLocalInputValue,

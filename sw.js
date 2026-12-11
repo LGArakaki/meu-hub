@@ -1,5 +1,5 @@
-const CACHE_NAME = 'meu-hub-v38';
-const CDN_CACHE = 'meu-hub-cdn-v1';
+const CACHE_NAME = 'meu-hub-v39';
+const CDN_CACHE = 'meu-hub-cdn-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -11,11 +11,18 @@ const ASSETS = [
   './dashboard.js',
   './ponto.js',
   './financas.js',
+  './financas.js?v=39',
   './documentos.js',
-  './documentos.js?v=38',
+  './documentos.js?v=39',
   './app.js',
   './manifest.json',
   './icon.svg'
+];
+const CDN_ASSETS = [
+  'https://cdn.tailwindcss.com/3.4.17',
+  'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
+  'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js',
+  'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'
 ];
 const CDN_ORIGINS = [
   'https://cdn.tailwindcss.com/',
@@ -23,9 +30,18 @@ const CDN_ORIGINS = [
   'https://unpkg.com/'
 ];
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    Promise.all([
+      caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)),
+      caches.open(CDN_CACHE).then((cache) => Promise.allSettled(CDN_ASSETS.map((u) => cache.add(u))))
+    ])
   );
   self.skipWaiting();
 });

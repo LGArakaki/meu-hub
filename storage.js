@@ -39,8 +39,14 @@ function getDefaultState() {
       goals: [],
       budgets: {},
       netWorthSnapshots: [],
-      investmentEvents: []
+      investmentEvents: [],
+      cards: [],
+      cardPurchases: [],
+      cardInvoicePayments: [],
+      emergencyReserve: { monthlyEssential: 0, targetMonths: 6, monthlyContribution: 0, entries: [] },
+      finHistory: []
     },
+    docAlertDays: 30,
     payments: [],
     paymentConferences: [],
     expenses: []
@@ -69,6 +75,15 @@ function migrateState(parsed) {
   if (!Array.isArray(fin.fxRates)) fin.fxRates = [];
   if (!Array.isArray(fin.netWorthSnapshots)) fin.netWorthSnapshots = [];
   if (!Array.isArray(fin.investmentEvents)) fin.investmentEvents = [];
+  if (!Array.isArray(fin.cards)) fin.cards = [];
+  if (!Array.isArray(fin.cardPurchases)) fin.cardPurchases = [];
+  if (!Array.isArray(fin.cardInvoicePayments)) fin.cardInvoicePayments = [];
+  if (!fin.emergencyReserve || typeof fin.emergencyReserve !== 'object') {
+    fin.emergencyReserve = { monthlyEssential: 0, targetMonths: 6, monthlyContribution: 0, entries: [] };
+  }
+  if (!Array.isArray(fin.emergencyReserve.entries)) fin.emergencyReserve.entries = [];
+  if (!Array.isArray(fin.finHistory)) fin.finHistory = [];
+  if (!parsed.docAlertDays) parsed.docAlertDays = 30;
   if (!fin.budgets || typeof fin.budgets !== 'object') fin.budgets = {};
 
   const defaultCurr = typeof normalizeCurrencyCode === 'function'
@@ -102,7 +117,14 @@ function migrateState(parsed) {
         t.currency = acc && acc.currency ? acc.currency : fin.baseCurrency;
       }
     });
-    fin.investments.forEach((i) => { if (i && !i.currency) i.currency = fin.baseCurrency; });
+    fin.investments.forEach((i) => {
+      if (!i) return;
+      if (!i.currency) i.currency = fin.baseCurrency;
+      if (i.investedCapital === undefined) i.investedCapital = Number(i.amount) || 0;
+      if (i.redeemedCapital === undefined) i.redeemedCapital = 0;
+      if (i.yieldsReceived === undefined) i.yieldsReceived = 0;
+      if (!Array.isArray(i.valuations)) i.valuations = [];
+    });
     fin.otherAssets.forEach((o) => { if (o && !o.currency) o.currency = fin.baseCurrency; });
     fin.debts.forEach((d) => { if (d && !d.currency) d.currency = fin.baseCurrency; });
     fin.goals.forEach((g) => { if (g && !g.currency) g.currency = fin.baseCurrency; });
@@ -191,6 +213,19 @@ function logHistory(companyId, action, summary, snapshotBefore = null, recordId 
     snapshotBefore: snapshotBefore ? JSON.parse(JSON.stringify(snapshotBefore)) : null
   });
   if (state.history.length > 100) state.history = state.history.slice(0, 100);
+}
+
+function logFinHistory(action, summary, snapshotBefore = null) {
+  if (!state.finance) state.finance = getDefaultState().finance;
+  if (!Array.isArray(state.finance.finHistory)) state.finance.finHistory = [];
+  state.finance.finHistory.unshift({
+    id: `fh_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    at: new Date().toISOString(),
+    action,
+    summary,
+    snapshotBefore: snapshotBefore ? JSON.parse(JSON.stringify(snapshotBefore)) : null
+  });
+  if (state.finance.finHistory.length > 150) state.finance.finHistory = state.finance.finHistory.slice(0, 150);
 }
 
 // ==================== INDEXEDDB (PAYSLIPS, FOTOS DIÁRIAS & DOCUMENTOS) ====================

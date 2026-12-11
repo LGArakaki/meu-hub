@@ -1491,7 +1491,7 @@
         const calcPayDt = (payComp && payComp.paymentDay && typeof getCompanyPaymentDate === 'function')
           ? getCompanyPaymentDate(payComp, viewDate)
           : null;
-        document.getElementById('pay-date').value = calcPayDt ? toLocalDateStr(calcPayDt) : new Date().toISOString().slice(0, 10);
+        document.getElementById('pay-date').value = calcPayDt ? toLocalDateStr(calcPayDt) : toLocalDateStr();
         document.getElementById('pay-amount').value = '';
         document.getElementById('pay-note').value = '';
         const accs = (state.finance && state.finance.accounts) ? state.finance.accounts : [];

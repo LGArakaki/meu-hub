@@ -48,6 +48,12 @@ function askEncryptedBackupPass(isCreate, onRun) {
 }
 
 async function createUnifiedEncryptedBackup(pass) {
+  if (idbDocsTemporary) {
+    throw new Error('Armazenamento de documentos está em modo temporário. Não é possível garantir backup completo.');
+  }
+  if (idbPayslipsTemporary) {
+    throw new Error('Armazenamento de holerites/fotos está em modo temporário. Não é possível garantir backup completo.');
+  }
   let allDocs = [];
   let allPayslips = [];
   try {
@@ -55,24 +61,43 @@ async function createUnifiedEncryptedBackup(pass) {
   } catch (e) {
     throw new Error('Falha ao ler documentos do IndexedDB para backup.');
   }
+  if (idbDocsTemporary || (Array.isArray(memoryDocsFallback) && memoryDocsFallback.length > 0 && allDocs.length === 0)) {
+    throw new Error('Documentos apenas em memória temporária: backup completo bloqueado para evitar falsa confirmação.');
+  }
   allPayslips = await listAllPayslipRecords();
   if (idbPayslipsTemporary) {
     throw new Error('Armazenamento de holerites/fotos está em modo temporário.');
   }
 
   const blobs = [];
-  const docMeta = allDocs.map(r => ({
-    ...r,
-    pages: Array.from(r.pages || [], b => {
-      if (!b) return 0;
+  const docMeta = [];
+  let totalPagesCount = 0;
+  for (const r of allDocs) {
+    const pageSizes = [];
+    for (const b of (r.pages || [])) {
+      if (!b) { pageSizes.push(0); continue; }
+      if (!(b instanceof Blob) || !(b.size > 0)) {
+        throw new Error(`Documento "${r.name || r.id}" possui página inválida ou vazia.`);
+      }
+      await b.arrayBuffer();
       blobs.push(b);
-      return b.size;
-    })
-  }));
+      pageSizes.push(b.size);
+      totalPagesCount++;
+    }
+    docMeta.push({ ...r, pages: pageSizes });
+  }
 
   const payload = {
     version: 2,
     exportedAt: new Date().toISOString(),
+    manifest: {
+      docsCount: docMeta.length,
+      pagesCount: totalPagesCount,
+      payslipsCount: allPayslips.length,
+      companiesCount: (state.companies || []).length,
+      recordsCount: (state.records || []).length,
+      transactionsCount: ((state.finance && state.finance.transactions) || []).length
+    },
     state,
     payslips: allPayslips,
     docs: docMeta
@@ -90,7 +115,7 @@ async function createUnifiedEncryptedBackup(pass) {
   const url = URL.createObjectURL(fileBlob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `meu-hub-backup_${new Date().toISOString().slice(0, 10)}.mhbk`;
+  a.download = `meu-hub-backup_${toLocalDateStr()}.mhbk`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -153,6 +178,14 @@ async function restoreUnifiedEncryptedBackup(file, pass) {
     }
   }
   const restoredPayslips = Array.isArray(info.payslips) ? info.payslips : [];
+  if (info.manifest) {
+    if (info.manifest.docsCount !== undefined && restoredDocs.length !== info.manifest.docsCount) {
+      throw new Error(`Contagem de documentos divergente (${restoredDocs.length}/${info.manifest.docsCount}).`);
+    }
+    if (info.manifest.payslipsCount !== undefined && restoredPayslips.length !== info.manifest.payslipsCount) {
+      throw new Error(`Contagem de holerites divergente (${restoredPayslips.length}/${info.manifest.payslipsCount}).`);
+    }
+  }
 
   // Snapshot previous state & IndexedDB stores for transactional rollback
   const prevStateSnapshot = JSON.parse(JSON.stringify(state));
@@ -207,7 +240,7 @@ function initBackupListeners() {
   });
 
   document.getElementById('btn-export-backup').addEventListener('click', () => {
-    downloadFile(`backup_meu_hub_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(state, null, 2), 'application/json');
+    downloadFile(`backup_meu_hub_${toLocalDateStr()}.json`, JSON.stringify(state, null, 2), 'application/json');
     showToast('Backup JSON baixado!', 'success');
   });
 

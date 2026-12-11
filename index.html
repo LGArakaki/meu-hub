@@ -633,13 +633,37 @@
           </div>
         </div>
 
+        <!-- Central Financeira Inteligente -->
+        <details id="fin-smart-hub-details" class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <summary class="px-3.5 py-2.5 cursor-pointer flex items-center justify-between text-xs font-bold text-slate-800 select-none">
+            <span class="flex items-center gap-1.5"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-600"></i> Central Financeira Inteligente</span>
+            <span class="text-[10px] font-semibold text-slate-400">Ver resumo completo</span>
+          </summary>
+          <div id="fin-smart-hub" class="px-3.5 pb-3.5 pt-1 border-t border-slate-100 grid grid-cols-2 gap-2 text-[11px]"></div>
+        </details>
+
         <!-- Accounts / Wallets -->
         <div>
           <div class="flex items-center justify-between mb-2">
             <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Contas / Carteiras</h4>
-            <button type="button" id="btn-add-account" class="text-xs font-semibold text-indigo-600 hover:underline">+ Conta</button>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-toggle-archived-accounts" class="hidden text-[11px] font-semibold text-slate-500 hover:underline">Arquivadas</button>
+              <button type="button" id="btn-add-account" class="text-xs font-semibold text-indigo-600 hover:underline">+ Conta</button>
+            </div>
           </div>
           <div id="fin-accounts-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- Cartões de Crédito -->
+        <div id="fin-cards-section" class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Cartões de Crédito</h4>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-add-card-purchase" class="text-xs font-semibold text-emerald-600 hover:underline">+ Compra</button>
+              <button type="button" id="btn-add-card" class="text-xs font-semibold text-indigo-600 hover:underline">+ Cartão</button>
+            </div>
+          </div>
+          <div id="fin-cards-list" class="space-y-2"></div>
         </div>
 
         <!-- Transactions List -->
@@ -701,6 +725,7 @@
             <canvas id="fin-investment-chart"></canvas>
           </div>
         </div>
+        <div id="fin-inv-portfolio-summary" class="grid grid-cols-2 gap-2 text-xs empty:hidden"></div>
         <div id="fin-investments-list" class="space-y-2.5"></div>
 
         <!-- MINHA EVOLUÇÃO (Patrimônio Líquido, Aportes, Rendimentos e Variação Cambial) -->
@@ -776,6 +801,43 @@
           <button type="button" id="btn-open-add-goal" class="p-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl accent-bg">
             <i data-lucide="plus" class="w-4 h-4"></i>
           </button>
+        </div>
+                <!-- Reserva de Emergência -->
+        <div id="fin-emergency-reserve-card" class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-700">Reserva de Emergência</h4>
+              <p class="text-[11px] text-slate-500">Planejamento por despesas essenciais e meses desejados</p>
+            </div>
+            <span id="er-progress-badge" class="text-xs font-extrabold text-emerald-700">0%</span>
+          </div>
+          <form id="form-er-config" class="grid grid-cols-3 gap-2 text-xs">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Essencial/mês</label>
+              <input type="number" id="er-monthly-essential" min="0" step="any" placeholder="0" class="w-full border border-slate-300 rounded-xl px-2 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Meses</label>
+              <input type="number" id="er-target-months" min="1" max="60" value="6" class="w-full border border-slate-300 rounded-xl px-2 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Aporte/mês</label>
+              <input type="number" id="er-monthly-contrib" min="0" step="any" placeholder="0" class="w-full border border-slate-300 rounded-xl px-2 py-1.5" />
+            </div>
+          </form>
+          <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+            <div id="er-progress-bar" class="h-full bg-emerald-600 rounded-full transition-all" style="width:0%"></div>
+          </div>
+          <div id="er-stats-box" class="grid grid-cols-2 gap-2 text-[11px] text-slate-700"></div>
+          <form id="form-er-entry" class="grid grid-cols-12 gap-1.5 text-xs pt-1 border-t border-slate-100">
+            <select id="er-entry-curr" class="col-span-3 border border-slate-300 rounded-xl px-1.5 py-1.5 bg-white">
+              <option value="JPY">JPY</option><option value="BRL">BRL</option><option value="USD">USD</option><option value="EUR">EUR</option>
+            </select>
+            <input type="number" id="er-entry-amount" required min="0.01" step="any" placeholder="Valor reservado" class="col-span-4 border border-slate-300 rounded-xl px-2 py-1.5" />
+            <input type="text" id="er-entry-note" placeholder="Conta/Obs" class="col-span-3 border border-slate-300 rounded-xl px-2 py-1.5" />
+            <button type="submit" class="col-span-2 rounded-xl bg-emerald-600 text-white font-bold">+</button>
+          </form>
+          <div id="er-entries-list" class="space-y-1 text-[11px]"></div>
         </div>
         <div id="fin-goals-list" class="space-y-3"></div>
       </section>
@@ -891,7 +953,15 @@
 
         <!-- Validity Alerts -->
         <div id="doc-venc-banner" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-3 space-y-1.5 text-xs">
-          <p class="font-bold text-rose-700 flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-4 h-4"></i> Atenção às validades:</p>
+          <div class="flex items-center justify-between gap-2">
+            <p class="font-bold text-rose-700 flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-4 h-4"></i> Atenção às validades:</p>
+            <select id="doc-alert-days" aria-label="Prazo de alerta" class="text-[11px] font-semibold bg-white border border-rose-200 rounded-lg px-2 py-1 text-rose-700">
+              <option value="7">7 dias</option>
+              <option value="15">15 dias</option>
+              <option value="30" selected>30 dias</option>
+              <option value="60">60 dias</option>
+            </select>
+          </div>
           <div id="doc-venc-list" class="space-y-1"></div>
         </div>
 
@@ -1734,9 +1804,18 @@
             <label class="block text-xs font-semibold text-slate-600 mb-1">Conta destino</label>
             <select id="tx-to-account" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"></select>
           </div>
-          <div id="tx-to-amount-wrap" class="hidden col-span-2 bg-indigo-50 border border-indigo-200 rounded-xl p-2.5 space-y-1">
+          <div id="tx-to-amount-wrap" class="hidden col-span-2 bg-indigo-50 border border-indigo-200 rounded-xl p-2.5 space-y-2">
             <label id="tx-to-amount-label" class="block text-xs font-semibold text-indigo-800">Valor creditado na conta destino *</label>
             <input type="number" id="tx-to-amount" min="0" step="any" placeholder="Valor na moeda de destino" class="w-full border border-indigo-300 rounded-xl px-3 py-1.5 bg-white text-xs" />
+            <div class="grid grid-cols-2 gap-2">
+              <input type="number" id="tx-fx-fee" min="0" step="any" placeholder="Tarifa (opcional)" class="border border-indigo-200 rounded-lg px-2 py-1 bg-white text-[11px]" />
+              <input type="text" id="tx-fx-source" placeholder="Origem (ex: Wise, Banco)" class="border border-indigo-200 rounded-lg px-2 py-1 bg-white text-[11px]" />
+            </div>
+            <p id="tx-fx-effective-info" class="text-[11px] text-indigo-900 font-semibold"></p>
+            <label id="tx-fx-stale-wrap" class="hidden flex items-center gap-1.5 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
+              <input type="checkbox" id="tx-fx-confirm-stale" class="rounded" />
+              <span>Taxa cadastrada está desatualizada (&gt;30d). Confirmar mesmo assim.</span>
+            </label>
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -2450,6 +2529,153 @@
     </div>
   </div>
 
+  <!-- Modal: Atualização Manual de Investimento -->
+  <div id="modal-inv-valuation" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Atualizar Avaliação</h3>
+        <button type="button" data-close-modal="modal-inv-valuation" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-inv-valuation" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="inv-val-id" />
+        <p id="inv-val-asset-name" class="font-bold text-slate-800 text-sm"></p>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Valor atual de mercado *</label>
+          <input type="number" id="inv-val-amount" required min="0" step="any" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Data da avaliação *</label>
+          <input type="date" id="inv-val-date" required class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Observação</label>
+          <input type="text" id="inv-val-note" placeholder="Ex.: Fechamento mensal" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+        <div id="inv-val-history" class="max-h-28 overflow-y-auto space-y-1 text-[11px] text-slate-500 pt-1 border-t border-slate-100"></div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" data-close-modal="modal-inv-valuation" class="btn-secondary">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar avaliação</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Cartão de Crédito -->
+  <div id="modal-card" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Cartão de Crédito</h3>
+        <button type="button" data-close-modal="modal-card" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-card" class="p-5 space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Nome do cartão *</label>
+          <input type="text" id="card-name" required placeholder="Ex.: Rakuten Card, Nubank" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Moeda</label>
+            <select id="card-currency" class="w-full border border-slate-300 rounded-xl px-2 py-2 bg-white">
+              <option value="JPY">JPY (¥)</option><option value="BRL">BRL (R$)</option><option value="USD">USD ($)</option><option value="EUR">EUR (€)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Limite total *</label>
+            <input type="number" id="card-limit" required min="1" step="any" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Dia fechamento</label>
+            <input type="number" id="card-closing-day" required min="1" max="31" value="15" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Dia vencimento</label>
+            <input type="number" id="card-due-day" required min="1" max="31" value="10" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" data-close-modal="modal-card" class="btn-secondary">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar cartão</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Compra no Cartão -->
+  <div id="modal-card-purchase" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Compra no Cartão</h3>
+        <button type="button" data-close-modal="modal-card-purchase" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-card-purchase" class="p-5 space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Cartão *</label>
+          <select id="cp-card-id" required class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"></select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Descrição *</label>
+          <input type="text" id="cp-desc" required placeholder="Ex.: Mercado, Passagem" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Valor total *</label>
+            <input type="number" id="cp-amount" required min="0.01" step="any" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Parcelas</label>
+            <input type="number" id="cp-installments" min="1" max="48" value="1" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Data da compra *</label>
+            <input type="date" id="cp-date" required class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Categoria</label>
+            <input type="text" id="cp-category" value="Compras" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" data-close-modal="modal-card-purchase" class="btn-secondary">Cancelar</button>
+          <button type="submit" class="btn-primary">Registrar compra</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Pagar Fatura do Cartão -->
+  <div id="modal-card-pay" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Pagar Fatura do Cartão</h3>
+        <button type="button" data-close-modal="modal-card-pay" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-card-pay" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="cpay-card-id" />
+        <input type="hidden" id="cpay-invoice-ym" />
+        <p id="cpay-summary" class="font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-2.5"></p>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Conta pagadora *</label>
+          <select id="cpay-account-id" required class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Valor pago *</label>
+            <input type="number" id="cpay-amount" required min="0.01" step="any" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Data pagamento *</label>
+            <input type="date" id="cpay-date" required class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500">O pagamento abate o saldo da conta sem duplicar as compras já registradas no cartão.</p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" data-close-modal="modal-card-pay" class="btn-secondary">Cancelar</button>
+          <button type="submit" class="btn-primary">Confirmar pagamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
       <h3 id="confirm-title" class="font-bold text-slate-900 text-base">Confirmar ação</h3>
@@ -2470,8 +2696,8 @@
   <script src="backup.js"></script>
   <script src="dashboard.js"></script>
   <script src="ponto.js"></script>
-  <script src="financas.js"></script>
-  <script src="documentos.js?v=38"></script>
+  <script src="financas.js?v=39"></script>
+  <script src="documentos.js?v=39"></script>
   <script src="app.js"></script>
 </body>
 </html>

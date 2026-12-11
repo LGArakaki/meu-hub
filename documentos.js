@@ -77,14 +77,17 @@
       }
 
       function renderDocsHub() {
-        const cats = ['Todos', '★ Favoritos', '⚠ Vencidos', ...DOC_BASE_CATS, 'Lixeira'];
+        const cats = ['Todos', '★ Favoritos', '⚠ Vencidos', 'Vence em 7d', 'Vence em 15d', 'Vence em 30d', 'Sem validade', ...DOC_BASE_CATS, 'Lixeira'];
         if (!cats.includes(docActiveCat)) docActiveCat = 'Todos';
         document.getElementById('doc-category-chips').innerHTML = cats.map(c => `
           <button type="button" data-doc-cat="${c}" class="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition ${c === docActiveCat ? 'bg-indigo-600 text-white accent-bg' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}">${c}</button>
         `).join('');
 
-        // Validity alerts
-        const isDocExpiredOrSoon = r => Boolean(r.expired) || (Boolean(r.val) && docDaysTo(r.val) <= 30);
+        // Validity alerts (configurable threshold)
+        const alertDays = Number((typeof state !== 'undefined' && state.docAlertDays) || 30);
+        const alertSel = document.getElementById('doc-alert-days');
+        if (alertSel) alertSel.value = String(alertDays);
+        const isDocExpiredOrSoon = r => Boolean(r.expired) || (Boolean(r.val) && docDaysTo(r.val) <= alertDays);
         const expiring = docAll.filter(r => !r.del && isDocExpiredOrSoon(r)).sort((a, b) => (a.val || '0000').localeCompare(b.val || '0000'));
         const vencBanner = document.getElementById('doc-venc-banner');
         if (expiring.length > 0) {
@@ -107,7 +110,11 @@
           if (!isTrash && docActiveCat !== 'Todos') {
             if (docActiveCat === '★ Favoritos' && !r.fav) return false;
             else if (docActiveCat === '⚠ Vencidos' && !(r.expired || (r.val && docDaysTo(r.val) < 0))) return false;
-            else if (docActiveCat !== '★ Favoritos' && docActiveCat !== '⚠ Vencidos' && (r.cat || 'Outros') !== docActiveCat) return false;
+            else if (docActiveCat === 'Vence em 7d' && !(r.val && docDaysTo(r.val) >= 0 && docDaysTo(r.val) <= 7)) return false;
+            else if (docActiveCat === 'Vence em 15d' && !(r.val && docDaysTo(r.val) >= 0 && docDaysTo(r.val) <= 15)) return false;
+            else if (docActiveCat === 'Vence em 30d' && !(r.val && docDaysTo(r.val) >= 0 && docDaysTo(r.val) <= 30)) return false;
+            else if (docActiveCat === 'Sem validade' && (Boolean(r.val) || Boolean(r.expired))) return false;
+            else if (!['★ Favoritos', '⚠ Vencidos', 'Vence em 7d', 'Vence em 15d', 'Vence em 30d', 'Sem validade'].includes(docActiveCat) && (r.cat || 'Outros') !== docActiveCat) return false;
           }
           const nm = docNameOf(r).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
           const tx = (r.texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -915,6 +922,14 @@
         document.getElementById('scan-file-gallery').click();
       });
       document.getElementById('doc-search-input').addEventListener('input', renderDocsHub);
+      const docAlertDaysEl = document.getElementById('doc-alert-days');
+      if (docAlertDaysEl) {
+        docAlertDaysEl.addEventListener('change', (e) => {
+          state.docAlertDays = Number(e.target.value) || 30;
+          saveState();
+          renderDocsHub();
+        });
+      }
 
       document.querySelectorAll('[data-start-scan]').forEach(b => {
         b.addEventListener('click', () => {

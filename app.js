@@ -325,7 +325,7 @@ function checkAndShowRecoveryModal() {
 
   document.getElementById('btn-rec-download-raw').onclick = () => {
     const raw = storageRecoveryState.rawBackup || localStorage.getItem(CORRUPTED_BACKUP_KEY) || '';
-    downloadFile(`meu_hub_diagnostico_${new Date().toISOString().slice(0, 10)}.txt`, raw, 'text/plain;charset=utf-8;');
+    downloadFile(`meu_hub_diagnostico_${toLocalDateStr()}.txt`, raw, 'text/plain;charset=utf-8;');
     showToast('Conteúdo bruto salvo para diagnóstico.', 'info');
   };
   document.getElementById('input-rec-mhbk').onchange = (e) => {
