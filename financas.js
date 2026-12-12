@@ -216,7 +216,7 @@
               const roleLabelMap = {
                 transfer: 'Transferência',
                 investment_contribution: 'Aporte',
-                investment_redemption: 'Resgate',
+                investment_redemption: t.destinationType === 'external' ? 'Retirada externa' : 'Resgate',
                 investment_yield: 'Rendimento',
                 financial_fee: 'Tarifa financeira'
               };
@@ -834,10 +834,14 @@
         const inp = document.getElementById('tx-new-cat-input');
         const name = inp.value.trim();
         if (!name) return;
-        const cats = ensureFinCategories();
         const type = document.getElementById('tx-type').value === 'income' ? 'income' : 'expense';
-        if (!cats[type].includes(name)) cats[type].push(name);
-        saveState();
+        const ok = safeAtomicFinUpdate((st) => {
+          if (!st.finance) st.finance = getDefaultState().finance;
+          if (!st.finance.categories) st.finance.categories = { expense: ['Alimentação', 'Moradia', 'Transporte', 'Saúde', 'Lazer', 'Outros'], income: ['Salário / Hora', 'Bico / Extra', 'Venda', 'Reembolso', 'Outros'] };
+          if (!Array.isArray(st.finance.categories[type])) st.finance.categories[type] = [];
+          if (!st.finance.categories[type].includes(name)) st.finance.categories[type].push(name);
+        });
+        if (!ok) return;
         populateTxCategoryOptions();
         document.getElementById('tx-category').value = name;
         inp.value = '';
@@ -1140,10 +1144,17 @@
 
         document.querySelectorAll('[data-cat-budget]').forEach(inp => {
           inp.addEventListener('change', () => {
+            const catKey = inp.dataset.catBudget;
             const val = Number(inp.value);
-            if (val > 0) state.finance.budgets[inp.dataset.catBudget] = val;
-            else delete state.finance.budgets[inp.dataset.catBudget];
-            saveState();
+            const ok = safeAtomicFinUpdate((st) => {
+              if (!st.finance.budgets) st.finance.budgets = {};
+              if (val > 0) st.finance.budgets[catKey] = val;
+              else delete st.finance.budgets[catKey];
+            });
+            if (!ok) {
+              inp.value = (state.finance && state.finance.budgets && state.finance.budgets[catKey]) || '';
+              return;
+            }
             renderFinCategories();
           });
         });
@@ -1151,8 +1162,11 @@
           btn.addEventListener('click', () => {
             const [kind, ...rest] = btn.dataset.delFinCat.split(':');
             const name = rest.join(':');
-            cats[kind] = cats[kind].filter(x => x !== name);
-            saveState();
+            const ok = safeAtomicFinUpdate((st) => {
+              if (!st.finance || !st.finance.categories || !Array.isArray(st.finance.categories[kind])) return false;
+              st.finance.categories[kind] = st.finance.categories[kind].filter(x => x !== name);
+            });
+            if (!ok) return;
             renderFinCategoriesModal();
             renderFinCategories();
           });
@@ -1168,19 +1182,29 @@
         const inp = document.getElementById('fin-new-exp-cat');
         const name = inp.value.trim();
         if (!name) return;
-        const cats = ensureFinCategories();
-        if (!cats.expense.includes(name)) cats.expense.push(name);
+        const ok = safeAtomicFinUpdate((st) => {
+          if (!st.finance) st.finance = getDefaultState().finance;
+          if (!st.finance.categories) st.finance.categories = { expense: [], income: [] };
+          if (!Array.isArray(st.finance.categories.expense)) st.finance.categories.expense = [];
+          if (!st.finance.categories.expense.includes(name)) st.finance.categories.expense.push(name);
+        });
+        if (!ok) return;
         inp.value = '';
-        saveState(); renderFinCategoriesModal(); renderFinCategories();
+        renderFinCategoriesModal(); renderFinCategories();
       });
       document.getElementById('btn-fin-add-inc-cat').addEventListener('click', () => {
         const inp = document.getElementById('fin-new-inc-cat');
         const name = inp.value.trim();
         if (!name) return;
-        const cats = ensureFinCategories();
-        if (!cats.income.includes(name)) cats.income.push(name);
+        const ok = safeAtomicFinUpdate((st) => {
+          if (!st.finance) st.finance = getDefaultState().finance;
+          if (!st.finance.categories) st.finance.categories = { expense: [], income: [] };
+          if (!Array.isArray(st.finance.categories.income)) st.finance.categories.income = [];
+          if (!st.finance.categories.income.includes(name)) st.finance.categories.income.push(name);
+        });
+        if (!ok) return;
         inp.value = '';
-        saveState(); renderFinCategoriesModal();
+        renderFinCategoriesModal();
       });
 
       document.getElementById('fin-goals-list').addEventListener('click', (e) => {
@@ -1919,7 +1943,7 @@
                 date: dt,
                 note
               });
-              if (effectiveAccId && !isReinvest && !isExternalRed) {
+              if (!isReinvest && (effectiveAccId || isExternalRed)) {
                 const txTypeMap = {
                   aporte: 'investment_contribution',
                   resgate: 'investment_redemption',
@@ -1927,24 +1951,31 @@
                 };
                 const txCatMap = {
                   aporte: 'Aporte em Investimento',
-                  resgate: 'Resgate de Investimento',
+                  resgate: isExternalRed ? 'Retirada Externa' : 'Resgate de Investimento',
                   rendimento_recebido: 'Rendimentos'
                 };
-                const labelMap = { aporte: 'Aporte', resgate: 'Resgate', rendimento_recebido: 'Rendimento recebido' };
+                const labelMap = {
+                  aporte: 'Aporte',
+                  resgate: isExternalRed ? 'Retirada externa' : 'Resgate',
+                  rendimento_recebido: 'Rendimento recebido'
+                };
+                const txCurrency = isExternalRed ? cur : accCurr;
                 const principalAmt = evAmounts.grossAccount;
                 if (principalAmt > 0) {
                   st.finance.transactions.push({
                     id: `tx_iev_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
                     type: txTypeMap[kind] || 'investment_contribution',
                     date: dt,
-                    desc: `${labelMap[kind] || kind}: ${targetInv.name}`,
+                    desc: `${labelMap[kind] || kind}: ${targetInv.name}${isExternalRed && extDest ? ` (${extDest})` : ''}`,
                     amount: principalAmt,
                     grossAmount: evAmounts.grossAccount,
                     feeAmount: evAmounts.fee,
                     netAmount: evAmounts.netAccount,
                     category: txCatMap[kind] || 'Investimentos',
-                    currency: accCurr,
-                    accountId: effectiveAccId,
+                    currency: txCurrency,
+                    accountId: isExternalRed ? null : effectiveAccId,
+                    destinationType,
+                    externalDestination: isExternalRed ? (extDest || 'Retirada externa') : '',
                     invEventId: evId
                   });
                 }
@@ -1956,8 +1987,10 @@
                     desc: `Tarifa (${labelMap[kind] || kind}): ${targetInv.name}`,
                     amount: evAmounts.fee,
                     category: 'Tarifas Financeiras',
-                    currency: accCurr,
-                    accountId: effectiveAccId,
+                    currency: txCurrency,
+                    accountId: isExternalRed ? null : effectiveAccId,
+                    destinationType,
+                    externalDestination: isExternalRed ? (extDest || 'Retirada externa') : '',
                     invEventId: evId
                   });
                 }

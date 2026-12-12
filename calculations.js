@@ -714,15 +714,22 @@ function computeNetWorthEvolution(fin = {}, baseCurrency = 'JPY', refDate = new 
     }
   }
 
-  // Separate contributions (aportes), yields (rendimentos), and FX variation
+  // Separate contributions (aportes), yields (rendimentos), external redemptions, and FX variation
   const aportesByCurr = {};
   const yieldsByCurr = {};
+  const externalRedemptionsByCurr = {};
   invEvents.forEach((ev) => {
     const cur = normalizeCurrencyCode(ev.currency || base);
     const amt = Number(ev.amount) || 0;
     if (ev.kind === 'aporte') aportesByCurr[cur] = (aportesByCurr[cur] || 0) + amt;
-    else if (ev.kind === 'resgate') aportesByCurr[cur] = (aportesByCurr[cur] || 0) - amt;
-    else if (ev.kind === 'rendimento') yieldsByCurr[cur] = (yieldsByCurr[cur] || 0) + amt;
+    else if (ev.kind === 'resgate') {
+      aportesByCurr[cur] = (aportesByCurr[cur] || 0) - amt;
+      if (ev.destinationType === 'external') {
+        externalRedemptionsByCurr[cur] = (externalRedemptionsByCurr[cur] || 0) + amt;
+      }
+    } else if (ev.kind === 'rendimento' || ev.kind === 'rendimento_recebido' || ev.kind === 'rendimento_reinvestido') {
+      yieldsByCurr[cur] = (yieldsByCurr[cur] || 0) + amt;
+    }
   });
 
   const currentNw = computeNetWorthSummary(fin, base, refDate);
@@ -972,6 +979,10 @@ function computeFinancialResultSummary(fin = {}, stateExpenses = [], payments = 
     addMap(receivedIncomeByCurr, cur, p.amount);
   });
 
+  const seenRedemptionEvIds = new Set();
+  const seenFeeEvIds = new Set();
+  const externalRedemptionsByCurr = {};
+
   (fin.transactions || []).filter(t => t.date && t.date.startsWith(ymPrefix)).forEach((t) => {
     const cur = normalizeCurrencyCode(t.currency || base);
     const amt = Number(t.amount) || 0;
@@ -989,6 +1000,7 @@ function computeFinancialResultSummary(fin = {}, stateExpenses = [], payments = 
       if (t.date <= todayStr) addMap(realizedExpenseByCurr, cur, amt);
       else addMap(pendingExpenseByCurr, cur, amt);
     } else if (role === 'financial_fee') {
+      if (t.invEventId) seenFeeEvIds.add(t.invEventId);
       addMap(financialFeesByCurr, cur, amt);
       addMap(totalExpensesByCurr, cur, amt);
       addMap(variableExpenseByCurr, cur, amt);
@@ -1000,7 +1012,32 @@ function computeFinancialResultSummary(fin = {}, stateExpenses = [], payments = 
     } else if (role === 'investment_contribution') {
       addMap(contributionsByCurr, cur, amt);
     } else if (role === 'investment_redemption') {
+      if (t.invEventId) seenRedemptionEvIds.add(t.invEventId);
       addMap(redemptionsByCurr, cur, amt);
+      if (t.destinationType === 'external') {
+        addMap(externalRedemptionsByCurr, cur, amt);
+      }
+    }
+  });
+
+  // Compatibilidade com retiradas externas antigas sem transação correspondente
+  (fin.investmentEvents || []).filter(ev => ev && ev.date && ev.date.startsWith(ymPrefix)).forEach((ev) => {
+    if (ev.kind === 'resgate' && ev.destinationType === 'external') {
+      const cur = normalizeCurrencyCode(ev.sourceCurrency || ev.currency || base);
+      const gross = Number(ev.grossAmount !== undefined ? ev.grossAmount : ev.amount) || 0;
+      const fee = Number(ev.feeAmount) || 0;
+      if (!seenRedemptionEvIds.has(ev.id) && gross > 0) {
+        addMap(redemptionsByCurr, cur, gross);
+        addMap(externalRedemptionsByCurr, cur, gross);
+      }
+      if (!seenFeeEvIds.has(ev.id) && fee > 0) {
+        addMap(financialFeesByCurr, cur, fee);
+        addMap(totalExpensesByCurr, cur, fee);
+        addMap(variableExpenseByCurr, cur, fee);
+        addCat('Tarifas Financeiras', cur, fee);
+        if (ev.date <= todayStr) addMap(realizedExpenseByCurr, cur, fee);
+        else addMap(pendingExpenseByCurr, cur, fee);
+      }
     }
   });
 
@@ -1025,6 +1062,7 @@ function computeFinancialResultSummary(fin = {}, stateExpenses = [], payments = 
     yieldsReceivedByCurr,
     contributionsByCurr,
     redemptionsByCurr,
+    externalRedemptionsByCurr,
     realizedExpenseByCurr,
     pendingExpenseByCurr,
     fixedExpenseByCurr,

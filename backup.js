@@ -51,6 +51,8 @@ function askEncryptedBackupPass(isCreate, onRun) {
 }
 
 async function createUnifiedEncryptedBackup(pass) {
+  window.isCriticalOpRunning = true;
+  try {
   if (idbDocsTemporary) {
     throw new Error('Armazenamento de documentos está em modo temporário. Não é possível garantir backup completo.');
   }
@@ -147,6 +149,9 @@ async function createUnifiedEncryptedBackup(pass) {
   }
   showToast(`Backup salvo (${report.recordsCount} pts, ${report.docsCount} docs, ${report.pagesCount} págs, ${report.payslipsCount} holerites, ${(report.totalBytes / 1024).toFixed(1)} KB)!`, 'success');
   return report;
+  } finally {
+    window.isCriticalOpRunning = false;
+  }
 }
 
 async function restoreUnifiedEncryptedBackup(file, pass) {
@@ -225,6 +230,7 @@ async function restoreUnifiedEncryptedBackup(file, pass) {
     throw new Error('IndexedDB indisponível: restauração cancelada para evitar gravação apenas temporária.');
   }
 
+  window.isCriticalOpRunning = true;
   try {
     state = migrateState(info.state);
     if (!saveState(true)) {
@@ -232,6 +238,19 @@ async function restoreUnifiedEncryptedBackup(file, pass) {
     }
     const savedPayslipsCount = await replaceAllPayslipsTransactional(restoredPayslips);
     const savedDocsCount = await replaceAllDocsTransactional(restoredDocs);
+    // Conferência de conteúdo restaurado (IDs e páginas), não apenas contagem
+    const verifiedDocs = await listAllDocRecordsStrict();
+    const verifiedPayslips = await listAllPayslipRecords();
+    const expectedDocIds = restoredDocs.map(d => d.id).sort().join('|');
+    const actualDocIds = verifiedDocs.map(d => d.id).sort().join('|');
+    if (expectedDocIds !== actualDocIds) {
+      throw new Error('Conferência de conteúdo dos documentos restaurados falhou.');
+    }
+    const expectedPsIds = restoredPayslips.map(p => p.id).sort().join('|');
+    const actualPsIds = verifiedPayslips.map(p => p.id).sort().join('|');
+    if (expectedPsIds !== actualPsIds) {
+      throw new Error('Conferência de conteúdo dos holerites restaurados falhou.');
+    }
     memoryDocsFallback = [...restoredDocs];
     memoryPayslipsFallback = [...restoredPayslips];
     clearCorruptionState();
@@ -275,6 +294,8 @@ async function restoreUnifiedEncryptedBackup(file, pass) {
     try { await replaceAllPayslipsTransactional(prevPayslips); } catch (e2) {}
     try { await replaceAllDocsTransactional(prevDocs); } catch (e3) {}
     throw new Error(`Restauração revertida: ${err && err.message ? err.message : 'erro de gravação'}`);
+  } finally {
+    window.isCriticalOpRunning = false;
   }
 }
 

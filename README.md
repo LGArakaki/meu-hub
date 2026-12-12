@@ -4,8 +4,6 @@ Aplicativo web progressivo (PWA) de gestão pessoal que reúne **Início**, **Me
 
 Aplicativo publicado: **https://lgarakaki.github.io/meu-hub/**
 
----
-
 ## Módulos e Funcionalidades
 
 ### 1. Início (Painel Geral)
@@ -27,6 +25,7 @@ Aplicativo publicado: **https://lgarakaki.github.io/meu-hub/**
 ### 3. Minhas Finanças
 - **Integração com o Meu Ponto**: alternância entre *Estimativa bruta do mês* e *Apenas pagamentos recebidos*, evitando dupla contagem de salários.
 - **Contas, lançamentos e transferências**: registro de receitas, despesas, parcelamentos e transferências entre contas (inclusive entre moedas diferentes, sem contabilizar transferências como receita ou despesa).
+- **Investimentos e rendimentos rastreáveis**: separação explícita entre despesas de consumo, receitas efetivas, aportes, resgates para conta, retiradas externas confirmadas, rendimentos recebidos, rendimentos reinvestidos e tarifas financeiras.
 - **Saldos temporais**: distinção clara entre **Saldo atual (hoje)**, **Fechamento do mês** e **Saldo previsto**.
 - **Sistema multi-moeda (`JPY`, `BRL`, `USD`, `EUR`)**: histórico de cotações manuais, alerta para cotações com mais de 30 dias, triangulação rastreável e separação automática de moedas quando não houver cotação válida.
 - **Análise de gastos e categorias**: categorias personalizáveis para entradas e saídas, tetos de gastos por categoria, gráfico de distribuição e evolução dos últimos 6 meses.
@@ -38,26 +37,51 @@ Aplicativo publicado: **https://lgarakaki.github.io/meu-hub/**
 - Digitalização pela câmera ou envio de imagens e PDFs salvos localmente no `IndexedDB`.
 - Organização por pastas, busca rápida, assinatura digital, controle de validade com alertas, exportação em PDF e suporte a OCR.
 
----
-
 ## Segurança, Privacidade e Backup
+
 - **PIN de 6 dígitos (`PBKDF2`)** com bloqueio automático após inatividade em segundo plano.
-- **Backup unificado criptografado (`.mhbk`)**: protege todos os dados do aplicativo, holerites e documentos com senha (`AES-GCM` + `SHA-256`) e restauração transacional com rollback em caso de erro.
-- **Recuperação contra corrupção**: caso o armazenamento do navegador falhe na leitura, o conteúdo bruto é preservado para diagnóstico antes de qualquer sobrescrita.
+- **Persistência atômica (`atomicStateUpdate`)**: gravação validada com leitura pós-gravação e rollback automático em caso de erro (`QuotaExceededError`, indisponibilidade de `localStorage` ou divergência).
+- **Backup unificado criptografado (`.mhbk`)**: protege todos os dados do aplicativo, holerites e documentos com senha (`AES-GCM` + `SHA-256`), pré-validação estrutural, conferência pós-restauração de conteúdo (documentos, holerites e contagens) e rollback completo em caso de falha.
+- **Recuperação contra corrupção**: caso o armazenamento do navegador falhe na leitura, o conteúdo bruto é preservado em chave de segurança antes de qualquer sobrescrita.
 
----
+## Procedimento de Backup e Restauração (`.mhbk`)
 
-## Como usar no dia a dia
-1. **Configure suas empresas** em **Ponto > +**: defina valor/hora, adicionais, regra de virada, dia de fechamento e dia de pagamento.
-2. **Registre seus turnos**: marque entrada, saída, intervalos, folgas ou faltas.
-3. **Acompanhe e confira**: ao receber o salário, use **Conferência de Pagamento** para validar bruto, descontos, líquido e anexar o holerite.
-4. **Organize suas finanças**: cadastre suas contas, lançamentos, cotações (se usar mais de uma moeda), metas e investimentos.
-5. **Personalize**: no menu lateral (**Ajustes**), alterne entre **Tema Claro**, **Tema Escuro** ou **Automático**, e ative o efeito opcional **Liquid Glass**.
-6. **Faça backup regularmente**: exporte um arquivo `.mhbk` nos ajustes para manter uma cópia segura dos seus dados.
+1. **Exportar backup**: abra o menu **Ajustes** e selecione **Exportar Backup Unificado (`.mhbk`)**. Informe uma senha forte e aguarde a confirmação de integridade (`VALIDADO`). Guarde o arquivo `.mhbk` em local seguro fora do dispositivo.
+2. **Restaurar backup**: nos **Ajustes**, selecione **Restaurar Backup (`.mhbk`)**, escolha o arquivo e informe a senha usada na exportação.
+3. **Proteções durante a restauração**:
+   - Se o arquivo estiver corrompido, truncado, com senha incorreta ou estrutura inválida, a restauração é cancelada antes de alterar os dados atuais.
+   - Se ocorrer qualquer erro durante a gravação no `localStorage` ou no `IndexedDB` (holerites e documentos), o sistema restaura automaticamente o estado anterior (rollback).
+   - Durante a criação ou restauração do backup, o recarregamento automático do Service Worker fica bloqueado para evitar interrupção no meio da operação.
 
----
+## Testes Automatizados e Verificação
 
-## Como publicar ou atualizar no GitHub Pages
-1. Extraia o arquivo `.zip` do projeto (todos os 14 arquivos ficam soltos na mesma pasta, sem subpastas).
-2. No repositório do GitHub, acesse **Add file > Upload files**, selecione todos os arquivos extraídos de uma só vez e faça o commit na branch `main`.
-3. Em **Settings > Pages**, selecione a branch `main` e a pasta `/ (root)` para manter o aplicativo publicado e instalável como PWA.
+O projeto utiliza uma suíte permanente em Node.js nativo (sem dependências externas) e testes ponta a ponta (E2E) em navegador Chromium via CDP:
+
+- `tests/test_calculations.js`: testes unitários de investimentos (aportes, resgates para conta, retiradas externas, rendimentos recebidos e reinvestidos, tarifas, câmbio JPY/BRL), relatórios financeiros (`computeFinancialResultSummary`, `computeNetWorthSummary`), compatibilidade com eventos legados e fuso horário `Asia/Tokyo`.
+- `tests/test_storage_history.js`: testes unitários de armazenamento e histórico (`localStorage` indisponível, `QuotaExceededError`, JSON corrompido, falha na verificação de gravação, `IndexedDB` indisponível e integridade do `finHistory`).
+- `tests/e2e_browser_test.py`: suíte E2E no Chromium validando fluxos completos na interface, backup/restauração `.mhbk`, falhas de persistência e controle de atualização PWA.
+
+### Comandos de execução
+
+```bash
+# 1. Checagem de sintaxe de todos os arquivos JavaScript
+for f in *.js; do node --check "$f"; done
+
+# 2. Testes unitários financeiros e de cálculo (fuso Asia/Tokyo)
+TZ=Asia/Tokyo node tests/test_calculations.js
+
+# 3. Testes unitários de armazenamento, falhas de persistência e histórico
+node tests/test_storage_history.js
+
+# 4. Testes E2E completos no navegador (requer Python 3 + websockets + Chromium)
+python3 tests/e2e_browser_test.py
+```
+
+## Atualização do PWA e Fluxo de Publicação
+
+- **Controle de atualização no dispositivo**: quando uma nova versão do Service Worker (`sw.js`) é detectada, o aplicativo exibe o banner **Nova versão disponível** sem misturar arquivos antigos e novos em cache (todos os assets locais usam o mesmo parâmetro de versão `?v=46` em `index.html` e `sw.js`). O usuário pode clicar em **Atualizar agora** ou **Depois**; se uma operação crítica (como backup ou restauração) estiver em andamento, o recarregamento é bloqueado até a conclusão.
+- **Fluxo recomendado de branches e revisão**:
+  1. Crie uma branch dedicada a partir da `main` (ex.: `git checkout -b fix/v3.7-estabilizacao`).
+  2. Aplique as alterações, atualize a versão do cache em `sw.js` e `index.html` de forma idêntica quando houver mudança de arquivos estáticos, e execute toda a suíte de testes (`node --check`, `test_calculations.js`, `test_storage_history.js` e `e2e_browser_test.py`).
+  3. Abra um Pull Request para revisão das alterações e conferência dos resultados antes da publicação.
+  4. **Não faça push nem publique diretamente na branch `main` sem revisão prévia**, pois o GitHub Pages publica imediatamente o conteúdo da `main` para os usuários finais.

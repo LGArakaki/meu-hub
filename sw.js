@@ -1,20 +1,17 @@
-const CACHE_NAME = 'meu-hub-v44';
+const CACHE_NAME = 'meu-hub-v46';
 const CDN_CACHE = 'meu-hub-cdn-v2';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
   './styles.css?v=321',
-  './calculations.js',
-  './storage.js',
-  './backup.js',
-  './dashboard.js',
-  './ponto.js',
-  './financas.js',
-  './financas.js?v=44',
-  './documentos.js',
-  './documentos.js?v=44',
-  './app.js',
+  './calculations.js?v=46',
+  './storage.js?v=46',
+  './backup.js?v=46',
+  './dashboard.js?v=46',
+  './ponto.js?v=46',
+  './financas.js?v=46',
+  './documentos.js?v=46',
+  './app.js?v=46',
   './manifest.json',
   './icon.svg'
 ];
@@ -66,11 +63,10 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k.startsWith('meu-hub-') && k !== CACHE_NAME && k !== CDN_CACHE).map((k) => caches.delete(k)))
-    )
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('meu-hub-') && k !== CACHE_NAME && k !== CDN_CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
