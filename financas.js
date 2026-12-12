@@ -100,12 +100,15 @@
           });
         }
 
+        const invEventsById = {};
+        (fin.investmentEvents || []).forEach(ev => { if (ev && ev.id) invEventsById[ev.id] = ev; });
         const monthTxs = (fin.transactions || []).filter(t => t.date && t.date.startsWith(ymPrefix)).sort((a, b) => b.date.localeCompare(a.date));
         monthTxs.forEach(t => {
           const cur = normalizeCurrencyCode(t.currency || baseCurr);
-          if (t.type === 'income') {
+          const role = classifyFinancialTransaction(t, invEventsById);
+          if (role === 'income') {
             if (!t.linkedPaymentId) incomeByCurr[cur] = (incomeByCurr[cur] || 0) + (Number(t.amount) || 0);
-          } else if (t.type === 'expense' && !t.cardInvoiceId) {
+          } else if (role === 'expense' || role === 'financial_fee') {
             expenseByCurr[cur] = (expenseByCurr[cur] || 0) + (Number(t.amount) || 0);
           }
         });
@@ -206,16 +209,29 @@
         document.getElementById('fin-transactions-list').innerHTML = monthTxs.length === 0
           ? '<p class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-2xl border border-slate-200">Nenhum lançamento neste mês.</p>'
           : monthTxs.map(t => {
-              const isInc = t.type === 'income';
-              const isTr = t.type === 'transfer';
+              const role = classifyFinancialTransaction(t, invEventsById);
+              const isCredit = role === 'income' || role === 'investment_redemption' || role === 'investment_yield';
+              const isTr = role === 'transfer';
+              const isInvMove = role === 'investment_contribution' || role === 'investment_redemption';
+              const roleLabelMap = {
+                transfer: 'Transferência',
+                investment_contribution: 'Aporte',
+                investment_redemption: 'Resgate',
+                investment_yield: 'Rendimento',
+                financial_fee: 'Tarifa financeira'
+              };
+              const colorCls = isTr || isInvMove
+                ? 'text-indigo-600'
+                : (role === 'investment_yield' ? 'text-teal-600' : (isCredit ? 'text-emerald-600' : 'text-rose-600'));
+              const signStr = isTr ? '⇄ ' : (isCredit ? '+' : '-');
               const tCurr = normalizeCurrencyCode(t.currency || baseCurr);
               return `<div class="bg-white border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-2">
                 <div class="min-w-0">
                   <p class="font-bold text-slate-900 text-xs truncate">${esc(t.desc)}</p>
-                  <p class="text-[11px] text-slate-500">${new Date(t.date + 'T12:00:00').toLocaleDateString('pt-BR')} · ${isTr ? 'Transferência' : esc(t.category)} · ${esc(tCurr)}</p>
+                  <p class="text-[11px] text-slate-500">${new Date(t.date + 'T12:00:00').toLocaleDateString('pt-BR')} · ${esc(roleLabelMap[role] || t.category)} · ${esc(tCurr)}</p>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
-                  <span class="font-bold text-xs tabular-nums money-val ${isTr ? 'text-indigo-600' : (isInc ? 'text-emerald-600' : 'text-rose-600')}">${isTr ? '⇄ ' : (isInc ? '+' : '-')}${formatCurrency(t.amount, tCurr)}</span>
+                  <span class="font-bold text-xs tabular-nums money-val ${colorCls}">${signStr}${formatCurrency(t.amount, tCurr)}</span>
                   <button type="button" data-del-tx="${esc(t.id)}" class="p-1.5 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                 </div>
               </div>`;
@@ -242,7 +258,12 @@
           catByCurr[cat][cur] = (catByCurr[cat][cur] || 0) + val;
         };
 
-        (fin.transactions || []).filter(t => t.type === 'expense' && !t.cardInvoiceId && t.date && t.date.startsWith(ymPrefix)).forEach(t => {
+        const invEvMapCat = {};
+        (fin.investmentEvents || []).forEach(ev => { if (ev && ev.id) invEvMapCat[ev.id] = ev; });
+        (fin.transactions || []).filter(t => {
+          const role = classifyFinancialTransaction(t, invEvMapCat);
+          return (role === 'expense' || role === 'financial_fee') && t.date && t.date.startsWith(ymPrefix);
+        }).forEach(t => {
           const cur = normalizeCurrencyCode(t.currency || baseCurr);
           const amt = Number(t.amount) || 0;
           addCatCurr(t.category || 'Outros', cur, amt);
@@ -359,8 +380,9 @@
             });
             (fin.transactions || []).filter(t => t.date && t.date.startsWith(ymStr)).forEach(t => {
               const cur = normalizeCurrencyCode(t.currency || baseCurr);
-              if (t.type === 'income' && !t.linkedPaymentId) mIncByCurr[cur] = (mIncByCurr[cur] || 0) + (Number(t.amount) || 0);
-              else if (t.type === 'expense') mExpByCurr[cur] = (mExpByCurr[cur] || 0) + (Number(t.amount) || 0);
+              const role = classifyFinancialTransaction(t, invEvMapCat);
+              if (role === 'income' && !t.linkedPaymentId) mIncByCurr[cur] = (mIncByCurr[cur] || 0) + (Number(t.amount) || 0);
+              else if (role === 'expense' || role === 'financial_fee') mExpByCurr[cur] = (mExpByCurr[cur] || 0) + (Number(t.amount) || 0);
             });
             const incConv = convertCurrencyMap(mIncByCurr, baseCurr, fxRates, dt);
             const expConv = convertCurrencyMap(mExpByCurr, baseCurr, fxRates, dt);
@@ -643,12 +665,13 @@
           const inv = (state.finance.investments || []).find(x => x.id === delInv.dataset.delInv);
           if (!inv) return;
           openConfirm('Mover investimento para lixeira', `Deseja mover "${inv.name}" para a lixeira recuperável?`, () => {
-            atomicStateUpdate((st) => {
+            const ok = safeAtomicFinUpdate((st) => {
               const linkedEvents = (st.finance.investmentEvents || []).filter(ev => ev.investmentId === inv.id);
               moveToFinTrash('investment', inv.name, inv, { investmentEvents: linkedEvents });
               st.finance.investments = (st.finance.investments || []).filter(x => x.id !== inv.id);
               st.finance.investmentEvents = (st.finance.investmentEvents || []).filter(ev => ev.investmentId !== inv.id);
             });
+            if (!ok) return;
             renderFinInvestments(); renderFinanceHub();
             showToast('Investimento movido para a lixeira.', 'info');
           });
@@ -659,7 +682,7 @@
           const inv = (state.finance.investments || []).find(x => x.id === archInv.dataset.archiveInv);
           if (!inv) return;
           openConfirm('Arquivar investimento', `Deseja arquivar "${inv.name}"? O histórico de aportes e avaliações será preservado e você poderá reativar quando quiser.`, () => {
-            atomicStateUpdate((st) => {
+            const ok = safeAtomicFinUpdate((st) => {
               const t = (st.finance.investments || []).find(x => x.id === inv.id);
               if (!t) return false;
               t.archived = true;
@@ -671,6 +694,7 @@
                 refId: t.id
               });
             });
+            if (!ok) return;
             renderFinInvestments(); renderFinanceHub();
             showToast('Investimento arquivado com histórico preservado.', 'info');
           });
@@ -680,7 +704,7 @@
         if (unarchInv) {
           const inv = (state.finance.investments || []).find(x => x.id === unarchInv.dataset.unarchiveInv);
           if (!inv) return;
-          atomicStateUpdate((st) => {
+          const ok = safeAtomicFinUpdate((st) => {
             const t = (st.finance.investments || []).find(x => x.id === inv.id);
             if (!t) return false;
             t.archived = false;
@@ -692,6 +716,7 @@
               refId: t.id
             });
           });
+          if (!ok) return;
           renderFinInvestments(); renderFinanceHub();
           showToast('Investimento reativado!', 'success');
           return;
@@ -1239,10 +1264,11 @@
           const targetTx = (state.finance.transactions || []).find(t => t.id === id);
           if (!targetTx) return;
           openConfirm('Mover lançamento para lixeira', `Deseja mover "${targetTx.desc}" para a lixeira recuperável?`, () => {
-            atomicStateUpdate((st) => {
+            const ok = safeAtomicFinUpdate((st) => {
               moveToFinTrash('transaction', targetTx.desc, targetTx);
               st.finance.transactions = st.finance.transactions.filter(t => t.id !== id);
             });
+            if (!ok) return;
             renderFinanceHub();
             const container = document.getElementById('toast-container');
             if (container) {
@@ -1250,11 +1276,12 @@
               undoBar.className = 'pointer-events-auto px-3.5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg flex items-center justify-between gap-3';
               undoBar.innerHTML = '<span>Movido para a lixeira.</span><button type="button" class="px-2.5 py-1 rounded-lg bg-indigo-500 text-white font-bold">Desfazer</button>';
               undoBar.querySelector('button').addEventListener('click', () => {
-                atomicStateUpdate((st) => {
+                const undoOk = safeAtomicFinUpdate((st) => {
                   st.finance.transactions.push(targetTx);
                   st.finance.trash = (st.finance.trash || []).filter(tr => !(tr.entityType === 'transaction' && tr.item && tr.item.id === targetTx.id));
                   logFinHistory('undo_delete_tx', `Desfeita remoção: ${targetTx.desc}`, targetTx, { entityType: 'transaction', entityId: targetTx.id });
                 });
+                if (!undoOk) return;
                 renderFinanceHub();
                 undoBar.remove();
                 showToast('Lançamento restaurado!', 'success');
@@ -1270,10 +1297,11 @@
           const g = (state.finance.goals || []).find(x => x.id === delGoal.dataset.delGoal);
           if (!g) return;
           openConfirm('Mover meta para lixeira', `Deseja mover a meta "${g.name}" para a lixeira recuperável?`, () => {
-            atomicStateUpdate((st) => {
+            const ok = safeAtomicFinUpdate((st) => {
               moveToFinTrash('goal', g.name, g);
               st.finance.goals = st.finance.goals.filter(x => x.id !== g.id);
             });
+            if (!ok) return;
             renderFinGoals();
             showToast('Meta movida para a lixeira.', 'info');
           });
@@ -1495,10 +1523,11 @@
           const oa = (state.finance.otherAssets || []).find(x => x.id === delOa.dataset.delOa);
           if (!oa) return;
           openConfirm('Mover ativo para lixeira', `Deseja mover "${oa.name}" para a lixeira recuperável?`, () => {
-            atomicStateUpdate((st) => {
+            const ok = safeAtomicFinUpdate((st) => {
               moveToFinTrash('otherAsset', oa.name, oa);
               st.finance.otherAssets = (st.finance.otherAssets || []).filter(x => x.id !== oa.id);
             });
+            if (!ok) return;
             renderFinInvestments(); if (typeof renderDashboard === 'function') renderDashboard();
             showToast('Ativo movido para a lixeira.', 'info');
           });
@@ -1509,10 +1538,11 @@
           const d = (state.finance.debts || []).find(x => x.id === delDebt.dataset.delDebt);
           if (!d) return;
           openConfirm('Mover dívida para lixeira', `Deseja mover "${d.name}" para a lixeira recuperável?`, () => {
-            atomicStateUpdate((st) => {
+            const ok = safeAtomicFinUpdate((st) => {
               moveToFinTrash('debt', d.name, d);
               st.finance.debts = (st.finance.debts || []).filter(x => x.id !== d.id);
             });
+            if (!ok) return;
             renderFinInvestments(); if (typeof renderDashboard === 'function') renderDashboard();
             showToast('Dívida movida para a lixeira.', 'info');
           });
@@ -1599,14 +1629,32 @@
         });
       });
 
+
+      function safeAtomicFinUpdate(mutatorFn, failMsg = 'Não foi possível salvar a alteração. Estado anterior preservado.') {
+        try {
+          const ok = atomicStateUpdate(mutatorFn);
+          if (!ok) {
+            showToast(failMsg, 'error');
+            return false;
+          }
+          return true;
+        } catch (err) {
+          showToast(err && err.message ? `Erro: ${err.message}` : failMsg, 'error');
+          return false;
+        }
+      }
+
       let invEventSubmitting = false;
       function updateInvEvFxPreview() {
         const accSel = document.getElementById('inv-ev-account');
         const accId = (accSel && accSel.value) || '';
         const invId = document.getElementById('inv-ev-asset').value;
         const kind = document.getElementById('inv-ev-kind').value;
+        const redModeEl = document.getElementById('inv-ev-redemption-mode');
+        const redMode = redModeEl ? redModeEl.value : 'account';
+        const isExternalRed = kind === 'resgate' && redMode === 'external';
         const inv = (state.finance.investments || []).find(i => i.id === invId);
-        const acc = (state.finance.accounts || []).find(a => a.id === accId);
+        const acc = !isExternalRed ? (state.finance.accounts || []).find(a => a.id === accId) : null;
         const fxBox = document.getElementById('inv-ev-fx-box');
         const feeWrap = document.getElementById('inv-ev-fee-wrap');
         const feeLabel = document.getElementById('inv-ev-fee-label');
@@ -1614,13 +1662,13 @@
         const invCurr = inv ? normalizeCurrencyCode(inv.currency || 'JPY') : 'JPY';
         const accCurr = acc ? normalizeCurrencyCode(acc.currency || 'JPY') : invCurr;
         const isReinvest = kind === 'rendimento_reinvestido';
-        const diffCurr = Boolean(acc && !isReinvest && accCurr !== invCurr);
+        const diffCurr = Boolean(acc && !isReinvest && !isExternalRed && accCurr !== invCurr);
         if (fxBox) fxBox.classList.toggle('hidden', !diffCurr);
-        if (feeWrap) feeWrap.classList.toggle('hidden', isReinvest || !accId);
+        if (feeWrap) feeWrap.classList.toggle('hidden', isReinvest || (!isExternalRed && !accId));
         if (feeLabel) {
           feeLabel.textContent = kind === 'aporte'
             ? `Tarifa adicional (${accCurr} — somada ao débito)`
-            : `Tarifa descontada (${accCurr} — subtraída do valor recebido)`;
+            : `Tarifa descontada (${isExternalRed ? invCurr : accCurr} — subtraída do valor recebido)`;
         }
         const rateLabel = document.getElementById('inv-ev-fx-rate-label');
         if (rateLabel && diffCurr) rateLabel.textContent = `Taxa (1 ${accCurr} = X ${invCurr})`;
@@ -1632,10 +1680,16 @@
           prevEl.textContent = `Reinvestimento: investimento aumenta em +${formatCurrency(amt, invCurr)} sem movimentar conta bancária.`;
           return;
         }
+        if (isExternalRed) {
+          const fee = Math.max(0, Number(document.getElementById('inv-ev-fx-fee').value) || 0);
+          const calcExt = computeInvestmentEventAmounts({ kind: 'resgate', amount: amt, fxRate: 1, feeAmount: fee, isCrossCurr: false, sourceCurrency: invCurr });
+          prevEl.textContent = `Retirada externa: bruto ${formatCurrency(calcExt.grossAccount, invCurr)} - tarifa ${formatCurrency(calcExt.fee, invCurr)} → líquido externo ${formatCurrency(calcExt.netAccount, invCurr)} · Redução no ativo: -${formatCurrency(amt, invCurr)}`;
+          return;
+        }
         if (!accId) {
-          prevEl.textContent = kind === 'rendimento_recebido'
-            ? 'Selecione a conta de destino para receber o rendimento.'
-            : `Sem conta vinculada: alteração de ${formatCurrency(amt, invCurr)} apenas no investimento.`;
+          if (kind === 'rendimento_recebido') prevEl.textContent = 'Selecione a conta de destino para receber o rendimento.';
+          else if (kind === 'resgate') prevEl.textContent = 'Selecione a conta de destino ou escolha Retirada externa.';
+          else prevEl.textContent = `Sem conta vinculada: alteração de ${formatCurrency(amt, invCurr)} apenas no investimento.`;
           return;
         }
         const rate = diffCurr ? (Number(document.getElementById('inv-ev-fx-rate').value) || 0) : 1;
@@ -1644,7 +1698,7 @@
           prevEl.textContent = `Informe uma taxa explícita válida (1 ${accCurr} = X ${invCurr}).`;
           return;
         }
-        const calcEv = computeInvestmentEventAmounts({ kind, amount: amt, fxRate: rate, feeAmount: fee, isCrossCurr: diffCurr });
+        const calcEv = computeInvestmentEventAmounts({ kind, amount: amt, fxRate: rate, feeAmount: fee, isCrossCurr: diffCurr, sourceCurrency: accCurr });
         if (kind === 'aporte') {
           prevEl.textContent = `Bruto: ${formatCurrency(calcEv.grossAccount, accCurr)} + Tarifa: ${formatCurrency(calcEv.fee, accCurr)} → Débito na conta: ${formatCurrency(calcEv.netAccount, accCurr)} · Aplicação no ativo: +${formatCurrency(amt, invCurr)}`;
         } else if (kind === 'resgate') {
@@ -1661,6 +1715,18 @@
         const cur = inv ? normalizeCurrencyCode(inv.currency || state.finance.baseCurrency || 'JPY') : 'JPY';
         const curInp = document.getElementById('inv-ev-currency');
         if (curInp) curInp.value = cur;
+
+        const redModeWrap = document.getElementById('inv-ev-redemption-mode-wrap');
+        const redModeSel = document.getElementById('inv-ev-redemption-mode');
+        const extBox = document.getElementById('inv-ev-external-box');
+        const accWrap = document.getElementById('inv-ev-account-wrap');
+        const isResgate = kind === 'resgate';
+        const redMode = (isResgate && redModeSel) ? redModeSel.value : 'account';
+        const isExternalRed = isResgate && redMode === 'external';
+        if (redModeWrap) redModeWrap.classList.toggle('hidden', !isResgate);
+        if (extBox) extBox.classList.toggle('hidden', !isExternalRed);
+        if (accWrap) accWrap.classList.toggle('hidden', isExternalRed);
+
         const accSel = document.getElementById('inv-ev-account');
         const hintEl = document.getElementById('inv-ev-acc-hint');
         if (accSel) {
@@ -1668,14 +1734,14 @@
           const prevVal = accSel.value;
           const accs = (state.finance.accounts || []).filter(a => !a.archived);
           const balSummary = computeAccountBalances(state.finance, cur, new Date());
-          accSel.innerHTML = (kind === 'rendimento_recebido'
+          accSel.innerHTML = ((kind === 'rendimento_recebido' || isResgate)
             ? `<option value="">Selecione a conta de destino...</option>`
             : `<option value="">Sem vínculo com conta</option>`) + accs.map(a => {
               const aCurr = normalizeCurrencyCode(a.currency || cur);
               const b = balSummary.perAccount[a.id] ? balSummary.perAccount[a.id].current : (Number(a.balance) || 0);
               return `<option value="${esc(a.id)}">${esc(a.name)} [${aCurr}] (Saldo: ${formatCurrency(b, aCurr)})</option>`;
             }).join('');
-          if (isReinvest) {
+          if (isReinvest || isExternalRed) {
             accSel.value = '';
             accSel.disabled = true;
           } else {
@@ -1692,8 +1758,8 @@
           if (hintEl) {
             if (isReinvest) hintEl.textContent = 'Rendimento reinvestido aumenta o valor do investimento sem movimentar conta bancária.';
             else if (kind === 'rendimento_recebido') hintEl.textContent = 'Obrigatório selecionar conta: o rendimento líquido entra na conta sem duplicar o valor do ativo.';
-            else if (kind === 'aporte') hintEl.textContent = 'Se selecionar uma conta, o saldo disponível (valor + tarifa) será validado e debitado atomicamente.';
-            else hintEl.textContent = 'Opcional: selecione a conta para creditar o resgate líquido após tarifas.';
+            else if (isResgate) hintEl.textContent = 'Obrigatório selecionar a conta de destino para creditar o resgate líquido após tarifas.';
+            else hintEl.textContent = 'Se selecionar uma conta, o saldo disponível (valor + tarifa) será validado e debitado atomicamente.';
           }
         }
       }
@@ -1708,6 +1774,12 @@
         document.getElementById('inv-ev-amount').value = '';
         document.getElementById('inv-ev-date').value = toLocalDateStr();
         document.getElementById('inv-ev-note').value = '';
+        const redModeSel = document.getElementById('inv-ev-redemption-mode');
+        const extConfirm = document.getElementById('inv-ev-external-confirm');
+        const extDest = document.getElementById('inv-ev-external-dest');
+        if (redModeSel) redModeSel.value = 'account';
+        if (extConfirm) extConfirm.checked = false;
+        if (extDest) extDest.value = '';
         const feeInp = document.getElementById('inv-ev-fx-fee');
         const rateInp = document.getElementById('inv-ev-fx-rate');
         if (feeInp) feeInp.value = '0';
@@ -1718,8 +1790,10 @@
 
       const selInvEvAsset = document.getElementById('inv-ev-asset');
       const selInvEvKind = document.getElementById('inv-ev-kind');
+      const selInvEvRedMode = document.getElementById('inv-ev-redemption-mode');
       if (selInvEvAsset) selInvEvAsset.addEventListener('change', syncInvEventFormMeta);
       if (selInvEvKind) selInvEvKind.addEventListener('change', syncInvEventFormMeta);
+      if (selInvEvRedMode) selInvEvRedMode.addEventListener('change', syncInvEventFormMeta);
       const selInvEvAcc = document.getElementById('inv-ev-account');
       const inpInvEvAmt = document.getElementById('inv-ev-amount');
       const inpInvEvRate = document.getElementById('inv-ev-fx-rate');
@@ -1734,9 +1808,9 @@
         btnOpenInvEv.addEventListener('click', () => openInvEventModal('', 'aporte'));
       }
 
-      const formInvEv = document.getElementById('form-inv-event');
-      if (formInvEv) {
-        formInvEv.addEventListener('submit', (e) => {
+      const formInvEvent = document.getElementById('form-inv-event');
+      if (formInvEvent) {
+        formInvEvent.addEventListener('submit', (e) => {
           e.preventDefault();
           if (invEventSubmitting) return;
           invEventSubmitting = true;
@@ -1747,20 +1821,36 @@
             const dt = document.getElementById('inv-ev-date').value || toLocalDateStr();
             const accId = (document.getElementById('inv-ev-account') && document.getElementById('inv-ev-account').value) || '';
             const note = document.getElementById('inv-ev-note').value.trim();
+            const redModeSel = document.getElementById('inv-ev-redemption-mode');
+            const redMode = (kind === 'resgate' && redModeSel) ? redModeSel.value : 'account';
+            const isExternalRed = kind === 'resgate' && redMode === 'external';
+            const extConfirmEl = document.getElementById('inv-ev-external-confirm');
+            const extDest = document.getElementById('inv-ev-external-dest') ? document.getElementById('inv-ev-external-dest').value.trim() : '';
+
             const inv = (state.finance.investments || []).find(i => i.id === invId);
             if (!inv || !(amt > 0)) return;
             const cur = normalizeCurrencyCode(inv.currency || state.finance.baseCurrency || 'JPY');
             const isReinvest = kind === 'rendimento_reinvestido';
-            const effectiveAccId = isReinvest ? '' : accId;
+            const effectiveAccId = (isReinvest || isExternalRed) ? '' : accId;
+
             if (kind === 'rendimento_recebido' && !effectiveAccId) {
               showToast('Selecione a conta de destino para rendimento recebido.', 'error');
               return;
             }
+            if (kind === 'resgate' && !isExternalRed && !effectiveAccId) {
+              showToast('Selecione a conta de destino ou escolha Retirada externa.', 'error');
+              return;
+            }
+            if (isExternalRed && (!extConfirmEl || !extConfirmEl.checked)) {
+              showToast('Confirme a retirada externa antes de registrar o resgate.', 'error');
+              return;
+            }
+
             const acc = effectiveAccId ? (state.finance.accounts || []).find(a => a.id === effectiveAccId) : null;
             const accCurr = acc ? normalizeCurrencyCode(acc.currency || cur) : cur;
             const isCrossCurr = Boolean(acc && accCurr !== cur);
             const fxRate = isCrossCurr ? (Number(document.getElementById('inv-ev-fx-rate').value) || 0) : 1;
-            const fxFee = (!isReinvest && effectiveAccId) ? Math.max(0, Number(document.getElementById('inv-ev-fx-fee').value) || 0) : 0;
+            const fxFee = (!isReinvest && (effectiveAccId || isExternalRed)) ? Math.max(0, Number(document.getElementById('inv-ev-fx-fee').value) || 0) : 0;
             if (isCrossCurr && !(fxRate > 0)) {
               showToast(`Informe uma taxa de câmbio válida (${accCurr} → ${cur}) antes de confirmar.`, 'error');
               return;
@@ -1782,7 +1872,8 @@
                 return;
               }
             }
-            const ok = atomicStateUpdate((st) => {
+            const destinationType = isReinvest ? 'reinvested' : (isExternalRed ? 'external' : (effectiveAccId ? 'account' : 'none'));
+            const ok = safeAtomicFinUpdate((st) => {
               const targetInv = (st.finance.investments || []).find(i => i.id === invId);
               if (!targetInv) return false;
               if (!Array.isArray(st.finance.investmentEvents)) st.finance.investmentEvents = [];
@@ -1811,60 +1902,93 @@
                 id: evId,
                 investmentId: targetInv.id,
                 kind,
+                destinationType,
+                externalDestination: isExternalRed ? (extDest || 'Retirada externa') : '',
                 amount: amt,
                 grossAmount: evAmounts.grossAccount || amt,
                 feeAmount: evAmounts.fee,
-                netAmount: evAmounts.netAccount || amt,
+                netAmount: isReinvest ? 0 : evAmounts.netAccount,
                 feeMode: evAmounts.feeMode,
                 currency: cur,
                 accountId: effectiveAccId || null,
                 sourceCurrency: accCurr,
                 targetCurrency: cur,
-                sourceAmount: evAmounts.netAccount,
+                sourceAmount: isReinvest ? 0 : evAmounts.netAccount,
                 targetAmount: amt,
                 fxRate,
                 date: dt,
                 note
               });
-              if (effectiveAccId && evAmounts.accountTxType && evAmounts.netAccount > 0) {
+              if (effectiveAccId && !isReinvest && !isExternalRed) {
+                const txTypeMap = {
+                  aporte: 'investment_contribution',
+                  resgate: 'investment_redemption',
+                  rendimento_recebido: 'investment_yield'
+                };
+                const txCatMap = {
+                  aporte: 'Aporte em Investimento',
+                  resgate: 'Resgate de Investimento',
+                  rendimento_recebido: 'Rendimentos'
+                };
                 const labelMap = { aporte: 'Aporte', resgate: 'Resgate', rendimento_recebido: 'Rendimento recebido' };
-                st.finance.transactions.push({
-                  id: `tx_iev_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-                  type: evAmounts.accountTxType,
-                  date: dt,
-                  desc: `${labelMap[kind] || kind}: ${targetInv.name}`,
-                  amount: evAmounts.netAccount,
-                  grossAmount: evAmounts.grossAccount,
-                  feeAmount: evAmounts.fee,
-                  category: 'Investimentos',
-                  currency: accCurr,
-                  accountId: effectiveAccId,
-                  invEventId: evId
-                });
+                const principalAmt = evAmounts.grossAccount;
+                if (principalAmt > 0) {
+                  st.finance.transactions.push({
+                    id: `tx_iev_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                    type: txTypeMap[kind] || 'investment_contribution',
+                    date: dt,
+                    desc: `${labelMap[kind] || kind}: ${targetInv.name}`,
+                    amount: principalAmt,
+                    grossAmount: evAmounts.grossAccount,
+                    feeAmount: evAmounts.fee,
+                    netAmount: evAmounts.netAccount,
+                    category: txCatMap[kind] || 'Investimentos',
+                    currency: accCurr,
+                    accountId: effectiveAccId,
+                    invEventId: evId
+                  });
+                }
+                if (evAmounts.fee > 0) {
+                  st.finance.transactions.push({
+                    id: `tx_fee_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                    type: 'financial_fee',
+                    date: dt,
+                    desc: `Tarifa (${labelMap[kind] || kind}): ${targetInv.name}`,
+                    amount: evAmounts.fee,
+                    category: 'Tarifas Financeiras',
+                    currency: accCurr,
+                    accountId: effectiveAccId,
+                    invEventId: evId
+                  });
+                }
               }
-              logFinHistory(`investment_${kind}`, `${kind}: ${targetInv.name}`, null, {
+              logFinHistory(`investment_${kind}`, `${kind}: ${targetInv.name}${isExternalRed ? ' (Retirada externa)' : ''}`, null, {
                 origin: 'Investimentos',
                 type: kind,
+                destinationType,
+                externalDestination: isExternalRed ? (extDest || 'Retirada externa') : '',
                 entityType: 'investment',
                 entityId: targetInv.id,
                 accountId: effectiveAccId || null,
                 fxRate,
                 feeAmount: evAmounts.fee,
                 grossAmount: evAmounts.grossAccount || amt,
-                netAmount: evAmounts.netAccount || amt,
+                netAmount: isReinvest ? 0 : evAmounts.netAccount,
+                sourceCurrency: accCurr,
+                targetCurrency: cur,
                 prevValue: prevVal,
                 newValue: newVal,
                 amount: amt,
                 currency: cur,
-                refId: targetInv.id,
+                refId: evId,
                 date: dt,
                 note
               });
             });
             if (!ok) return;
             closeModal('modal-inv-event');
-            renderFinInvestments();
             renderFinanceHub();
+            if (typeof renderDashboard === 'function') renderDashboard();
             showToast('Movimentação registrada!', 'success');
           } finally {
             invEventSubmitting = false;
@@ -2062,20 +2186,31 @@
         const er = computeEmergencyReserveSummary(fin, baseCurr, finViewDate);
         const todayStr = toLocalDateStr(new Date());
 
+        const invEvMapSmart = {};
+        (fin.investmentEvents || []).forEach(ev => { if (ev && ev.id) invEvMapSmart[ev.id] = ev; });
         const receivedIncome = {};
+        const yieldsReceivedMap = {};
         state.payments.filter(p => p.date && p.date.startsWith(ymPrefix)).forEach(p => {
           const c = state.companies.find(x => x.id === p.companyId);
           const cur = normalizeCurrencyCode(c ? c.currency : baseCurr);
           receivedIncome[cur] = (receivedIncome[cur] || 0) + (Number(p.amount) || 0);
         });
-        (fin.transactions || []).filter(t => t.type === 'income' && !t.linkedPaymentId && t.date && t.date.startsWith(ymPrefix) && t.date <= todayStr).forEach(t => {
+        (fin.transactions || []).filter(t => t.date && t.date.startsWith(ymPrefix)).forEach(t => {
           const cur = normalizeCurrencyCode(t.currency || baseCurr);
-          receivedIncome[cur] = (receivedIncome[cur] || 0) + (Number(t.amount) || 0);
+          const role = classifyFinancialTransaction(t, invEvMapSmart);
+          if (role === 'income' && !t.linkedPaymentId && t.date <= todayStr) {
+            receivedIncome[cur] = (receivedIncome[cur] || 0) + (Number(t.amount) || 0);
+          } else if (role === 'investment_yield') {
+            yieldsReceivedMap[cur] = (yieldsReceivedMap[cur] || 0) + (Number(t.amount) || 0);
+          }
         });
 
         const realizedExp = {};
         const pendingExp = {};
-        (fin.transactions || []).filter(t => t.type === 'expense' && !t.cardInvoiceId && t.date && t.date.startsWith(ymPrefix)).forEach(t => {
+        (fin.transactions || []).filter(t => {
+          const role = classifyFinancialTransaction(t, invEvMapSmart);
+          return (role === 'expense' || role === 'financial_fee') && t.date && t.date.startsWith(ymPrefix);
+        }).forEach(t => {
           const cur = normalizeCurrencyCode(t.currency || baseCurr);
           const amt = Number(t.amount) || 0;
           if (t.date <= todayStr) realizedExp[cur] = (realizedExp[cur] || 0) + amt;
@@ -2095,6 +2230,7 @@
           ['Saldo atual', formatMultiCurrency(accBals.currentByCurr, baseCurr)],
           ['Receitas previstas', formatMultiCurrency(incomeByCurr, baseCurr)],
           ['Receitas recebidas', formatMultiCurrency(receivedIncome, baseCurr)],
+          ['Rendimentos recebidos', formatMultiCurrency(yieldsReceivedMap, baseCurr)],
           ['Despesas realizadas', formatMultiCurrency(realizedExp, baseCurr)],
           ['Despesas pendentes', formatMultiCurrency(pendingExp, baseCurr)],
           ['Compromissos futuros', formatMultiCurrency(futureTotal, baseCurr)],
@@ -2297,7 +2433,7 @@
           const card = (state.finance.cards || []).find(c => c.id === cid);
           if (!card) return;
           openConfirm('Mover cartão para lixeira', `Deseja mover o cartão "${card.name}" e suas compras para a lixeira recuperável?`, () => {
-            atomicStateUpdate((st) => {
+            const ok = safeAtomicFinUpdate((st) => {
               const linkedPurchases = (st.finance.cardPurchases || []).filter(p => p.cardId === cid);
               const linkedPayments = (st.finance.cardInvoicePayments || []).filter(p => p.cardId === cid);
               moveToFinTrash('card', card.name, card, { cardPurchases: linkedPurchases, cardInvoicePayments: linkedPayments });
@@ -2305,6 +2441,7 @@
               st.finance.cardPurchases = (st.finance.cardPurchases || []).filter(p => p.cardId !== cid);
               st.finance.cardInvoicePayments = (st.finance.cardInvoicePayments || []).filter(p => p.cardId !== cid);
             });
+            if (!ok) return;
             renderFinanceHub(); showToast('Cartão movido para a lixeira.', 'info');
           });
           return;
@@ -2658,7 +2795,7 @@
           if (scope === 'finance') {
             const entry = (state.finance.trash || []).find(x => x.id === trId);
             if (!entry) return;
-            atomicStateUpdate((st) => {
+            const ok = safeAtomicFinUpdate((st) => {
               if (entry.entityType === 'transaction') st.finance.transactions.push(entry.item);
               else if (entry.entityType === 'investment') {
                 st.finance.investments.push(entry.item);
@@ -2681,6 +2818,7 @@
                 entityId: entry.item && entry.item.id
               });
             });
+            if (!ok) return;
             renderFinTrashModal();
             renderFinanceHub();
             if (typeof renderDashboard === 'function') renderDashboard();
@@ -2688,7 +2826,7 @@
           } else if (scope === 'ponto') {
             const entry = (state.trash || []).find(x => x.id === trId);
             if (!entry) return;
-            atomicStateUpdate((st) => {
+            const ok = safeAtomicFinUpdate((st) => {
               if (entry.entityType === 'company') {
                 st.companies.push(entry.item);
                 if (entry.extra && Array.isArray(entry.extra.records)) st.records.push(...entry.extra.records);
@@ -2704,6 +2842,7 @@
               }
               st.trash = (st.trash || []).filter(x => x.id !== trId);
             });
+            if (!ok) return;
             renderFinTrashModal();
             if (typeof renderHome === 'function') renderHome();
             if (typeof renderDashboard === 'function') renderDashboard();
@@ -2715,7 +2854,7 @@
         if (purgeBtn) {
           const [scope, trId] = purgeBtn.dataset.trashPurge.split(':');
           openConfirm('Exclusão definitiva', 'Esta ação apagará o item permanentemente e não poderá ser desfeita. Continuar?', () => {
-            atomicStateUpdate((st) => {
+            const ok = safeAtomicFinUpdate((st) => {
               if (scope === 'finance') {
                 const entry = (st.finance.trash || []).find(x => x.id === trId);
                 st.finance.trash = (st.finance.trash || []).filter(x => x.id !== trId);
@@ -2735,6 +2874,7 @@
                 st.trash = (st.trash || []).filter(x => x.id !== trId);
               }
             });
+            if (!ok) return;
             renderFinTrashModal();
             showToast('Item excluído definitivamente.', 'info');
           });

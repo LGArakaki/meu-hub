@@ -345,8 +345,11 @@ function computeAccountBalances(fin = {}, baseCurrency = 'JPY', refDate = new Da
       const applyTo = (bal) => {
         let next = bal;
         if (t.accountId === acc.id) {
-          if (t.type === 'income') next += (Number(t.amount) || 0);
-          else next -= (Number(t.amount) || 0);
+          if (t.type === 'income' || t.type === 'investment_redemption' || t.type === 'investment_yield') {
+            next += (Number(t.amount) || 0);
+          } else {
+            next -= (Number(t.amount) || 0);
+          }
         }
         if (t.type === 'transfer' && t.toAccountId === acc.id) {
           const credit = t.toAmount !== undefined && t.toAmount !== null ? Number(t.toAmount) : Number(t.amount);
@@ -508,9 +511,9 @@ function computeNetWorthSummary(fin = {}, baseCurrency = 'JPY', refDate = new Da
   const futureInstallmentsByCurr = {};
   const futureCommitmentsByCurr = {};
   (fin.transactions || []).forEach((t) => {
-    if (t.type === 'expense' && t.date && t.date > endOfMonth) {
+    if ((t.type === 'expense' || t.type === 'financial_fee') && t.date && t.date > endOfMonth) {
       if (t.debtId && debtIds.has(t.debtId)) return; // Already counted in debtsByCurr
-      if (t.cardInvoiceId) return; // Card invoice payment is not an extra expense
+      if (t.cardInvoiceId || t.invEventId) return; // Card invoice or legacy investment contribution is not a consumption commitment
       const cur = normalizeCurrencyCode(t.currency || base);
       const amt = Number(t.amount) || 0;
       if (t.isInstallment || (t.installmentsTotal && t.installmentsTotal > 1) || /\(\d+\/\d+\)$/.test(t.desc || '')) {
@@ -899,6 +902,137 @@ function computeInvestmentEventAmounts({ kind, amount, fxRate = 1, feeAmount = 0
   return { grossInv, grossAccount: 0, fee: 0, netAccount: 0, invDelta: grossInv, accountTxType: null, feeMode: 'none' };
 }
 
+
+function classifyFinancialTransaction(t, invEventsById = null) {
+  if (!t || typeof t !== 'object') return 'other';
+  if (t.type === 'investment_contribution') return 'investment_contribution';
+  if (t.type === 'investment_redemption') return 'investment_redemption';
+  if (t.type === 'investment_yield') return 'investment_yield';
+  if (t.type === 'financial_fee') return 'financial_fee';
+  if (t.type === 'transfer') return 'transfer';
+  if (t.cardInvoiceId) return 'card_invoice_payment';
+  if (t.invEventId) {
+    const ev = invEventsById && invEventsById[t.invEventId];
+    if (ev) {
+      if (ev.kind === 'aporte') return 'investment_contribution';
+      if (ev.kind === 'resgate') return 'investment_redemption';
+      if (ev.kind === 'rendimento_recebido' || ev.kind === 'rendimento') return 'investment_yield';
+    }
+    const desc = String(t.desc || '').toLowerCase();
+    if (desc.startsWith('tarifa')) return 'financial_fee';
+    if (desc.startsWith('resgate')) return 'investment_redemption';
+    if (desc.startsWith('rendimento')) return 'investment_yield';
+    if (t.type === 'expense') return 'investment_contribution';
+    if (t.type === 'income') return 'investment_yield';
+  }
+  if (t.type === 'income') return 'income';
+  if (t.type === 'expense') return 'expense';
+  return 'other';
+}
+
+function computeFinancialResultSummary(fin = {}, stateExpenses = [], payments = [], companies = [], baseCurrency = 'JPY', refDate = new Date()) {
+  const base = normalizeCurrencyCode(fin.baseCurrency || baseCurrency || 'JPY');
+  const y = refDate.getFullYear();
+  const m = String(refDate.getMonth() + 1).padStart(2, '0');
+  const ymPrefix = `${y}-${m}`;
+  const todayStr = toLocalDateStr(new Date());
+
+  const invEventsById = {};
+  (fin.investmentEvents || []).forEach((ev) => {
+    if (ev && ev.id) invEventsById[ev.id] = ev;
+  });
+
+  const effectiveIncomeByCurr = {};
+  const receivedIncomeByCurr = {};
+  const consumptionExpenseByCurr = {};
+  const financialFeesByCurr = {};
+  const totalExpensesByCurr = {};
+  const yieldsReceivedByCurr = {};
+  const contributionsByCurr = {};
+  const redemptionsByCurr = {};
+  const realizedExpenseByCurr = {};
+  const pendingExpenseByCurr = {};
+  const fixedExpenseByCurr = {};
+  const variableExpenseByCurr = {};
+  const expenseByCategory = {};
+
+  const addMap = (map, cur, val) => {
+    const code = normalizeCurrencyCode(cur || base);
+    map[code] = (map[code] || 0) + (Number(val) || 0);
+  };
+  const addCat = (cat, cur, val) => {
+    const code = normalizeCurrencyCode(cur || base);
+    if (!expenseByCategory[cat]) expenseByCategory[cat] = {};
+    expenseByCategory[cat][code] = (expenseByCategory[cat][code] || 0) + (Number(val) || 0);
+  };
+
+  (payments || []).filter(p => p.date && p.date.startsWith(ymPrefix)).forEach((p) => {
+    const comp = (companies || []).find(x => x.id === p.companyId);
+    const cur = normalizeCurrencyCode(comp ? comp.currency : base);
+    addMap(receivedIncomeByCurr, cur, p.amount);
+  });
+
+  (fin.transactions || []).filter(t => t.date && t.date.startsWith(ymPrefix)).forEach((t) => {
+    const cur = normalizeCurrencyCode(t.currency || base);
+    const amt = Number(t.amount) || 0;
+    const role = classifyFinancialTransaction(t, invEventsById);
+    if (role === 'income') {
+      if (!t.linkedPaymentId) {
+        addMap(effectiveIncomeByCurr, cur, amt);
+        if (t.date <= todayStr) addMap(receivedIncomeByCurr, cur, amt);
+      }
+    } else if (role === 'expense') {
+      addMap(consumptionExpenseByCurr, cur, amt);
+      addMap(totalExpensesByCurr, cur, amt);
+      addMap(variableExpenseByCurr, cur, amt);
+      addCat(t.category || 'Outros', cur, amt);
+      if (t.date <= todayStr) addMap(realizedExpenseByCurr, cur, amt);
+      else addMap(pendingExpenseByCurr, cur, amt);
+    } else if (role === 'financial_fee') {
+      addMap(financialFeesByCurr, cur, amt);
+      addMap(totalExpensesByCurr, cur, amt);
+      addMap(variableExpenseByCurr, cur, amt);
+      addCat(t.category || 'Tarifas Financeiras', cur, amt);
+      if (t.date <= todayStr) addMap(realizedExpenseByCurr, cur, amt);
+      else addMap(pendingExpenseByCurr, cur, amt);
+    } else if (role === 'investment_yield') {
+      addMap(yieldsReceivedByCurr, cur, amt);
+    } else if (role === 'investment_contribution') {
+      addMap(contributionsByCurr, cur, amt);
+    } else if (role === 'investment_redemption') {
+      addMap(redemptionsByCurr, cur, amt);
+    }
+  });
+
+  (stateExpenses || []).forEach((x) => {
+    const cur = normalizeCurrencyCode(x.currency || base);
+    const amt = Number(x.amount) || 0;
+    addMap(consumptionExpenseByCurr, cur, amt);
+    addMap(totalExpensesByCurr, cur, amt);
+    addMap(fixedExpenseByCurr, cur, amt);
+    addMap(pendingExpenseByCurr, cur, amt);
+    addCat(x.category || 'Outros', cur, amt);
+  });
+
+  return {
+    ymPrefix,
+    baseCurrency: base,
+    effectiveIncomeByCurr,
+    receivedIncomeByCurr,
+    consumptionExpenseByCurr,
+    financialFeesByCurr,
+    totalExpensesByCurr,
+    yieldsReceivedByCurr,
+    contributionsByCurr,
+    redemptionsByCurr,
+    realizedExpenseByCurr,
+    pendingExpenseByCurr,
+    fixedExpenseByCurr,
+    variableExpenseByCurr,
+    expenseByCategory
+  };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     CURRENCY_META,
@@ -925,6 +1059,8 @@ if (typeof module !== 'undefined' && module.exports) {
     getInvestmentCurrentValue,
     computeInvestmentPortfolioSummary,
   computeInvestmentEventAmounts,
+    classifyFinancialTransaction,
+    computeFinancialResultSummary,
     computeEmergencyReserveSummary,
     computeNetWorthEvolution,
     computePaymentConferenceMetrics,

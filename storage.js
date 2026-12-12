@@ -3,7 +3,7 @@
 const STORAGE_KEY = 'meu_ponto_empresas_v1';
 const CORRUPTED_BACKUP_KEY = 'meu_ponto_empresas_v1_corrupted_backup';
 const BACKUP_META_KEY = 'meu_hub_backup_meta';
-const CURRENT_SCHEMA_VERSION = '3.6';
+const CURRENT_SCHEMA_VERSION = '3.7';
 const IDB_NAME = 'meu_ponto_files_db';
 const IDB_STORE = 'payslips';
 const DOCS_DB_NAME = 'meu_ponto_docs_db';
@@ -143,6 +143,56 @@ function migrateState(parsed) {
     fin.debts.forEach((d) => { if (d && !d.currency) d.currency = fin.baseCurrency; });
     fin.goals.forEach((g) => { if (g && !g.currency) g.currency = fin.baseCurrency; });
     parsed.expenses.forEach((x) => { if (x && !x.currency) x.currency = fin.baseCurrency; });
+
+    const invById = {};
+    fin.investments.forEach((i) => { if (i && i.id) invById[i.id] = i; });
+    const accById = {};
+    fin.accounts.forEach((a) => { if (a && a.id) accById[a.id] = a; });
+    const evById = {};
+
+    fin.investmentEvents.forEach((ev) => {
+      if (!ev) return;
+      if (ev.id) evById[ev.id] = ev;
+      const inv = invById[ev.investmentId];
+      const acc = ev.accountId ? accById[ev.accountId] : null;
+      const invCurr = normalizeCurrencyCode(ev.currency || ev.targetCurrency || (inv && inv.currency) || fin.baseCurrency);
+      const srcCurr = normalizeCurrencyCode(ev.sourceCurrency || (acc && acc.currency) || invCurr);
+      const amt = Number(ev.amount) || 0;
+      ev.currency = invCurr;
+      ev.targetCurrency = invCurr;
+      ev.sourceCurrency = srcCurr;
+      if (ev.targetAmount === undefined || ev.targetAmount === null) ev.targetAmount = amt;
+      if (ev.fxRate === undefined || ev.fxRate === null || !(Number(ev.fxRate) > 0)) ev.fxRate = 1;
+      if (ev.feeAmount === undefined || ev.feeAmount === null) ev.feeAmount = 0;
+      if (ev.grossAmount === undefined || ev.grossAmount === null) {
+        ev.grossAmount = ev.sourceAmount !== undefined && ev.sourceAmount !== null ? Number(ev.sourceAmount) : amt;
+      }
+      if (ev.netAmount === undefined || ev.netAmount === null) {
+        ev.netAmount = ev.sourceAmount !== undefined && ev.sourceAmount !== null ? Number(ev.sourceAmount) : ev.grossAmount;
+      }
+      if (ev.sourceAmount === undefined || ev.sourceAmount === null) ev.sourceAmount = ev.netAmount;
+      if (!ev.destinationType) {
+        if (ev.kind === 'rendimento_reinvestido') ev.destinationType = 'reinvested';
+        else if (ev.accountId) ev.destinationType = 'account';
+        else if (ev.kind === 'resgate') ev.destinationType = 'external';
+        else ev.destinationType = 'none';
+      }
+    });
+
+    fin.transactions.forEach((t) => {
+      if (!t) return;
+      if (t.invEventId && (t.type === 'expense' || t.type === 'income')) {
+        const ev = evById[t.invEventId];
+        if (ev) {
+          if (ev.kind === 'aporte') t.type = 'investment_contribution';
+          else if (ev.kind === 'resgate') t.type = 'investment_redemption';
+          else if (ev.kind === 'rendimento_recebido' || ev.kind === 'rendimento') t.type = 'investment_yield';
+        } else if (typeof classifyFinancialTransaction === 'function') {
+          const role = classifyFinancialTransaction(t, evById);
+          if (role !== 'other') t.type = role;
+        }
+      }
+    });
   }
 
   return parsed;

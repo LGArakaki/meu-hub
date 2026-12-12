@@ -74,15 +74,18 @@ async function renderDashboard() {
     }
   });
 
-  // 2. Receitas extras e despesas (sem duplicar pagamentos vinculados e sem contar transferências)
+  // 2. Receitas extras e despesas operacionais (sem duplicar pagamentos, cartões, aportes ou resgates)
   const extraIncomeByCurr = {};
   const expensesByCurr = {};
+  const invEvMapDash = {};
+  (fin.investmentEvents || []).forEach(ev => { if (ev && ev.id) invEvMapDash[ev.id] = ev; });
   (fin.transactions || []).filter(t => t.date && t.date.startsWith(ym)).forEach((t) => {
     const tCurr = normalizeCurrencyCode(t.currency || baseCurr);
-    if (t.type === 'income') {
+    const role = typeof classifyFinancialTransaction === 'function' ? classifyFinancialTransaction(t, invEvMapDash) : t.type;
+    if (role === 'income') {
       if (!t.linkedPaymentId) addCurrAmount(extraIncomeByCurr, tCurr, t.amount);
-    } else if (t.type === 'expense') {
-      addCurrAmount(expensesByCurr, tCurr, t.amount);
+    } else if (role === 'expense' || role === 'financial_fee') {
+      if (!t.cardInvoiceId) addCurrAmount(expensesByCurr, tCurr, t.amount);
     }
   });
   (state.expenses || []).forEach((x) => {
