@@ -585,9 +585,13 @@ function computeInvestmentPortfolioSummary(fin = {}, baseCurrency = 'JPY', refDa
     const investedCapital = inv.investedCapital !== undefined ? Number(inv.investedCapital) : currentValue;
     const redeemedCapital = inv.redeemedCapital !== undefined ? Number(inv.redeemedCapital) : evResgates;
     const yieldsReceived = inv.yieldsReceived !== undefined ? Number(inv.yieldsReceived) : evYields;
+    const yieldsDistributed = Number(inv.yieldsDistributed) || 0;
+    const yieldsReinvested = inv.yieldsReinvested !== undefined
+      ? (Number(inv.yieldsReinvested) || 0)
+      : (inv.yieldsDistributed === undefined ? yieldsReceived : 0);
     const netInvested = Math.max(0, investedCapital - redeemedCapital);
-    const priceVariation = currentValue - netInvested - yieldsReceived;
-    const totalReturn = (currentValue + redeemedCapital) - investedCapital;
+    const priceVariation = currentValue - netInvested - yieldsReinvested;
+    const totalReturn = (currentValue + redeemedCapital + yieldsDistributed) - investedCapital;
     const profitabilityPct = investedCapital > 0 ? (totalReturn / investedCapital) * 100 : 0;
 
     if (!totalsByCurr[cur]) {
@@ -605,8 +609,11 @@ function computeInvestmentPortfolioSummary(fin = {}, baseCurrency = 'JPY', refDa
       investedCapital,
       redeemedCapital,
       yieldsReceived,
+      yieldsDistributed,
+      yieldsReinvested,
       currentValue,
       priceVariation,
+      totalReturn,
       profitabilityPct,
       lastValuationDate: inv.lastValuationDate || null
     };
@@ -864,6 +871,34 @@ function buildRateSnapshot(comp) {
   };
 }
 
+
+function computeInvestmentEventAmounts({ kind, amount, fxRate = 1, feeAmount = 0, isCrossCurr = false, sourceCurrency = '' }) {
+  const grossInv = Math.max(0, Number(amount) || 0);
+  const rate = isCrossCurr ? (Number(fxRate) || 0) : 1;
+  const fee = Math.max(0, Number(feeAmount) || 0);
+  const srcCurr = sourceCurrency ? normalizeCurrencyCode(sourceCurrency) : '';
+  const decimals = (srcCurr === 'JPY') ? 0 : 2;
+  const roundAmt = (v) => Number(Number(v).toFixed(decimals));
+  if (isCrossCurr && !(rate > 0)) {
+    throw new Error('Taxa de câmbio inválida.');
+  }
+  const grossAccount = isCrossCurr ? roundAmt(grossInv / rate) : roundAmt(grossInv);
+  if (kind === 'aporte') {
+    const netAccount = roundAmt(grossAccount + fee);
+    return { grossInv, grossAccount, fee, netAccount, invDelta: grossInv, accountTxType: 'expense', feeMode: 'additional' };
+  }
+  if (kind === 'resgate') {
+    const netAccount = Math.max(0, roundAmt(grossAccount - fee));
+    return { grossInv, grossAccount, fee, netAccount, invDelta: -grossInv, accountTxType: 'income', feeMode: 'deducted' };
+  }
+  if (kind === 'rendimento_recebido') {
+    const netAccount = Math.max(0, roundAmt(grossAccount - fee));
+    return { grossInv, grossAccount, fee, netAccount, invDelta: 0, accountTxType: 'income', feeMode: 'deducted' };
+  }
+  // rendimento_reinvestido (ou legado 'rendimento' sem conta)
+  return { grossInv, grossAccount: 0, fee: 0, netAccount: 0, invDelta: grossInv, accountTxType: null, feeMode: 'none' };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     CURRENCY_META,
@@ -889,6 +924,7 @@ if (typeof module !== 'undefined' && module.exports) {
     computeNetWorthSummary,
     getInvestmentCurrentValue,
     computeInvestmentPortfolioSummary,
+  computeInvestmentEventAmounts,
     computeEmergencyReserveSummary,
     computeNetWorthEvolution,
     computePaymentConferenceMetrics,

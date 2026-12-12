@@ -1645,13 +1645,54 @@
       document.addEventListener('click', async (e) => {
         const delDep = e.target.closest('[data-del-dep]');
         if (delDep) {
-          state.dependents = (state.dependents || []).filter(d => d.id !== delDep.dataset.delDep);
-          saveState(); renderFinanceModal(); return;
+          const dep = (state.dependents || []).find(d => d.id === delDep.dataset.delDep);
+          if (!dep) return;
+          openConfirm('Mover dependente para lixeira', `Deseja mover "${dep.name}" para a lixeira recuperável?`, () => {
+            atomicStateUpdate((st) => {
+              if (!Array.isArray(st.trash)) st.trash = [];
+              st.trash.unshift({
+                id: `tr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                deletedAt: new Date().toISOString(),
+                entityType: 'dependent',
+                label: `Dependente: ${dep.name}`,
+                item: JSON.parse(JSON.stringify(dep)),
+                extra: null
+              });
+              st.dependents = (st.dependents || []).filter(d => d.id !== dep.id);
+              logHistory(activeCompanyId || 'geral', 'Lixeira', `Dependente movido para lixeira: ${dep.name}`, dep, dep.id);
+            });
+            renderFinanceModal();
+            showToast('Dependente movido para a lixeira.', 'info');
+          });
+          return;
         }
         const delExp = e.target.closest('[data-del-exp]');
         if (delExp) {
-          state.expenses = (state.expenses || []).filter(x => x.id !== delExp.dataset.delExp);
-          saveState(); renderFinanceModal(); return;
+          const exp = (state.expenses || []).find(x => x.id === delExp.dataset.delExp);
+          if (!exp) return;
+          openConfirm('Mover despesa fixa para lixeira', `Deseja mover "${exp.name}" para a lixeira recuperável?`, () => {
+            atomicStateUpdate((st) => {
+              if (!Array.isArray(st.trash)) st.trash = [];
+              st.trash.unshift({
+                id: `tr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                deletedAt: new Date().toISOString(),
+                entityType: 'fixed_expense',
+                label: `Despesa fixa: ${exp.name}`,
+                item: JSON.parse(JSON.stringify(exp)),
+                extra: null
+              });
+              st.expenses = (st.expenses || []).filter(x => x.id !== exp.id);
+              if (typeof logFinHistory === 'function') {
+                logFinHistory('move_to_trash', `Despesa fixa movida para lixeira: ${exp.name}`, exp, {
+                  origin: 'Lixeira', type: 'archive', entityType: 'fixed_expense', entityId: exp.id, amount: exp.amount, currency: exp.currency
+                });
+              }
+            });
+            renderFinanceModal();
+            if (typeof renderFinanceHub === 'function' && !document.getElementById('view-finance-hub').classList.contains('hidden')) renderFinanceHub();
+            showToast('Despesa fixa movida para a lixeira.', 'info');
+          });
+          return;
         }
         const viewPs = e.target.closest('[data-view-payslip]');
         if (viewPs) {

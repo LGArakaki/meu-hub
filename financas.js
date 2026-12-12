@@ -579,34 +579,38 @@
 
       document.getElementById('form-investment').addEventListener('submit', (e) => {
         e.preventDefault();
-        if (!state.finance) state.finance = getDefaultState().finance;
-        if (!Array.isArray(state.finance.investments)) state.finance.investments = [];
-        const newInv = {
-          id: `inv_${Date.now()}`,
-          name: document.getElementById('inv-name').value.trim(),
-          type: document.getElementById('inv-type').value,
-          currency: normalizeCurrencyCode(document.getElementById('inv-currency').value),
-          rate: Number(document.getElementById('inv-rate').value) || 0,
-          amount: Number(document.getElementById('inv-amount').value) || 0,
-          currentValue: Number(document.getElementById('inv-amount').value) || 0,
-          investedCapital: Number(document.getElementById('inv-amount').value) || 0,
-          redeemedCapital: 0,
-          yieldsReceived: 0,
-          archived: false,
-          valuations: []
-        };
-        state.finance.investments.push(newInv);
-        logFinHistory('create_investment', `Investimento criado: ${newInv.name}`, null, {
-          origin: 'Investimentos',
-          type: 'create',
-          entityType: 'investment',
-          entityId: newInv.id,
-          newValue: newInv.currentValue,
-          amount: newInv.currentValue,
-          currency: newInv.currency,
-          refId: newInv.id
+        const ok = atomicStateUpdate((st) => {
+          if (!st.finance) st.finance = getDefaultState().finance;
+          if (!Array.isArray(st.finance.investments)) st.finance.investments = [];
+          const newInv = {
+            id: `inv_${Date.now()}`,
+            name: document.getElementById('inv-name').value.trim(),
+            type: document.getElementById('inv-type').value,
+            currency: normalizeCurrencyCode(document.getElementById('inv-currency').value),
+            rate: Number(document.getElementById('inv-rate').value) || 0,
+            amount: Number(document.getElementById('inv-amount').value) || 0,
+            currentValue: Number(document.getElementById('inv-amount').value) || 0,
+            investedCapital: Number(document.getElementById('inv-amount').value) || 0,
+            redeemedCapital: 0,
+            yieldsReceived: 0,
+            yieldsDistributed: 0,
+            yieldsReinvested: 0,
+            archived: false,
+            valuations: []
+          };
+          st.finance.investments.push(newInv);
+          logFinHistory('create_investment', `Investimento criado: ${newInv.name}`, null, {
+            origin: 'Investimentos',
+            type: 'create',
+            entityType: 'investment',
+            entityId: newInv.id,
+            newValue: newInv.currentValue,
+            amount: newInv.currentValue,
+            currency: newInv.currency,
+            refId: newInv.id
+          });
         });
-        saveState();
+        if (!ok) return;
         closeModal('modal-investment');
         renderFinInvestments();
         renderFinanceHub();
@@ -878,28 +882,36 @@
         const perInst = totalAmt / nInst;
         const descBase = document.getElementById('tx-desc').value.trim();
 
-        for (let i = 0; i < nInst; i++) {
-          const instDateStr = addMonthsToLocalDateStr(baseDateStr, i);
-          state.finance.transactions.push({
-            id: `tx_${Date.now()}_${i}`,
-            type,
-            date: instDateStr,
-            desc: nInst > 1 ? `${descBase} (${i + 1}/${nInst})` : descBase,
-            isInstallment: nInst > 1,
-            installmentsTotal: nInst,
-            installmentIndex: i + 1,
-            amount: Number(perInst.toFixed(2)),
-            toAmount: isCrossCurr ? Number(toAmt.toFixed(2)) : undefined,
-            toCurrency: isCrossCurr ? toCurr : undefined,
-            ...fxMeta,
-            category: type === 'transfer' ? 'Transferência' : document.getElementById('tx-category').value,
-            currency: type === 'transfer' ? fromCurr : normalizeCurrencyCode(document.getElementById('tx-currency').value),
-            accountId: accId,
-            toAccountId: type === 'transfer' ? toAccId : ''
-          });
-          logFinHistory(`tx_${type}`, `${type === 'transfer' ? 'Transferência' : (type === 'income' ? 'Receita' : 'Despesa')}: ${descBase}`, null, { origin: 'Minhas Finanças', type, amount: Number(perInst.toFixed(2)), currency: type === 'transfer' ? fromCurr : normalizeCurrencyCode(document.getElementById('tx-currency').value), date: instDateStr });
-        }
-        saveState();
+        const txCat = type === 'transfer' ? 'Transferência' : document.getElementById('tx-category').value;
+        const txCurrVal = type === 'transfer' ? fromCurr : normalizeCurrencyCode(document.getElementById('tx-currency').value);
+        const ok = atomicStateUpdate((st) => {
+          for (let i = 0; i < nInst; i++) {
+            const instDateStr = addMonthsToLocalDateStr(baseDateStr, i);
+            const txId = `tx_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`;
+            st.finance.transactions.push({
+              id: txId,
+              type,
+              date: instDateStr,
+              desc: nInst > 1 ? `${descBase} (${i + 1}/${nInst})` : descBase,
+              isInstallment: nInst > 1,
+              installmentsTotal: nInst,
+              installmentIndex: i + 1,
+              amount: Number(perInst.toFixed(2)),
+              toAmount: isCrossCurr ? Number(toAmt.toFixed(2)) : undefined,
+              toCurrency: isCrossCurr ? toCurr : undefined,
+              ...fxMeta,
+              category: txCat,
+              currency: txCurrVal,
+              accountId: accId,
+              toAccountId: type === 'transfer' ? toAccId : ''
+            });
+            logFinHistory(`tx_${type}`, `${type === 'transfer' ? 'Transferência' : (type === 'income' ? 'Receita' : 'Despesa')}: ${descBase}`, null, {
+              origin: 'Minhas Finanças', type, entityType: 'transaction', entityId: txId,
+              amount: Number(perInst.toFixed(2)), currency: txCurrVal, refId: txId, date: instDateStr
+            });
+          }
+        });
+        if (!ok) return;
         closeModal('modal-transaction');
         renderFinanceHub();
         showToast('Lançamento salvo!', 'success');
@@ -914,27 +926,29 @@
       });
       document.getElementById('form-account').addEventListener('submit', (e) => {
         e.preventDefault();
-        if (!state.finance) state.finance = { accounts: [], transactions: [], goals: [], investments: [] };
         const id = document.getElementById('acc-id').value;
         const payload = { id: id || `acc_${Date.now()}`, name: document.getElementById('acc-name').value.trim(), currency: normalizeCurrencyCode(document.getElementById('acc-currency').value), balance: Number(document.getElementById('acc-balance').value) || 0 };
-        if (id) {
-          const idx = (state.finance.accounts || []).findIndex(a => a.id === id);
-          if (idx !== -1) {
-            const prevAcc = state.finance.accounts[idx];
-            state.finance.accounts[idx] = { ...prevAcc, ...payload };
-            logFinHistory('update_account', `Conta editada: ${payload.name}`, prevAcc, {
-              origin: 'Contas', type: 'update', entityType: 'account', entityId: payload.id,
-              prevValue: prevAcc.balance, newValue: payload.balance, amount: payload.balance, currency: payload.currency, refId: payload.id
+        const ok = atomicStateUpdate((st) => {
+          if (!st.finance) st.finance = getDefaultState().finance;
+          if (id) {
+            const idx = (st.finance.accounts || []).findIndex(a => a.id === id);
+            if (idx !== -1) {
+              const prevAcc = st.finance.accounts[idx];
+              st.finance.accounts[idx] = { ...prevAcc, ...payload };
+              logFinHistory('update_account', `Conta editada: ${payload.name}`, prevAcc, {
+                origin: 'Contas', type: 'update', entityType: 'account', entityId: payload.id,
+                prevValue: prevAcc.balance, newValue: payload.balance, amount: payload.balance, currency: payload.currency, refId: payload.id
+              });
+            }
+          } else {
+            st.finance.accounts.push(payload);
+            logFinHistory('create_account', `Conta criada: ${payload.name}`, null, {
+              origin: 'Contas', type: 'create', entityType: 'account', entityId: payload.id,
+              newValue: payload.balance, amount: payload.balance, currency: payload.currency, refId: payload.id
             });
           }
-        } else {
-          state.finance.accounts.push(payload);
-          logFinHistory('create_account', `Conta criada: ${payload.name}`, null, {
-            origin: 'Contas', type: 'create', entityType: 'account', entityId: payload.id,
-            newValue: payload.balance, amount: payload.balance, currency: payload.currency, refId: payload.id
-          });
-        }
-        saveState();
+        });
+        if (!ok) return;
         closeModal('modal-account');
         renderFinanceHub();
         showToast('Conta salva!', 'success');
@@ -1010,17 +1024,19 @@
         const amt = Number(document.getElementById('goal-dep-amount').value) || 0;
         const dt = document.getElementById('goal-dep-date').value;
         const note = document.getElementById('goal-dep-note').value.trim();
-        const g = (state.finance.goals || []).find(x => x.id === gId);
-        if (!g || amt <= 0) return;
-        if (!Array.isArray(g.deposits)) g.deposits = [];
-        const prevSaved = Number(g.saved) || 0;
-        g.deposits.push({ id: `gd_${Date.now()}`, date: dt, amount: amt, note });
-        g.saved = prevSaved + amt;
-        logFinHistory('goal_deposit', `Depósito na meta: ${g.name}`, null, {
-          origin: 'Metas', type: 'deposit', entityType: 'goal', entityId: g.id,
-          prevValue: prevSaved, newValue: g.saved, amount: amt, currency: g.currency, refId: g.id, date: dt, note
+        const ok = atomicStateUpdate((st) => {
+          const g = (st.finance.goals || []).find(x => x.id === gId);
+          if (!g || amt <= 0) return false;
+          if (!Array.isArray(g.deposits)) g.deposits = [];
+          const prevSaved = Number(g.saved) || 0;
+          g.deposits.push({ id: `gd_${Date.now()}`, date: dt, amount: amt, note });
+          g.saved = prevSaved + amt;
+          logFinHistory('goal_deposit', `Depósito na meta: ${g.name}`, null, {
+            origin: 'Metas', type: 'deposit', entityType: 'goal', entityId: g.id,
+            prevValue: prevSaved, newValue: g.saved, amount: amt, currency: g.currency, refId: g.id, date: dt, note
+          });
         });
-        saveState();
+        if (!ok) return;
         closeModal('modal-goal-deposit');
         renderFinGoals();
         renderFinanceHub();
@@ -1037,44 +1053,47 @@
         const frequency = document.getElementById('goal-frequency').value || 'monthly';
         const gName = document.getElementById('goal-name').value.trim();
 
-        if (gid) {
-          const g = (state.finance.goals || []).find(x => x.id === gid);
-          if (g) {
+        const gCurr = normalizeCurrencyCode(document.getElementById('goal-currency').value);
+        const ok = atomicStateUpdate((st) => {
+          if (!st.finance) st.finance = getDefaultState().finance;
+          if (!Array.isArray(st.finance.goals)) st.finance.goals = [];
+          if (gid) {
+            const g = st.finance.goals.find(x => x.id === gid);
+            if (!g) return false;
             const prevSnap = JSON.parse(JSON.stringify(g));
             g.name = gName;
             g.target = targetVal;
             g.saved = initSaved;
             g.targetDate = targetDate;
             g.frequency = frequency;
-            g.currency = normalizeCurrencyCode(document.getElementById('goal-currency').value);
+            g.currency = gCurr;
             logFinHistory('update_goal', `Meta atualizada: ${g.name}`, prevSnap, {
               origin: 'Metas', type: 'update', entityType: 'goal', entityId: g.id,
               prevValue: prevSnap.target, newValue: g.target, amount: g.target, currency: g.currency, refId: g.id
             });
+          } else {
+            const todayStr = toLocalDateStr();
+            const newGoal = {
+              id: `g_${Date.now()}`,
+              name: gName,
+              target: targetVal,
+              saved: initSaved,
+              currency: gCurr,
+              targetDate,
+              frequency,
+              deposits: initSaved > 0 ? [{ id: `gd_${Date.now()}`, date: todayStr, amount: initSaved, note: 'Valor inicial' }] : []
+            };
+            st.finance.goals.push(newGoal);
+            logFinHistory('create_goal', `Meta criada: ${newGoal.name}`, null, {
+              origin: 'Metas', type: 'create', entityType: 'goal', entityId: newGoal.id,
+              newValue: newGoal.target, amount: newGoal.target, currency: newGoal.currency, refId: newGoal.id
+            });
           }
-          showToast('Meta atualizada!', 'success');
-        } else {
-          const todayStr = toLocalDateStr();
-          const newGoal = {
-            id: `g_${Date.now()}`,
-            name: gName,
-            target: targetVal,
-            saved: initSaved,
-            currency: normalizeCurrencyCode(document.getElementById('goal-currency').value),
-            targetDate,
-            frequency,
-            deposits: initSaved > 0 ? [{ id: `gd_${Date.now()}`, date: todayStr, amount: initSaved, note: 'Valor inicial' }] : []
-          };
-          state.finance.goals.push(newGoal);
-          logFinHistory('create_goal', `Meta criada: ${newGoal.name}`, null, {
-            origin: 'Metas', type: 'create', entityType: 'goal', entityId: newGoal.id,
-            newValue: newGoal.target, amount: newGoal.target, currency: newGoal.currency, refId: newGoal.id
-          });
-          showToast('Meta criada!', 'success');
-        }
-        saveState();
+        });
+        if (!ok) return;
         closeModal('modal-goal');
         renderFinGoals();
+        showToast(gid ? 'Meta atualizada!' : 'Meta criada!', 'success');
       });
 
       function renderFinCategoriesModal() {
@@ -1175,9 +1194,13 @@
         if (unarchAcc) {
           const acc = (state.finance.accounts || []).find(a => a.id === unarchAcc.dataset.unarchiveAccount);
           if (acc) {
-            acc.archived = false;
-            logFinHistory('unarchive_account', `Conta reativada: ${acc.name}`, acc);
-            saveState(); renderFinanceHub(); showToast('Conta reativada!', 'success');
+            const ok = atomicStateUpdate((st) => {
+              const target = (st.finance.accounts || []).find(a => a.id === acc.id);
+              if (!target) return false;
+              target.archived = false;
+              logFinHistory('unarchive_account', `Conta reativada: ${target.name}`, target);
+            });
+            if (ok) { renderFinanceHub(); showToast('Conta reativada!', 'success'); }
           }
           return;
         }
@@ -1189,19 +1212,23 @@
           const hasTxs = (state.finance.transactions || []).some(t => t.accountId === id || t.toAccountId === id);
           if (hasTxs) {
             openConfirm('Arquivar conta com histórico', `A conta "${acc.name}" possui movimentações. Ela será arquivada para preservar o histórico sem deixar transações órfãs.`, () => {
-              logFinHistory('archive_account', `Conta arquivada: ${acc.name}`, acc);
-              acc.archived = true;
-              saveState();
-              renderFinanceHub();
-              showToast('Conta arquivada com histórico preservado.', 'success');
+              const ok = atomicStateUpdate((st) => {
+                const target = (st.finance.accounts || []).find(a => a.id === id);
+                if (!target) return false;
+                logFinHistory('archive_account', `Conta arquivada: ${target.name}`, target);
+                target.archived = true;
+              });
+              if (ok) { renderFinanceHub(); showToast('Conta arquivada com histórico preservado.', 'success'); }
             });
           } else {
             openConfirm('Excluir conta', `Deseja excluir a conta "${acc.name}"?`, () => {
-              logFinHistory('delete_account', `Conta excluída: ${acc.name}`, acc);
-              state.finance.accounts = (state.finance.accounts || []).filter(a => a.id !== id);
-              saveState();
-              renderFinanceHub();
-              showToast('Conta removida.');
+              const ok = atomicStateUpdate((st) => {
+                const target = (st.finance.accounts || []).find(a => a.id === id);
+                if (!target) return false;
+                logFinHistory('delete_account', `Conta excluída: ${target.name}`, target);
+                st.finance.accounts = (st.finance.accounts || []).filter(a => a.id !== id);
+              });
+              if (ok) { renderFinanceHub(); showToast('Conta removida.'); }
             });
           }
           return;
@@ -1272,12 +1299,15 @@
           if (g && Array.isArray(g.deposits)) {
             const target = g.deposits.find(d => d.id === dId);
             if (target) {
-              g.deposits = g.deposits.filter(d => d.id !== dId);
-              g.saved = Math.max(0, (Number(g.saved) || 0) - (Number(target.amount) || 0));
-              saveState();
-              renderFinGoals();
-              renderFinanceHub();
-              showToast('Depósito removido.');
+              const ok = atomicStateUpdate((st) => {
+                const tg = (st.finance.goals || []).find(x => x.id === gId);
+                if (!tg || !Array.isArray(tg.deposits)) return false;
+                const td = tg.deposits.find(d => d.id === dId);
+                if (!td) return false;
+                tg.deposits = tg.deposits.filter(d => d.id !== dId);
+                tg.saved = Math.max(0, (Number(tg.saved) || 0) - (Number(td.amount) || 0));
+              });
+              if (ok) { renderFinGoals(); renderFinanceHub(); showToast('Depósito removido.'); }
             }
           }
         }
@@ -1312,9 +1342,12 @@
       });
 
       document.getElementById('fx-base-currency').addEventListener('change', (e) => {
-        if (!state.finance) state.finance = getDefaultState().finance;
-        state.finance.baseCurrency = normalizeCurrencyCode(e.target.value);
-        saveState();
+        const nextBase = normalizeCurrencyCode(e.target.value);
+        const ok = atomicStateUpdate((st) => {
+          if (!st.finance) st.finance = getDefaultState().finance;
+          st.finance.baseCurrency = nextBase;
+        });
+        if (!ok) return;
         renderFinanceHub();
         if (typeof renderDashboard === 'function') renderDashboard();
         showToast(`Moeda-base definida para ${state.finance.baseCurrency}`, 'success');
@@ -1327,19 +1360,23 @@
         const rate = Number(document.getElementById('fx-rate-val').value);
         if (from === to) { showToast('Escolha moedas diferentes.', 'error'); return; }
         if (!(rate > 0)) { showToast('Informe uma taxa maior que zero.', 'error'); return; }
-        if (!state.finance) state.finance = getDefaultState().finance;
-        if (!Array.isArray(state.finance.fxRates)) state.finance.fxRates = [];
-        // Preserva histórico de cotações; a função findFxRate seleciona a mais recente por data
-        state.finance.fxRates.push({
-          id: `fx_${Date.now()}`,
-          from,
-          to,
-          rate,
-          date: document.getElementById('fx-date').value,
-          source: document.getElementById('fx-source').value.trim()
+        const fxDate = document.getElementById('fx-date').value;
+        const fxSource = document.getElementById('fx-source').value.trim();
+        const ok = atomicStateUpdate((st) => {
+          if (!st.finance) st.finance = getDefaultState().finance;
+          if (!Array.isArray(st.finance.fxRates)) st.finance.fxRates = [];
+          // Preserva histórico de cotações; a função findFxRate seleciona a mais recente por data
+          st.finance.fxRates.push({
+            id: `fx_${Date.now()}`,
+            from,
+            to,
+            rate,
+            date: fxDate,
+            source: fxSource
+          });
         });
+        if (!ok) return;
         document.getElementById('fx-rate-val').value = '';
-        saveState();
         renderFxRatesModal();
         renderFinanceHub();
         if (typeof renderDashboard === 'function') renderDashboard();
@@ -1349,8 +1386,10 @@
       document.getElementById('fx-rates-list').addEventListener('click', (e) => {
         const btn = e.target.closest('[data-del-fx]');
         if (!btn) return;
-        state.finance.fxRates = (state.finance.fxRates || []).filter(r => r.id !== btn.dataset.delFx);
-        saveState();
+        const ok = atomicStateUpdate((st) => {
+          st.finance.fxRates = (st.finance.fxRates || []).filter(r => r.id !== btn.dataset.delFx);
+        });
+        if (!ok) return;
         renderFxRatesModal();
         renderFinanceHub();
         if (typeof renderDashboard === 'function') renderDashboard();
@@ -1399,17 +1438,22 @@
       // ==================== OUTROS ATIVOS E DÍVIDAS ====================
       document.getElementById('form-other-asset').addEventListener('submit', (e) => {
         e.preventDefault();
-        if (!state.finance) state.finance = getDefaultState().finance;
-        if (!Array.isArray(state.finance.otherAssets)) state.finance.otherAssets = [];
-        state.finance.otherAssets.push({
-          id: `oa_${Date.now()}`,
-          name: document.getElementById('oa-name').value.trim(),
-          currency: normalizeCurrencyCode(document.getElementById('oa-currency').value),
-          value: Number(document.getElementById('oa-value').value) || 0
+        const oaName = document.getElementById('oa-name').value.trim();
+        const oaCurr = normalizeCurrencyCode(document.getElementById('oa-currency').value);
+        const oaVal = Number(document.getElementById('oa-value').value) || 0;
+        const ok = atomicStateUpdate((st) => {
+          if (!st.finance) st.finance = getDefaultState().finance;
+          if (!Array.isArray(st.finance.otherAssets)) st.finance.otherAssets = [];
+          st.finance.otherAssets.push({
+            id: `oa_${Date.now()}`,
+            name: oaName,
+            currency: oaCurr,
+            value: oaVal
+          });
         });
+        if (!ok) return;
         document.getElementById('oa-name').value = '';
         document.getElementById('oa-value').value = '';
-        saveState();
         renderFinInvestments();
         if (typeof renderDashboard === 'function') renderDashboard();
         showToast('Ativo adicionado!', 'success');
@@ -1417,8 +1461,6 @@
 
       document.getElementById('form-debt').addEventListener('submit', (e) => {
         e.preventDefault();
-        if (!state.finance) state.finance = getDefaultState().finance;
-        if (!Array.isArray(state.finance.debts)) state.finance.debts = [];
         const dueRaw = Number(document.getElementById('debt-due-day').value);
         const newDebt = {
           id: `debt_${Date.now()}`,
@@ -1428,16 +1470,20 @@
           installmentAmount: Number(document.getElementById('debt-installment').value) || 0,
           dueDay: dueRaw >= 1 && dueRaw <= 31 ? dueRaw : null
         };
-        state.finance.debts.push(newDebt);
-        logFinHistory('create_debt', `Dívida cadastrada: ${newDebt.name}`, null, {
-          origin: 'Dívidas', type: 'create', entityType: 'debt', entityId: newDebt.id,
-          newValue: newDebt.remainingAmount, amount: newDebt.remainingAmount, currency: newDebt.currency, refId: newDebt.id
+        const ok = atomicStateUpdate((st) => {
+          if (!st.finance) st.finance = getDefaultState().finance;
+          if (!Array.isArray(st.finance.debts)) st.finance.debts = [];
+          st.finance.debts.push(newDebt);
+          logFinHistory('create_debt', `Dívida cadastrada: ${newDebt.name}`, null, {
+            origin: 'Dívidas', type: 'create', entityType: 'debt', entityId: newDebt.id,
+            newValue: newDebt.remainingAmount, amount: newDebt.remainingAmount, currency: newDebt.currency, refId: newDebt.id
+          });
         });
+        if (!ok) return;
         document.getElementById('debt-name').value = '';
         document.getElementById('debt-remaining').value = '';
         document.getElementById('debt-installment').value = '';
         document.getElementById('debt-due-day').value = '';
-        saveState();
         renderFinInvestments();
         if (typeof renderDashboard === 'function') renderDashboard();
         showToast('Dívida registrada!', 'success');
@@ -1555,28 +1601,56 @@
 
       let invEventSubmitting = false;
       function updateInvEvFxPreview() {
-        const accId = (document.getElementById('inv-ev-account') && document.getElementById('inv-ev-account').value) || '';
+        const accSel = document.getElementById('inv-ev-account');
+        const accId = (accSel && accSel.value) || '';
         const invId = document.getElementById('inv-ev-asset').value;
+        const kind = document.getElementById('inv-ev-kind').value;
         const inv = (state.finance.investments || []).find(i => i.id === invId);
         const acc = (state.finance.accounts || []).find(a => a.id === accId);
         const fxBox = document.getElementById('inv-ev-fx-box');
-        if (!fxBox) return;
+        const feeWrap = document.getElementById('inv-ev-fee-wrap');
+        const feeLabel = document.getElementById('inv-ev-fee-label');
+        const prevEl = document.getElementById('inv-ev-fx-preview');
         const invCurr = inv ? normalizeCurrencyCode(inv.currency || 'JPY') : 'JPY';
         const accCurr = acc ? normalizeCurrencyCode(acc.currency || 'JPY') : invCurr;
-        const diffCurr = Boolean(acc && accCurr !== invCurr);
-        fxBox.classList.toggle('hidden', !diffCurr);
-        if (!diffCurr) return;
-        const rate = Number(document.getElementById('inv-ev-fx-rate').value) || 0;
-        const fee = Math.max(0, Number(document.getElementById('inv-ev-fx-fee').value) || 0);
+        const isReinvest = kind === 'rendimento_reinvestido';
+        const diffCurr = Boolean(acc && !isReinvest && accCurr !== invCurr);
+        if (fxBox) fxBox.classList.toggle('hidden', !diffCurr);
+        if (feeWrap) feeWrap.classList.toggle('hidden', isReinvest || !accId);
+        if (feeLabel) {
+          feeLabel.textContent = kind === 'aporte'
+            ? `Tarifa adicional (${accCurr} — somada ao débito)`
+            : `Tarifa descontada (${accCurr} — subtraída do valor recebido)`;
+        }
+        const rateLabel = document.getElementById('inv-ev-fx-rate-label');
+        if (rateLabel && diffCurr) rateLabel.textContent = `Taxa (1 ${accCurr} = X ${invCurr})`;
+
+        if (!prevEl) return;
         const amt = Number(document.getElementById('inv-ev-amount').value) || 0;
-        const prevEl = document.getElementById('inv-ev-fx-preview');
-        if (prevEl) {
-          if (rate > 0 && amt > 0) {
-            const accAmt = (amt / rate) + fee;
-            prevEl.textContent = `Equivalente na conta: ${formatCurrency(accAmt, accCurr)} (taxa ${rate} + tarifa ${formatCurrency(fee, accCurr)})`;
-          } else {
-            prevEl.textContent = `Informe a taxa explícita (1 ${accCurr} = X ${invCurr}) para converter sem estimativas.`;
-          }
+        if (amt <= 0) { prevEl.textContent = ''; return; }
+        if (isReinvest) {
+          prevEl.textContent = `Reinvestimento: investimento aumenta em +${formatCurrency(amt, invCurr)} sem movimentar conta bancária.`;
+          return;
+        }
+        if (!accId) {
+          prevEl.textContent = kind === 'rendimento_recebido'
+            ? 'Selecione a conta de destino para receber o rendimento.'
+            : `Sem conta vinculada: alteração de ${formatCurrency(amt, invCurr)} apenas no investimento.`;
+          return;
+        }
+        const rate = diffCurr ? (Number(document.getElementById('inv-ev-fx-rate').value) || 0) : 1;
+        const fee = Math.max(0, Number(document.getElementById('inv-ev-fx-fee').value) || 0);
+        if (diffCurr && !(rate > 0)) {
+          prevEl.textContent = `Informe uma taxa explícita válida (1 ${accCurr} = X ${invCurr}).`;
+          return;
+        }
+        const calcEv = computeInvestmentEventAmounts({ kind, amount: amt, fxRate: rate, feeAmount: fee, isCrossCurr: diffCurr });
+        if (kind === 'aporte') {
+          prevEl.textContent = `Bruto: ${formatCurrency(calcEv.grossAccount, accCurr)} + Tarifa: ${formatCurrency(calcEv.fee, accCurr)} → Débito na conta: ${formatCurrency(calcEv.netAccount, accCurr)} · Aplicação no ativo: +${formatCurrency(amt, invCurr)}`;
+        } else if (kind === 'resgate') {
+          prevEl.textContent = `Resgate bruto: ${formatCurrency(calcEv.grossAccount, accCurr)} - Tarifa: ${formatCurrency(calcEv.fee, accCurr)} → Crédito líquido na conta: ${formatCurrency(calcEv.netAccount, accCurr)} · Redução no ativo: -${formatCurrency(amt, invCurr)}`;
+        } else {
+          prevEl.textContent = `Rendimento bruto: ${formatCurrency(calcEv.grossAccount, accCurr)} - Tarifa: ${formatCurrency(calcEv.fee, accCurr)} → Crédito líquido na conta: ${formatCurrency(calcEv.netAccount, accCurr)} · Valor do ativo mantido.`;
         }
       }
 
@@ -1590,15 +1664,24 @@
         const accSel = document.getElementById('inv-ev-account');
         const hintEl = document.getElementById('inv-ev-acc-hint');
         if (accSel) {
+          const isReinvest = kind === 'rendimento_reinvestido';
           const prevVal = accSel.value;
           const accs = (state.finance.accounts || []).filter(a => !a.archived);
           const balSummary = computeAccountBalances(state.finance, cur, new Date());
-          accSel.innerHTML = `<option value="">Sem vínculo com conta</option>` + accs.map(a => {
-            const aCurr = normalizeCurrencyCode(a.currency || cur);
-            const b = balSummary.perAccount[a.id] ? balSummary.perAccount[a.id].current : (Number(a.balance) || 0);
-            return `<option value="${esc(a.id)}">${esc(a.name)} [${aCurr}] (Saldo: ${formatCurrency(b, aCurr)})</option>`;
-          }).join('');
-          if (prevVal && accs.some(a => a.id === prevVal)) accSel.value = prevVal;
+          accSel.innerHTML = (kind === 'rendimento_recebido'
+            ? `<option value="">Selecione a conta de destino...</option>`
+            : `<option value="">Sem vínculo com conta</option>`) + accs.map(a => {
+              const aCurr = normalizeCurrencyCode(a.currency || cur);
+              const b = balSummary.perAccount[a.id] ? balSummary.perAccount[a.id].current : (Number(a.balance) || 0);
+              return `<option value="${esc(a.id)}">${esc(a.name)} [${aCurr}] (Saldo: ${formatCurrency(b, aCurr)})</option>`;
+            }).join('');
+          if (isReinvest) {
+            accSel.value = '';
+            accSel.disabled = true;
+          } else {
+            accSel.disabled = false;
+            if (prevVal && accs.some(a => a.id === prevVal)) accSel.value = prevVal;
+          }
           const selAcc = accs.find(a => a.id === accSel.value);
           const rateInp = document.getElementById('inv-ev-fx-rate');
           if (selAcc && normalizeCurrencyCode(selAcc.currency) !== cur && rateInp && !rateInp.value) {
@@ -1607,9 +1690,10 @@
           }
           updateInvEvFxPreview();
           if (hintEl) {
-            hintEl.textContent = kind === 'aporte'
-              ? 'Se selecionar uma conta, o saldo disponível será validado e debitado atomicamente.'
-              : 'Opcional: selecione uma conta para creditar o resgate/rendimento.';
+            if (isReinvest) hintEl.textContent = 'Rendimento reinvestido aumenta o valor do investimento sem movimentar conta bancária.';
+            else if (kind === 'rendimento_recebido') hintEl.textContent = 'Obrigatório selecionar conta: o rendimento líquido entra na conta sem duplicar o valor do ativo.';
+            else if (kind === 'aporte') hintEl.textContent = 'Se selecionar uma conta, o saldo disponível (valor + tarifa) será validado e debitado atomicamente.';
+            else hintEl.textContent = 'Opcional: selecione a conta para creditar o resgate líquido após tarifas.';
           }
         }
       }
@@ -1624,6 +1708,10 @@
         document.getElementById('inv-ev-amount').value = '';
         document.getElementById('inv-ev-date').value = toLocalDateStr();
         document.getElementById('inv-ev-note').value = '';
+        const feeInp = document.getElementById('inv-ev-fx-fee');
+        const rateInp = document.getElementById('inv-ev-fx-rate');
+        if (feeInp) feeInp.value = '0';
+        if (rateInp) rateInp.value = '';
         syncInvEventFormMeta();
         document.getElementById('modal-inv-event').classList.remove('hidden');
       }
@@ -1662,24 +1750,34 @@
             const inv = (state.finance.investments || []).find(i => i.id === invId);
             if (!inv || !(amt > 0)) return;
             const cur = normalizeCurrencyCode(inv.currency || state.finance.baseCurrency || 'JPY');
-            const acc = accId ? (state.finance.accounts || []).find(a => a.id === accId) : null;
+            const isReinvest = kind === 'rendimento_reinvestido';
+            const effectiveAccId = isReinvest ? '' : accId;
+            if (kind === 'rendimento_recebido' && !effectiveAccId) {
+              showToast('Selecione a conta de destino para rendimento recebido.', 'error');
+              return;
+            }
+            const acc = effectiveAccId ? (state.finance.accounts || []).find(a => a.id === effectiveAccId) : null;
             const accCurr = acc ? normalizeCurrencyCode(acc.currency || cur) : cur;
             const isCrossCurr = Boolean(acc && accCurr !== cur);
             const fxRate = isCrossCurr ? (Number(document.getElementById('inv-ev-fx-rate').value) || 0) : 1;
-            const fxFee = isCrossCurr ? Math.max(0, Number(document.getElementById('inv-ev-fx-fee').value) || 0) : 0;
+            const fxFee = (!isReinvest && effectiveAccId) ? Math.max(0, Number(document.getElementById('inv-ev-fx-fee').value) || 0) : 0;
             if (isCrossCurr && !(fxRate > 0)) {
               showToast(`Informe uma taxa de câmbio válida (${accCurr} → ${cur}) antes de confirmar.`, 'error');
               return;
             }
-            const accAmount = isCrossCurr ? Number(((amt / fxRate) + fxFee).toFixed(2)) : amt;
+            const evAmounts = computeInvestmentEventAmounts({ kind, amount: amt, fxRate, feeAmount: fxFee, isCrossCurr, sourceCurrency: accCurr });
+            if ((kind === 'resgate' || kind === 'rendimento_recebido') && fxFee > evAmounts.grossAccount + 0.0001) {
+              showToast('A tarifa descontada não pode ser maior que o valor bruto convertido.', 'error');
+              return;
+            }
             if (kind === 'resgate' && amt > getInvestmentCurrentValue(inv) + 0.01) {
               showToast('Valor de resgate maior que o valor atual do investimento.', 'error');
               return;
             }
-            if (kind === 'aporte' && accId) {
+            if (kind === 'aporte' && effectiveAccId) {
               const balSummary = computeAccountBalances(state.finance, accCurr, new Date());
-              const accCurBal = balSummary.perAccount[accId] ? balSummary.perAccount[accId].current : 0;
-              if (accCurBal < accAmount) {
+              const accCurBal = balSummary.perAccount[effectiveAccId] ? balSummary.perAccount[effectiveAccId].current : 0;
+              if (accCurBal < evAmounts.netAccount) {
                 showToast(`Saldo insuficiente na conta selecionada (${formatCurrency(accCurBal, accCurr)}).`, 'error');
                 return;
               }
@@ -1692,13 +1790,19 @@
               const prevVal = getInvestmentCurrentValue(targetInv);
               let newVal = prevVal;
               if (kind === 'resgate') {
-                newVal = Math.max(0, prevVal - amt);
+                newVal = Math.max(0, Number((prevVal - amt).toFixed(2)));
                 targetInv.redeemedCapital = (Number(targetInv.redeemedCapital) || 0) + amt;
-              } else if (kind === 'rendimento') {
-                newVal = prevVal + amt;
+              } else if (kind === 'rendimento_recebido') {
+                // Rendimento recebido em conta NÃO aumenta o valor do ativo (evita dupla contagem patrimonial)
+                newVal = prevVal;
+                targetInv.yieldsDistributed = (Number(targetInv.yieldsDistributed) || 0) + amt;
+                targetInv.yieldsReceived = (Number(targetInv.yieldsReceived) || 0) + amt;
+              } else if (kind === 'rendimento_reinvestido' || kind === 'rendimento') {
+                newVal = Number((prevVal + amt).toFixed(2));
+                targetInv.yieldsReinvested = (Number(targetInv.yieldsReinvested) || 0) + amt;
                 targetInv.yieldsReceived = (Number(targetInv.yieldsReceived) || 0) + amt;
               } else {
-                newVal = prevVal + amt;
+                newVal = Number((prevVal + amt).toFixed(2));
                 targetInv.investedCapital = (Number(targetInv.investedCapital) || 0) + amt;
               }
               targetInv.currentValue = newVal;
@@ -1708,27 +1812,33 @@
                 investmentId: targetInv.id,
                 kind,
                 amount: amt,
+                grossAmount: evAmounts.grossAccount || amt,
+                feeAmount: evAmounts.fee,
+                netAmount: evAmounts.netAccount || amt,
+                feeMode: evAmounts.feeMode,
                 currency: cur,
-                accountId: accId || null,
+                accountId: effectiveAccId || null,
                 sourceCurrency: accCurr,
                 targetCurrency: cur,
-                sourceAmount: accAmount,
+                sourceAmount: evAmounts.netAccount,
                 targetAmount: amt,
                 fxRate,
-                feeAmount: fxFee,
                 date: dt,
                 note
               });
-              if (accId) {
+              if (effectiveAccId && evAmounts.accountTxType && evAmounts.netAccount > 0) {
+                const labelMap = { aporte: 'Aporte', resgate: 'Resgate', rendimento_recebido: 'Rendimento recebido' };
                 st.finance.transactions.push({
                   id: `tx_iev_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-                  type: kind === 'aporte' ? 'expense' : 'income',
+                  type: evAmounts.accountTxType,
                   date: dt,
-                  desc: `${kind === 'aporte' ? 'Aporte' : (kind === 'resgate' ? 'Resgate' : 'Rendimento')}: ${targetInv.name}`,
-                  amount: accAmount,
+                  desc: `${labelMap[kind] || kind}: ${targetInv.name}`,
+                  amount: evAmounts.netAccount,
+                  grossAmount: evAmounts.grossAccount,
+                  feeAmount: evAmounts.fee,
                   category: 'Investimentos',
                   currency: accCurr,
-                  accountId: accId,
+                  accountId: effectiveAccId,
                   invEventId: evId
                 });
               }
@@ -1737,6 +1847,11 @@
                 type: kind,
                 entityType: 'investment',
                 entityId: targetInv.id,
+                accountId: effectiveAccId || null,
+                fxRate,
+                feeAmount: evAmounts.fee,
+                grossAmount: evAmounts.grossAccount || amt,
+                netAmount: evAmounts.netAccount || amt,
                 prevValue: prevVal,
                 newValue: newVal,
                 amount: amt,
@@ -1767,9 +1882,13 @@
           const baseCurr = normalizeCurrencyCode(state.finance.baseCurrency || 'JPY');
           const nw = computeNetWorthSummary(state.finance, baseCurr, now);
           const totalBase = nw.netWorthFx.ok ? nw.netWorthFx.total : (nw.netWorthByCurr[baseCurr] || 0);
-          state.finance.netWorthSnapshots = state.finance.netWorthSnapshots.filter(s => s.ym !== ym);
-          state.finance.netWorthSnapshots.push({ ym, totalBase, baseCurrency: baseCurr, savedAt: now.toISOString() });
-          saveState();
+          const ok = atomicStateUpdate((st) => {
+            if (!st.finance) st.finance = getDefaultState().finance;
+            if (!Array.isArray(st.finance.netWorthSnapshots)) st.finance.netWorthSnapshots = [];
+            st.finance.netWorthSnapshots = st.finance.netWorthSnapshots.filter(s => s.ym !== ym);
+            st.finance.netWorthSnapshots.push({ ym, totalBase, baseCurrency: baseCurr, savedAt: now.toISOString() });
+          });
+          if (!ok) return;
           renderFinEvolution();
           showToast(`Foto patrimonial de ${ym} salva!`, 'success');
         });
@@ -2055,17 +2174,21 @@
 
       document.getElementById('form-card').addEventListener('submit', (e) => {
         e.preventDefault();
-        if (!state.finance) state.finance = getDefaultState().finance;
-        if (!Array.isArray(state.finance.cards)) state.finance.cards = [];
-        state.finance.cards.push({
+        const cardObj = {
           id: `card_${Date.now()}`,
           name: document.getElementById('card-name').value.trim(),
           currency: normalizeCurrencyCode(document.getElementById('card-currency').value),
           limitTotal: Number(document.getElementById('card-limit').value) || 0,
           closingDay: Number(document.getElementById('card-closing-day').value) || 15,
           dueDay: Number(document.getElementById('card-due-day').value) || 10
+        };
+        const ok = atomicStateUpdate((st) => {
+          if (!st.finance) st.finance = getDefaultState().finance;
+          if (!Array.isArray(st.finance.cards)) st.finance.cards = [];
+          st.finance.cards.push(cardObj);
         });
-        saveState(); closeModal('modal-card'); renderFinanceHub(); showToast('Cartão cadastrado!', 'success');
+        if (!ok) return;
+        closeModal('modal-card'); renderFinanceHub(); showToast('Cartão cadastrado!', 'success');
       });
 
       document.getElementById('btn-add-card-purchase').addEventListener('click', () => {
@@ -2091,27 +2214,30 @@
         const desc = document.getElementById('cp-desc').value.trim();
         const cat = document.getElementById('cp-category').value.trim() || 'Compras';
         const per = Number((total / nInst).toFixed(2));
-        if (!Array.isArray(state.finance.cardPurchases)) state.finance.cardPurchases = [];
         const baseCycle = computeCardCycleYM(baseDate, card.closingDay);
-        for (let i = 0; i < nInst; i++) {
-          const pDate = addMonthsToLocalDateStr(baseDate, i);
-          const invYM = addMonthsToLocalDateStr(`${baseCycle}-01`, i).slice(0, 7);
-          state.finance.cardPurchases.push({
-            id: `cp_${Date.now()}_${i}`,
-            cardId,
-            type: cpType,
-            date: pDate,
-            invoiceYM: invYM,
-            desc: nInst > 1 ? `${desc} (${i + 1}/${nInst})` : desc,
-            category: cat,
-            amount: per,
-            currency: card.currency,
-            installmentsTotal: nInst,
-            installmentIndex: i + 1
-          });
-        }
-        logFinHistory(`card_${cpType}`, `${card.name}: ${desc}`, null, { origin: 'Cartões', type: cpType, amount: total, currency: card.currency, refId: cardId, date: baseDate });
-        saveState(); closeModal('modal-card-purchase'); renderFinanceHub(); showToast('Compra no cartão registrada!', 'success');
+        const ok = atomicStateUpdate((st) => {
+          if (!Array.isArray(st.finance.cardPurchases)) st.finance.cardPurchases = [];
+          for (let i = 0; i < nInst; i++) {
+            const pDate = addMonthsToLocalDateStr(baseDate, i);
+            const invYM = addMonthsToLocalDateStr(`${baseCycle}-01`, i).slice(0, 7);
+            st.finance.cardPurchases.push({
+              id: `cp_${Date.now()}_${i}`,
+              cardId,
+              type: cpType,
+              date: pDate,
+              invoiceYM: invYM,
+              desc: nInst > 1 ? `${desc} (${i + 1}/${nInst})` : desc,
+              category: cat,
+              amount: per,
+              currency: card.currency,
+              installmentsTotal: nInst,
+              installmentIndex: i + 1
+            });
+          }
+          logFinHistory(`card_${cpType}`, `${card.name}: ${desc}`, null, { origin: 'Cartões', type: cpType, amount: total, currency: card.currency, refId: cardId, date: baseDate });
+        });
+        if (!ok) return;
+        closeModal('modal-card-purchase'); renderFinanceHub(); showToast('Compra no cartão registrada!', 'success');
       });
 
       document.getElementById('form-card-pay').addEventListener('submit', (e) => {
@@ -2123,26 +2249,28 @@
         const payDate = document.getElementById('cpay-date').value || toLocalDateStr();
         const card = (state.finance.cards || []).find(c => c.id === cardId);
         if (!card || !accId || !(amount > 0)) return;
-        if (!Array.isArray(state.finance.cardInvoicePayments)) state.finance.cardInvoicePayments = [];
-        const invKey = `${cardId}:${invoiceYM}`;
-        state.finance.cardInvoicePayments.push({ id: `cpay_${Date.now()}`, cardId, invoiceYM, accountId: accId, amount, date: payDate });
-        // Debita a conta bancária sem duplicar a despesa (marcada com cardInvoiceId)
-        state.finance.transactions.push({
-          id: `tx_cpay_${Date.now()}`,
-          type: 'expense',
-          date: payDate,
-          desc: `Pagamento fatura ${card.name} (${invoiceYM})`,
-          amount,
-          category: 'Pagamento de Cartão',
-          currency: card.currency,
-          accountId: accId,
-          cardInvoiceId: invKey
+        const ok = atomicStateUpdate((st) => {
+          if (!Array.isArray(st.finance.cardInvoicePayments)) st.finance.cardInvoicePayments = [];
+          const invKey = `${cardId}:${invoiceYM}`;
+          st.finance.cardInvoicePayments.push({ id: `cpay_${Date.now()}`, cardId, invoiceYM, accountId: accId, amount, date: payDate });
+          st.finance.transactions.push({
+            id: `tx_cpay_${Date.now()}`,
+            type: 'expense',
+            date: payDate,
+            desc: `Pagamento fatura ${card.name} (${invoiceYM})`,
+            amount,
+            category: 'Pagamento de Cartão',
+            currency: card.currency,
+            accountId: accId,
+            cardInvoiceId: invKey
+          });
+          logFinHistory('card_invoice_payment', `Fatura paga: ${card.name} (${invoiceYM})`, null, {
+            origin: 'Cartões', type: 'payment', entityType: 'card', entityId: cardId,
+            accountId: accId, amount, currency: card.currency, refId: invKey, date: payDate
+          });
         });
-        logFinHistory('card_invoice_payment', `Fatura paga: ${card.name} (${invoiceYM})`, null, {
-          origin: 'Cartões', type: 'payment', entityType: 'card', entityId: cardId,
-          amount, currency: card.currency, refId: invKey, date: payDate
-        });
-        saveState(); closeModal('modal-card-pay'); renderFinanceHub(); showToast('Fatura paga sem duplicar despesas!', 'success');
+        if (!ok) return;
+        closeModal('modal-card-pay'); renderFinanceHub(); showToast('Fatura paga sem duplicar despesas!', 'success');
       });
 
       document.addEventListener('click', (e) => {
@@ -2209,15 +2337,22 @@
         const val = Number(document.getElementById('inv-val-amount').value) || 0;
         const dt = document.getElementById('inv-val-date').value || toLocalDateStr();
         const note = document.getElementById('inv-val-note').value.trim();
-        const inv = (state.finance.investments || []).find(i => i.id === id);
-        if (!inv) return;
-        if (!Array.isArray(inv.valuations)) inv.valuations = [];
-        inv.valuations.push({ date: dt, value: val, note });
-        inv.currentValue = val;
-        inv.amount = val;
-        inv.lastValuationDate = dt;
-        logFinHistory('investment_valuation', `Avaliação manual: ${inv.name}`, null, { origin: 'Investimentos', type: 'valuation', amount: val, currency: inv.currency, refId: inv.id, date: dt });
-        saveState(); closeModal('modal-inv-valuation'); renderFinInvestments(); renderFinanceHub();
+        const ok = atomicStateUpdate((st) => {
+          const inv = (st.finance.investments || []).find(i => i.id === id);
+          if (!inv) return false;
+          const prevVal = getInvestmentCurrentValue(inv);
+          if (!Array.isArray(inv.valuations)) inv.valuations = [];
+          inv.valuations.push({ date: dt, value: val, note });
+          inv.currentValue = val;
+          inv.amount = val;
+          inv.lastValuationDate = dt;
+          logFinHistory('investment_valuation', `Avaliação manual: ${inv.name}`, null, {
+            origin: 'Investimentos', type: 'valuation', entityType: 'investment', entityId: inv.id,
+            prevValue: prevVal, newValue: val, amount: val, currency: inv.currency, refId: inv.id, date: dt, note
+          });
+        });
+        if (!ok) return;
+        closeModal('modal-inv-valuation'); renderFinInvestments(); renderFinanceHub();
         showToast('Avaliação atualizada!', 'success');
       });
 
@@ -2257,11 +2392,13 @@
       ['er-monthly-essential', 'er-target-months', 'er-monthly-contrib'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('change', () => {
-          if (!state.finance.emergencyReserve) state.finance.emergencyReserve = { monthlyEssential: 0, targetMonths: 6, monthlyContribution: 0, entries: [] };
-          state.finance.emergencyReserve.monthlyEssential = Number(document.getElementById('er-monthly-essential').value) || 0;
-          state.finance.emergencyReserve.targetMonths = Math.max(1, Number(document.getElementById('er-target-months').value) || 6);
-          state.finance.emergencyReserve.monthlyContribution = Number(document.getElementById('er-monthly-contrib').value) || 0;
-          saveState(); renderEmergencyReserve();
+          const ok = atomicStateUpdate((st) => {
+            if (!st.finance.emergencyReserve) st.finance.emergencyReserve = { monthlyEssential: 0, targetMonths: 6, monthlyContribution: 0, entries: [] };
+            st.finance.emergencyReserve.monthlyEssential = Number(document.getElementById('er-monthly-essential').value) || 0;
+            st.finance.emergencyReserve.targetMonths = Math.max(1, Number(document.getElementById('er-target-months').value) || 6);
+            st.finance.emergencyReserve.monthlyContribution = Number(document.getElementById('er-monthly-contrib').value) || 0;
+          });
+          if (ok) renderEmergencyReserve();
         });
       });
 
@@ -2269,25 +2406,31 @@
       if (formErEntry) {
         formErEntry.addEventListener('submit', (e) => {
           e.preventDefault();
-          if (!state.finance.emergencyReserve) state.finance.emergencyReserve = { monthlyEssential: 0, targetMonths: 6, monthlyContribution: 0, entries: [] };
-          state.finance.emergencyReserve.entries.push({
+          const erEntry = {
             id: `er_${Date.now()}`,
             currency: normalizeCurrencyCode(document.getElementById('er-entry-curr').value),
             amount: Number(document.getElementById('er-entry-amount').value) || 0,
             note: document.getElementById('er-entry-note').value.trim(),
             date: toLocalDateStr()
+          };
+          const ok = atomicStateUpdate((st) => {
+            if (!st.finance.emergencyReserve) st.finance.emergencyReserve = { monthlyEssential: 0, targetMonths: 6, monthlyContribution: 0, entries: [] };
+            st.finance.emergencyReserve.entries.push(erEntry);
           });
+          if (!ok) return;
           document.getElementById('er-entry-amount').value = '';
           document.getElementById('er-entry-note').value = '';
-          saveState(); renderEmergencyReserve(); showToast('Reserva atualizada!', 'success');
+          renderEmergencyReserve(); showToast('Reserva atualizada!', 'success');
         });
       }
 
       document.addEventListener('click', (e) => {
         const delEr = e.target.closest('[data-del-er]');
         if (delEr && state.finance && state.finance.emergencyReserve) {
-          state.finance.emergencyReserve.entries = (state.finance.emergencyReserve.entries || []).filter(x => x.id !== delEr.dataset.delEr);
-          saveState(); renderEmergencyReserve();
+          const ok = atomicStateUpdate((st) => {
+            st.finance.emergencyReserve.entries = (st.finance.emergencyReserve.entries || []).filter(x => x.id !== delEr.dataset.delEr);
+          });
+          if (ok) renderEmergencyReserve();
         }
       });
 
@@ -2443,25 +2586,30 @@
           const curr = normalizeCurrencyCode(acc ? acc.currency : (state.finance.baseCurrency || 'JPY'));
           const checked = Array.from(document.querySelectorAll('[data-rec-idx]:checked')).map(el => Number(el.dataset.recIdx));
           if (!checked.length) { showToast('Selecione ao menos um item para importar.', 'error'); return; }
-          checked.forEach(idx => {
-            const r = reconciledRows[idx];
-            if (!r) return;
-            const catEl = document.querySelector(`[data-rec-cat="${idx}"]`);
-            const cat = catEl ? catEl.value : (r.category || 'Outros');
-            state.finance.transactions.push({
-              id: `tx_rec_${Date.now()}_${idx}`,
-              type: r.type,
-              date: r.date,
-              desc: r.desc,
-              amount: r.amount,
-              category: cat,
-              currency: curr,
-              accountId: accId,
-              origin: 'Conciliação CSV/OFX'
+          const ok = atomicStateUpdate((st) => {
+            checked.forEach(idx => {
+              const r = reconciledRows[idx];
+              if (!r) return;
+              const catEl = document.querySelector(`[data-rec-cat="${idx}"]`);
+              const cat = catEl ? catEl.value : (r.category || 'Outros');
+              st.finance.transactions.push({
+                id: `tx_rec_${Date.now()}_${idx}`,
+                type: r.type,
+                date: r.date,
+                desc: r.desc,
+                amount: r.amount,
+                category: cat,
+                currency: curr,
+                accountId: accId,
+                origin: 'Conciliação CSV/OFX'
+              });
+              logFinHistory('reconcile_import', `Importado extrato: ${r.desc}`, null, {
+                origin: 'Conciliação CSV/OFX', type: r.type, accountId: accId, amount: r.amount, currency: curr, date: r.date
+              });
             });
-            logFinHistory('reconcile_import', `Importado extrato: ${r.desc}`, null, { origin: 'Conciliação CSV/OFX', type: r.type, amount: r.amount, currency: curr, date: r.date });
           });
-          saveState(); closeModal('modal-fin-reconcile'); renderFinanceHub();
+          if (!ok) return;
+          closeModal('modal-fin-reconcile'); renderFinanceHub();
           showToast(`${checked.length} lançamento(s) importado(s) após revisão!`, 'success');
         });
       }
@@ -2547,6 +2695,12 @@
                 if (entry.extra && Array.isArray(entry.extra.payments)) st.payments.push(...entry.extra.payments);
               } else if (entry.entityType === 'ponto_record') {
                 st.records.push(entry.item);
+              } else if (entry.entityType === 'dependent') {
+                if (!Array.isArray(st.dependents)) st.dependents = [];
+                st.dependents.push(entry.item);
+              } else if (entry.entityType === 'fixed_expense') {
+                if (!Array.isArray(st.expenses)) st.expenses = [];
+                st.expenses.push(entry.item);
               }
               st.trash = (st.trash || []).filter(x => x.id !== trId);
             });
